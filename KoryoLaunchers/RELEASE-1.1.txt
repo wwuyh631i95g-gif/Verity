@@ -1,0 +1,1 @@
+Koryo Classic and Koryo Blue release 1.1. Both APKs have versionCode 2 for in-place upgrades over release 1.0.
