@@ -640,16 +640,30 @@ public abstract class BaseLauncherActivity extends Activity {
     private void openScreenshotGallery() {
         if (!hasImagePermission()) {
             pendingGalleryOpen = true;
-            String permission = Build.VERSION.SDK_INT >= 33
-                    ? android.Manifest.permission.READ_MEDIA_IMAGES
-                    : android.Manifest.permission.READ_EXTERNAL_STORAGE;
-            requestPermissions(new String[]{permission}, REQUEST_IMAGES);
+            String[] permissions;
+            if (Build.VERSION.SDK_INT >= 34) {
+                permissions = new String[]{
+                        android.Manifest.permission.READ_MEDIA_IMAGES,
+                        android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+                };
+            } else if (Build.VERSION.SDK_INT >= 33) {
+                permissions = new String[]{android.Manifest.permission.READ_MEDIA_IMAGES};
+            } else {
+                permissions = new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE};
+            }
+            requestPermissions(permissions, REQUEST_IMAGES);
         } else {
             showScreenshotGallery();
         }
     }
 
     private boolean hasImagePermission() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            return checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    || checkSelfPermission(android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             return checkSelfPermission(android.Manifest.permission.READ_MEDIA_IMAGES)
                     == android.content.pm.PackageManager.PERMISSION_GRANTED;
@@ -665,7 +679,7 @@ public abstract class BaseLauncherActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_IMAGES && pendingGalleryOpen) {
             pendingGalleryOpen = false;
-            if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            if (hasImagePermission()) {
                 showScreenshotGallery();
             } else {
                 Toast.makeText(this, korean ? "사진 접근 권한이 필요합니다" : "Для просмотра снимков нужно разрешение на фото", Toast.LENGTH_LONG).show();
