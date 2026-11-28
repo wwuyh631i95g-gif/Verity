@@ -43,16 +43,16 @@ jobs:
         run: |
           set -e
           mkdir -p dist
-          cp KoryoLaunchers/classic/build/outputs/apk/debug/classic-debug.apk dist/Koryo-Classic-1.0.apk
-          cp KoryoLaunchers/modern/build/outputs/apk/debug/modern-debug.apk dist/Koryo-Blue-1.0.apk
-          test -s dist/Koryo-Classic-1.0.apk
-          test -s dist/Koryo-Blue-1.0.apk
+          cp KoryoLaunchers/classic/build/outputs/apk/debug/classic-debug.apk dist/Koryo-Classic-1.1.apk
+          cp KoryoLaunchers/modern/build/outputs/apk/debug/modern-debug.apk dist/Koryo-Blue-1.1.apk
+          test -s dist/Koryo-Classic-1.1.apk
+          test -s dist/Koryo-Blue-1.1.apk
           ls -lh dist/*.apk
 
       - name: Upload both APKs
         uses: actions/upload-artifact@v4
         with:
-          name: Koryo-Launchers-Android-APKs
+          name: Koryo-Launchers-v1.1-Android-APKs
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 14
