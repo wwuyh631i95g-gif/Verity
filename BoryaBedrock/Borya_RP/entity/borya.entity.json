@@ -1,0 +1,27 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "mcfriend:borya",
+      "materials": {
+        "default": "cat"
+      },
+      "textures": {
+        "default": "textures/entity/cat/allblackcat_tame"
+      },
+      "geometry": {
+        "default": "geometry.cat"
+      },
+      "animations": {
+        "look_at_target": "animation.common.look_at_target",
+        "move": "animation.cat.walk"
+      },
+      "scripts": {
+        "animate": ["look_at_target", "move"]
+      },
+      "render_controllers": [
+        "controller.render.mcfriend.borya"
+      ]
+    }
+  }
+}
