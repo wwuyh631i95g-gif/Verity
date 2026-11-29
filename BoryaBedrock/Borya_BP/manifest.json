@@ -1,0 +1,38 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Боря — друг и помощник (Bedrock)",
+    "description": "Первая мобильная бета: кот-компаньон, сопровождение, ожидание, разговоры и кормление.",
+    "uuid": "45b93388-e076-48eb-9905-abf6692c3760",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 21, 60]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "4613ea1f-9e7c-46f1-b875-691f3e72b1da",
+      "version": [0, 1, 0]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "91fac428-17fd-43e0-aebe-38e43b434be5",
+      "version": [0, 1, 0],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "67d9f8f7-080f-43f5-a3b4-12ac030dbfd0",
+      "version": [0, 1, 0]
+    },
+    {
+      "module_name": "@minecraft/server",
+      "version": "1.17.0"
+    },
+    {
+      "module_name": "@minecraft/server-ui",
+      "version": "1.3.0"
+    }
+  ]
+}
