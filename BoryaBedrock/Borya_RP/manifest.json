@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Боря — внешний вид (Bedrock)",
+    "description": "Визуальная часть Бори. Использует модель и чёрную окраску обычного кота Minecraft.",
+    "uuid": "67d9f8f7-080f-43f5-a3b4-12ac030dbfd0",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 21, 60]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "60ed808d-fb67-4dd4-a874-57e5db059b39",
+      "version": [0, 1, 0]
+    }
+  ]
+}
