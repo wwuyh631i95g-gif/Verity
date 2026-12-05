@@ -1,44 +1,22 @@
-# VERITY CYBER-20 — MAXVI T20 research & interface prototype
+# VERITY CYBER-20 v0.2 — MAXVI T20-style prototype
 
-**Status: preview only. This folder does NOT contain a flashable MAXVI T20 firmware image.**
+**Important: browser prototype only. This is not a flashable firmware image and does not change the MAXVI T20.**
 
-CYBER-20 is a concept for a dark, cyber-terminal-style interface for the MAXVI T20. The current preview is a self-contained offline HTML demo that can be opened in a browser on an Android phone. It is not installed on, and does not modify, the MAXVI T20.
+## What's new
+- More realistic rugged keypad-phone shell with status bar, soft keys, directional pad and numeric keypad.
+- Feature-phone style demo menus: simulated dialer, local contacts, local SMS drafts, call log, SIM/network info, settings, calculator, stopwatch and Morse.
+- Built-in games: Snake, Byte Pairs and Reaction Test.
+- Java Studio: paste or edit a Java ME MIDlet class, set the game and class names, save source projects to a local library, export .java, or export a ZIP containing .java, a .jad template and documentation.
+- Download Center links to a third-party collection of 100 Java ME games and offers source templates.
+- Saved projects and local contacts/drafts remain in the browser's local storage on the Android phone.
 
-## What the preview contains
+## Java and JAR limitations
+The editor does **not** compile a runnable .jar. A Java ME JAR must contain compiled class bytecode; this project exports Java source and a JAD template only. MAXVI's product information does not list a Java ME/MIDP runtime or third-party application installation. The T20's Java capability remains unconfirmed. Do not rename a ZIP or .java file to .jar.
 
-- terminal-inspired home screen and navigation;
-- local demonstration console (HELP, SYS, TIME, ABOUT, CLEAR);
-- keypad input test for the browser preview;
-- memory-pairs mini-game;
-- Morse encoder;
-- hardware information page;
-- Java runtime status page that clearly marks Java as unsupported/unconfirmed.
+The external J2ME 100 Games collection says its 100 games are build-verified and tested in its reference runtime and MicroEmulator, but **0/100 have been verified on real phone hardware**. Its install guide requires Java ME MIDP 2.0 with CLDC 1.0 or 1.1. That is not established for the MAXVI T20.
 
-## Confirmed device constraints
+## Run
+Open index.html in Chrome on Android. No Internet connection is needed for the local demo itself. The external games collection requires Internet to download.
 
-MAXVI's product page lists the T20 with an SC6533 processor, 64 MB RAM, 32 MB internal ROM, a 240×320 display, no memory-card slot, and no GPRS/WAP internet. Public reference pages also list no Bluetooth. These limits rule out Android/Google Play and make a Java runtime a substantial firmware-porting project, not a menu/theme toggle.
-
-## Why there is no .lod / .bin image yet
-
-A safe, model-specific flash image requires at minimum:
-
-1. the original firmware dump or the exact official firmware package for this T20;
-2. confirmation of the board / hardware revision and firmware version;
-3. identification of the exact boot/download protocol and partition map;
-4. the matching low-level SDK, drivers, display/keypad/GSM/audio drivers, and a tested recovery path.
-
-A firmware listing for another MAXVI model, or even a file with T20 in its name, is not enough to prove compatibility with an individual unit. This project intentionally does not output a fake or guessed flash image.
-
-## Next technical input
-
-Use the official MAXVI software page on your own device and enter the phone's IMEI or serial number there privately. Do not post the IMEI/serial in GitHub or this chat. Download the matching package, then share the archive here only after checking that it contains no personal identifiers. Also provide the version shown in the phone's About / Software version screen (hide IMEI and serial number).
-
-Even with the stock package, a working modified image and a safe flashing method from a second Android phone are not guaranteed. The official support material and available device information do not currently establish that Android-to-T20 flashing is supported.
-
-## Open the preview
-
-Open [preview/index.html](preview/index.html) in a browser. It works offline and uses no external scripts, fonts, or services.
-
-## Safety note
-
-Do not flash an image built for INOI 101, another MAXVI model, another SC6533 board, or a random download page. A shared chipset name does not make firmware interchangeable.
+## Firmware status
+No .bin, .lod, .pac or other flash image is included. This project does not provide safe USB flashing steps. USB Type-C alone does not establish a supported Android-to-T20 flashing procedure. A matching original firmware package, exact hardware revision, loader protocol, memory map and tested recovery route would be needed before making a custom image.
