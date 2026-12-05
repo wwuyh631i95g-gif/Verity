@@ -169,7 +169,7 @@ function refreshPortal(){
  if(!portal)return;
  const opened=collected>=3&&(!guardian||!guardian.alive);
  portal.open=opened;portal.ring.material.emissiveIntensity=opened?1.8:.35;
- portal.inner.material.opacity=opened?.58:.16;
+ portal.inner.material.opacity=opened ? 0.58 : 0.16;
  $("quest").textContent=opened?"Портал открыт — подойди и нажми ПОРТАЛ.":chapters[level].goal;
 }
 function attack(){
