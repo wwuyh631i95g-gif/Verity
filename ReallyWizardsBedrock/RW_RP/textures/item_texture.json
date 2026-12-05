@@ -1,0 +1,15 @@
+{
+  "resource_pack_name": "really_wizards",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "rw_field_journal": {
+      "textures": "textures/items/book_normal"
+    },
+    "rw_moon_crystal": {
+      "textures": "textures/items/amethyst_shard"
+    },
+    "rw_starlight_tea": {
+      "textures": "textures/items/honey_bottle"
+    }
+  }
+}
