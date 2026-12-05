@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id),canvas=$("game"),loading=$("loading"),to
 if(!window.THREE||!THREE.GLTFLoader){loading.textContent="3D-движок не загрузился.";return;}
 const T=THREE,CHUNK=36,SPEED=8.1,GRAVITY=19,MAX_DPR=1.3;
 let renderer,scene,camera,clock,player,model,parts={},velocityY=0,onGround=true,paused=false,ready=false;
-let yaw=0,coins=0,dist=0,moveX=0,moveY=0,stickId=null,lookId=null,lastLookX=0,anim=0,toastTimer=0;
+let yaw=0,coins=0,dist=0,moveX=0,moveY=0,stickId=null,lookId=null,lastLookX=0,anim=0,toastTimer=0,modelForwardOffset=0;
 let chunks=new Map(),coinMeshes=[],obstacles=[],mapModels=[],worldThemeIndex=0,worldName='Зелёная долина';
 const themes=[
  {ground:0x6c9954,path:0x91b86a,sky:0x8bc7e7,prop:0x477341},
@@ -54,6 +54,7 @@ function addBear(){
 function replaceBear(gltf){
  while(player.children.length)player.remove(player.children[0]);
  model=gltf.scene;
+ modelForwardOffset=Math.PI;
  model.rotation.y=Math.PI;
  model.updateMatrixWorld(true);
  const before=new T.Box3().setFromObject(model),size=before.getSize(new T.Vector3());
@@ -250,8 +251,14 @@ function jump(){if(!ready||paused||!onGround)return;velocityY=8.2;onGround=false
 function update(dt){
  let x=moveX,y=moveY;
  if(Math.abs(x)>1||Math.abs(y)>1){const l=Math.hypot(x,y);x/=l;y/=l;}
- const nextX=player.position.x+x*SPEED*dt;
- const nextZ=player.position.z+y*SPEED*dt;
+ // Movement follows the view direction, so joystick-forward always goes where the camera looks.
+ const forward=-y;
+ let dx=-Math.sin(yaw)*forward+Math.cos(yaw)*x;
+ let dz=-Math.cos(yaw)*forward-Math.sin(yaw)*x;
+ const movementLength=Math.hypot(dx,dz);
+ if(movementLength>1){dx/=movementLength;dz/=movementLength;}
+ const nextX=player.position.x+dx*SPEED*dt;
+ const nextZ=player.position.z+dz*SPEED*dt;
  // Resolve X and Z independently: walls and buildings block movement, while open paths stay connected.
  if(!collidesAt(nextX,player.position.z))player.position.x=nextX;
  if(!collidesAt(player.position.x,nextZ))player.position.z=nextZ;
@@ -261,8 +268,13 @@ function update(dt){
  }
  // Ground is present beneath every generated neighbour chunk; this guard prevents falling through unloaded seams.
  if(player.position.y<0){player.position.y=0;velocityY=0;onGround=true;}
- const walking=Math.abs(x)+Math.abs(y)>.12;
+ const walking=Math.abs(dx)+Math.abs(dz)>.12;
  if(model){
+   if(walking){
+     const wanted=Math.atan2(-dx,-dz)+modelForwardOffset;
+     let turn=((wanted-model.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;
+     model.rotation.y+=turn*Math.min(1,dt*7);
+   }
    const s=Math.sin(anim*10)*.28;
    if(parts.arm_l_4)parts.arm_l_4.rotation.x=walking?s:0;
    if(parts.arm_r_10)parts.arm_r_10.rotation.x=walking?-s:0;
@@ -294,7 +306,7 @@ function setup(){
  scene.add(new T.HemisphereLight(0xe9f7ff,0x68744d,1.5));
  const sun=new T.DirectionalLight(0xfff0d6,1.15);sun.position.set(-8,18,12);scene.add(sun);
  const fill=new T.DirectionalLight(0xb4d7ff,.4);fill.position.set(9,7,-12);scene.add(fill);
- clock=new T.Clock();player=new T.Group();player.position.set(0,0,1.5);scene.add(player);model=addBear();player.add(model);
+ clock=new T.Clock();player=new T.Group();player.position.set(0,0,1.5);scene.add(player);model=addBear();modelForwardOffset=0;player.add(model);
  updateChunks();resize();addEventListener("resize",resize,{passive:true});
  ready=true;loading.style.display="none";say("Мир готов. Нажми «ЗАГРУЗИТЬ GLB» для моделей из ZIP.");
  requestAnimationFrame(loop);
