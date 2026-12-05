@@ -1,0 +1,39 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Really Wizards — Поведение",
+    "description": "Мирные предметы и рецепты для Bedrock",
+    "uuid": "13a7f680-0a40-4f3d-bcf1-1dc4a5a9f010",
+    "version": [
+      0,
+      1,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      60
+    ]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "5c742cb0-dce7-4e51-9d8e-51e4a8f4d0b1",
+      "version": [
+        0,
+        1,
+        0
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "a3d8d419-5a54-4fd8-8e27-9f7b2c8a614e",
+      "version": [
+        0,
+        1,
+        0
+      ]
+    }
+  ]
+}

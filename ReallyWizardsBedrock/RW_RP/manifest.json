@@ -1,0 +1,29 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Really Wizards — Ресурсы",
+    "description": "Русские названия и иконки предметов",
+    "uuid": "a3d8d419-5a54-4fd8-8e27-9f7b2c8a614e",
+    "version": [
+      0,
+      1,
+      0
+    ],
+    "min_engine_version": [
+      1,
+      21,
+      60
+    ]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "9a12fb2c-0f75-4af0-90ac-55e8b3c41f79",
+      "version": [
+        0,
+        1,
+        0
+      ]
+    }
+  ]
+}

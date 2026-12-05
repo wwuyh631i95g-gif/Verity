@@ -1,0 +1,39 @@
+name: Build Really Wizards Bedrock Add-On
+
+on:
+  push:
+    paths:
+      - 'ReallyWizardsBedrock/**'
+      - '.github/workflows/build-really-wizards-bedrock.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate pack JSON
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for root in (Path("ReallyWizardsBedrock/RW_BP"), Path("ReallyWizardsBedrock/RW_RP")):
+              for path in root.rglob("*.json"):
+                  json.loads(path.read_text(encoding="utf-8"))
+                  print("OK:", path)
+          PY
+
+      - name: Package Bedrock add-on
+        run: |
+          cd ReallyWizardsBedrock
+          zip -qr ../Really-Wizards-Bedrock-0.1.0.mcaddon RW_BP RW_RP
+
+      - name: Upload add-on
+        uses: actions/upload-artifact@v4
+        with:
+          name: Really-Wizards-Bedrock-0.1.0
+          path: Really-Wizards-Bedrock-0.1.0.mcaddon
+          if-no-files-found: error
+          retention-days: 30
