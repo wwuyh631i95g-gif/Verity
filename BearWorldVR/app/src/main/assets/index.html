@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101711">
+<title>BearWorld VR</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08100b;color:#fff;font-family:Arial,sans-serif;touch-action:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+#quest{position:absolute;left:50%;top:9px;transform:translateX(-50%);max-width:70vw;padding:7px 12px;border:1px solid #ffffff44;border-radius:12px;background:#0b1712bb;text-align:center;font-size:12px;font-weight:800;text-shadow:0 1px 3px #000}
+#chapter{position:absolute;left:10px;top:10px;padding:7px 10px;border-radius:10px;background:#0b1712bb;font-size:11px}
+#progress{position:absolute;right:10px;top:10px;padding:7px 10px;border-radius:10px;background:#0b1712bb;font-size:11px}
+#crosshair{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3px;border-radius:50%;background:#fff9;box-shadow:0 0 7px #fff}
+#joystick{position:absolute;left:16px;bottom:15px;width:clamp(100px,17vw,136px);height:clamp(100px,17vw,136px);border:2px solid #ffffff8a;border-radius:50%;background:#0b171255;pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:29%;top:29%;width:42%;height:42%;border-radius:50%;border:2px solid #fff;background:#d6bd6dcc;pointer-events:none}
+#actions{position:absolute;right:12px;bottom:14px;display:flex;gap:8px;align-items:flex-end;pointer-events:auto}
+.action{width:clamp(58px,10vw,78px);height:clamp(58px,10vw,78px);border:2px solid #ffffffcc;border-radius:50%;background:#203e34d9;color:#fff;font-weight:900;font-size:11px;touch-action:none}
+#attack{background:#7c432ddd}#use{background:#9c7a32dd}
+#pause{position:absolute;right:12px;top:49px;width:38px;height:38px;border:1px solid #ffffff88;border-radius:11px;background:#0b1712cc;color:#fff;font-size:18px;pointer-events:auto}
+#recenter{position:absolute;left:10px;top:49px;padding:9px 10px;border:1px solid #ffffff88;border-radius:10px;background:#0b1712cc;color:white;font-size:10px;font-weight:800;pointer-events:auto}
+#toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);max-width:75vw;padding:8px 12px;border-radius:10px;background:#07110dec;border:1px solid #ffffff44;color:#fff;font-size:12px;text-align:center;opacity:0;transition:opacity .2s}
+#start,#endPanel{position:fixed;z-index:10;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:linear-gradient(145deg,#07110fee,#1c3127ee)}
+.card{width:min(560px,96vw);max-height:92vh;overflow:auto;padding:20px;border:1px solid #aebd8a99;border-radius:18px;background:linear-gradient(145deg,#21352a,#101a14);box-shadow:0 15px 50px #000b;text-align:center}
+.card h1{margin:3px 0 8px;font-size:clamp(25px,6vw,36px);letter-spacing:.04em}
+.card p{color:#d5e0d1;line-height:1.45;font-size:13px}
+.row{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.skin{min-width:76px;padding:10px 12px;border:1px solid #ffffff66;border-radius:11px;background:#293f31;color:white;font-weight:800;font-size:12px}
+.primary{padding:13px 22px;border:0;border-radius:12px;background:#e4c879;color:#241e11;font-weight:900;font-size:14px}
+.small{font-size:10px!important;color:#9eaf9c!important}
+#endPanel{display:none}#gameControls{display:none}
+@media(orientation:portrait){#quest{top:72px;max-width:88vw}#joystick{width:96px;height:96px}#actions{gap:4px}.action{width:56px;height:56px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div id="chapter">Глава 1 · Лес</div>
+  <div id="quest">Собери светящиеся осколки</div>
+  <div id="progress">✦ 0 / 3</div>
+  <div id="crosshair"></div>
+  <div id="recenter">ЦЕНТР VR</div>
+  <button id="pause">Ⅱ</button>
+  <div id="gameControls">
+    <div id="joystick"><div id="stick"></div></div>
+    <div id="actions">
+      <button class="action" id="jump">ПРЫЖОК</button>
+      <button class="action" id="attack">МЕЧ</button>
+      <button class="action" id="use">ПОРТАЛ</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+</div>
+<div id="start">
+ <div class="card">
+   <h1>🐻 BEARWORLD VR</h1>
+   <p>Трёхмерное приключение от первого лица в стереорежиме для очков, куда вставляется Android-телефон.</p>
+   <p><b>Голова</b> — обзор на 360°. <b>Джойстик</b> — движение. <b>Меч</b> — удар. <b>Портал</b> — переход между главами.</p>
+   <p>В виртуальном мире видны лапы медведя и меч. Это игровые 3D-модели; настоящее отслеживание рук без отдельных VR-контроллеров телефон не поддерживает.</p>
+   <div><b>Выбери внешний вид медведя</b></div>
+   <div class="row">
+     <button class="skin" data-fur="0x94613e" data-wrap="0xc7ad6c">КАРИЙ</button>
+     <button class="skin" data-fur="0xc49b54" data-wrap="0x654a2e">ЗОЛОТОЙ</button>
+     <button class="skin" data-fur="0x87939b" data-wrap="0x344c65">СЕРЫЙ</button>
+   </div>
+   <button class="primary" id="play">НАЧАТЬ ПРИКЛЮЧЕНИЕ</button>
+   <p class="small">Для движения в очках удобнее Bluetooth-геймпад. Кнопки на экране остаются доступны до установки телефона в держатель.</p>
+ </div>
+</div>
+<div id="endPanel">
+ <div class="card">
+  <h1>ПУТЬ ЗАВЕРШЁН</h1>
+  <p>Ты собрал три части звёздного компаса и открыл древний проход. Мир снова освещён!</p>
+  <button class="primary" id="restart">ИГРАТЬ СНОВА</button>
+ </div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
