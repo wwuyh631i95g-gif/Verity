@@ -7,6 +7,11 @@ on:
     paths:
       - "GameBridge/**"
       - ".github/workflows/build-gamebridge.yml"
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "GameBridge/**"
+      - ".github/workflows/build-gamebridge.yml"
 
 permissions:
   contents: read
