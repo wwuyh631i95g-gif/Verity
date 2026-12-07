@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private LinearLayout reportArea;
     private String selectedTarget="Авто · Android "+Build.VERSION.SDK_INT+" · "+Build.SUPPORTED_ABIS[0];
     private Analysis current;
+    private Uri currentSourceUri;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -118,7 +119,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode!=PICK_FILE||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
-        Uri uri=data.getData(); String name=getName(uri); selectedLabel.setText("Импортирую: "+name);
+        Uri uri=data.getData(); currentSourceUri=uri; String name=getName(uri); selectedLabel.setText("Импортирую: "+name);
         new Thread(()->{
             try{
                 File inbox=new File(getCacheDir(),"imports");
@@ -255,7 +256,14 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(-1,dp(48));q.topMargin=dp(9);
             result.addView(preview,q);preview.setOnClickListener(v->openPreview(a));
         }
-        TextView limits=label("Важно: это первая версия анализатора, а не универсальный декомпилятор. iOS, Windows и консольные игры требуют отдельных движков, исходников или эмуляторов. Произвольный APK нельзя сделать совместимым только подменой версии Android.",11,MUTED,false);
+        if(a.type.equals("Java / Java ME JAR")){
+            Button j2me=action("🎮  Запустить JAR в J2ME Loader");
+            LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(-1,dp(48));q.topMargin=dp(9);
+            result.addView(j2me,q);j2me.setOnClickListener(v->openInJ2meLoader());
+            TextView j2meNote=label("Игра запускается в отдельной совместимой среде J2ME Loader. Это запуск, а не создание отдельного APK-файла игры.",11,MUTED,false);
+            j2meNote.setPadding(0,dp(7),0,0);result.addView(j2meNote);
+        }
+        TextView limits=label("Важно: первая версия умеет анализировать проекты и запускать HTML5-превью. Перенос Windows/iOS/консольных бинарников в самостоятельный APK требует отдельного runtime или исходного кода; простая упаковка файла не создаёт совместимость.",11,MUTED,false);
         limits.setPadding(0,dp(14),0,0);result.addView(limits);reportArea.addView(result);
     }
 
@@ -288,6 +296,23 @@ public class MainActivity extends Activity {
         if(f.isDirectory()){File[] children=f.listFiles();if(children!=null)for(File c:children)deleteTree(c);}
         //noinspection ResultOfMethodCallIgnored
         f.delete();
+    }
+
+    private void openInJ2meLoader(){
+        if(currentSourceUri==null){
+            message("Нет исходного файла","Выбери JAR-файл повторно.");
+            return;
+        }
+        try{
+            Intent i=new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(currentSourceUri,"application/java-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(i);
+        }catch(android.content.ActivityNotFoundException e){
+            message("J2ME Loader не найден","Для запуска Java ME-игр нужна совместимая среда J2ME Loader. В GameBridge пока нет встроенного J2ME runtime, поэтому отдельный APK этой игры ещё не создаётся.");
+        }catch(Exception e){
+            message("Не удалось открыть JAR",e.getMessage());
+        }
     }
 
     private void showAiDialog(){
