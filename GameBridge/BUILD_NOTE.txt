@@ -1,0 +1,1 @@
+CI verification marker for GameBridge 1.0 Android build.
