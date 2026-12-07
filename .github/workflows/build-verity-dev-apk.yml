@@ -124,6 +124,26 @@ jobs:
           python3 -m py_compile scripts/build_verity_skin_atlas.py
           python3 scripts/build_verity_skin_atlas.py Verity-main
 
+      - name: Prepare New Year route for Developer edition
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          main = Path("Verity-main/app/src/main/java/dev/veriti/app/MainActivity.kt")
+          source = main.read_text(encoding="utf-8")
+          match = re.search(r"private enum class Screen\\s*\\{([^}]+)\\}", source)
+          if not match:
+              raise SystemExit("Developer Screen enum not found")
+          values = [value.strip() for value in match.group(1).split(",") if value.strip()]
+          if "NEW_YEAR" not in values:
+              values.append("NEW_YEAR")
+              declaration = "private enum class Screen {" + ", ".join(values) + "}"
+              source = source[:match.start()] + declaration + source[match.end():]
+          patch_marker = "private enum class Screen {CHAT, GAME, SETTINGS, PLUS, CUSTOMIZATIONS, ABOUT, SKIN_EDITOR, CHARACTERS, APP_BUILDER, HOME_ASSISTANT, FRIENDS, FEATURES, LIFE, STUDIO, VIRTUAL_OS, EDITION_FEATURES, NEW_YEAR}"
+          if patch_marker not in source:
+              source = source.replace("private enum class Screen", "// " + patch_marker + "\\nprivate enum class Screen", 1)
+          main.write_text(source, encoding="utf-8")
+          PY
       - name: Apply Verity New Year 2027 update
         run: |
           cat scripts/newyear2027_payload.b64.part0 scripts/newyear2027_payload.b64.part1 scripts/newyear2027_payload.b64.part2 scripts/newyear2027_payload.b64.part3 scripts/newyear2027_payload.b64.part4 scripts/newyear2027_payload.b64.part5 scripts/newyear2027_payload.b64.part6 scripts/newyear2027_payload.b64.part7 > /tmp/verity-newyear-2027.b64
