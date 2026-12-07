@@ -161,6 +161,22 @@ jobs:
           base64 -d /tmp/verity-newyear-quality.b64 | gzip -dc > /tmp/enhance_new_year_2027.py
           python3 -m py_compile /tmp/enhance_new_year_2027.py
           python3 /tmp/enhance_new_year_2027.py Verity-main
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("Verity-main/app/src/main/java/dev/veriti/app/NewYear2027Screen.kt")
+          text = p.read_text(encoding="utf-8")
+          old = """        drawRoundRect(Color(0xFFE4BD66), androidx.compose.ui.geometry.Rect(cx - 5.dp.toPx(), baseTop, cx + 5.dp.toPx(), size.height * .88f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+        drawRoundRect(Color(0xFFE4BD66), androidx.compose.ui.geometry.Rect(size.width * .18f, size.height * .61f, size.width * .82f, size.height * .70f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))"""
+          new = """        val verticalRibbon = androidx.compose.ui.geometry.Rect(cx - 5.dp.toPx(), baseTop, cx + 5.dp.toPx(), size.height * .88f)
+        drawRoundRect(Color(0xFFE4BD66), verticalRibbon.topLeft, verticalRibbon.size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+        val horizontalRibbon = androidx.compose.ui.geometry.Rect(size.width * .18f, size.height * .61f, size.width * .82f, size.height * .70f)
+        drawRoundRect(Color(0xFFE4BD66), horizontalRibbon.topLeft, horizontalRibbon.size, cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))"""
+          if old in text:
+              text = text.replace(old, new, 1)
+          elif new not in text:
+              raise SystemExit("Animated gift box ribbon patch point was not found")
+          p.write_text(text, encoding="utf-8")
+          PY
 
       - name: Build developer debug APK
         working-directory: Verity-main
