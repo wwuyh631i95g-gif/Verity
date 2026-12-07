@@ -104,6 +104,13 @@ jobs:
           python3 -m py_compile scripts/apply_new_year_2027.py scripts/create_newyear_skin.py
           python3 scripts/apply_new_year_2027.py Verity-main
           python3 scripts/create_newyear_skin.py Verity-main
+
+      - name: Apply New Year quality pass — overlay snow, collectible boxes, tree mini-game and candy-cane UI
+        run: |
+          cat scripts/enhance_new_year_2027.py.gz.b64.part0 scripts/enhance_new_year_2027.py.gz.b64.part1 scripts/enhance_new_year_2027.py.gz.b64.part2 scripts/enhance_new_year_2027.py.gz.b64.part3 > /tmp/verity-newyear-quality.b64
+          base64 -d /tmp/verity-newyear-quality.b64 | gzip -dc > /tmp/enhance_new_year_2027.py
+          python3 -m py_compile /tmp/enhance_new_year_2027.py
+          python3 /tmp/enhance_new_year_2027.py Verity-main
       - name: Build debug APK
         working-directory: Verity-main
         run: |
