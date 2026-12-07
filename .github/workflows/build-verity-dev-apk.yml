@@ -131,7 +131,7 @@ jobs:
           import re
           main = Path("Verity-main/app/src/main/java/dev/veriti/app/MainActivity.kt")
           source = main.read_text(encoding="utf-8")
-          match = re.search(r"private enum class Screen\\s*\\{([^}]+)\\}", source)
+          match = re.search(r"private enum class Screen\s*\{([^}]+)\}", source)
           if not match:
               raise SystemExit("Developer Screen enum not found")
           values = [value.strip() for value in match.group(1).split(",") if value.strip()]
