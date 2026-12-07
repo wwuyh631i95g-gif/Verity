@@ -15,6 +15,7 @@ on:
       - "scripts/apply_new_year_2027.py"
       - "scripts/create_newyear_skin.py"
       - "scripts/enhance_new_year_2027.py.gz.b64.part*"
+      - "scripts/fix_newyear_gift_ribbons.py"
       - "newyear/**"
       - "edition/**"
       - "scripts/apply_widget_v2.py"
