@@ -11,6 +11,10 @@ on:
       - "scripts/apply_custom_updates.py"
       - "scripts/build_verity_skin_atlas.py"
       - "scripts/apply_edition_features.py"
+      - "scripts/newyear2027_payload.b64.part*"
+      - "scripts/apply_new_year_2027.py"
+      - "scripts/create_newyear_skin.py"
+      - "newyear/**"
       - "edition/**"
       - "scripts/apply_widget_v2.py"
       - "scripts/apply_life_v6.py"
@@ -119,6 +123,16 @@ jobs:
           python3 scripts/apply_edition_features.py Verity-main
           python3 -m py_compile scripts/build_verity_skin_atlas.py
           python3 scripts/build_verity_skin_atlas.py Verity-main
+
+      - name: Apply Verity New Year 2027 update
+        run: |
+          cat scripts/newyear2027_payload.b64.part0 scripts/newyear2027_payload.b64.part1 scripts/newyear2027_payload.b64.part2 scripts/newyear2027_payload.b64.part3 scripts/newyear2027_payload.b64.part4 scripts/newyear2027_payload.b64.part5 scripts/newyear2027_payload.b64.part6 scripts/newyear2027_payload.b64.part7 > /tmp/verity-newyear-2027.b64
+          base64 -d /tmp/verity-newyear-2027.b64 > /tmp/verity-newyear-2027.tar.gz
+          printf '%s  %s\\n' '2e3b382612ac8b832b71301e05af2cb607d37ccc0ea865454642a232c0fcd166' '/tmp/verity-newyear-2027.tar.gz' | sha256sum -c -
+          tar -xz --no-overwrite-dir --no-same-owner --no-same-permissions -f /tmp/verity-newyear-2027.tar.gz -C .
+          python3 -m py_compile scripts/apply_new_year_2027.py scripts/create_newyear_skin.py
+          python3 scripts/apply_new_year_2027.py Verity-main
+          python3 scripts/create_newyear_skin.py Verity-main
 
       - name: Build developer debug APK
         working-directory: Verity-main
