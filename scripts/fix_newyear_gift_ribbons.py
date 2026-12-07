@@ -1,4 +1,5 @@
 from pathlib import Path
+# Idempotent source patch: normalize gift-ribbon drawing to Compose Offset + Size overloads.
 import sys
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else "Verity-main")
