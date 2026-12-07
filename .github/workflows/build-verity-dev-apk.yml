@@ -141,7 +141,7 @@ jobs:
               source = source[:match.start()] + declaration + source[match.end():]
           patch_marker = "private enum class Screen {CHAT, GAME, SETTINGS, PLUS, CUSTOMIZATIONS, ABOUT, SKIN_EDITOR, CHARACTERS, APP_BUILDER, HOME_ASSISTANT, FRIENDS, FEATURES, LIFE, STUDIO, VIRTUAL_OS, EDITION_FEATURES, NEW_YEAR}"
           if patch_marker not in source:
-              source = source.replace("private enum class Screen", "// " + patch_marker + "\\nprivate enum class Screen", 1)
+              source = source.replace("private enum class Screen", "// " + patch_marker + "\nprivate enum class Screen", 1)
           main.write_text(source, encoding="utf-8")
           PY
       - name: Apply Verity New Year 2027 update
