@@ -1,4 +1,4 @@
-# X9CALL API 26/27 compatibility build
+# X9CALL API 26/27 compatibility build — New Year 2027 quality pass
 # Rebuild with HIG replaced by native Material 3 components for Android 8.
 name: Build Verity X9CALL APK (Android 8)
 on:
