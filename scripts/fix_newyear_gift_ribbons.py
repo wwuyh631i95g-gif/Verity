@@ -1,5 +1,6 @@
 from pathlib import Path
 # Idempotent source patch: normalize gift-ribbon drawing to Compose Offset + Size overloads.
+# Rebuild marker: keep the three New Year APK editions on the same source revision.
 import sys
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else "Verity-main")
