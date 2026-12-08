@@ -37,7 +37,7 @@ jobs:
           gradle-version: "8.9"
 
       - name: Build minified APKs
-        run: gradle -p TinyCraft3D --no-daemon clean assembleDebug assembleRelease
+        run: gradle -p TinyCraft3D --no-daemon clean assembleRelease
 
       - name: Verify APKs and record exact size
         shell: bash
@@ -46,22 +46,21 @@ jobs:
           BT="$ANDROID_HOME/build-tools/35.0.0"
           mkdir -p TinyCraft3D/build-report
           : > TinyCraft3D/build-report/apk-size.txt
-          for APK in TinyCraft3D/app/build/outputs/apk/debug/app-debug.apk TinyCraft3D/app/build/outputs/apk/release/app-release.apk; do
+          for APK in TinyCraft3D/app/build/outputs/apk/release/app-release.apk; do
             test -s "$APK"
             "$BT/zipalign" -c 4 "$APK"
             "$BT/apksigner" verify "$APK"
             BYTES=$(stat -c%s "$APK")
             echo "$(basename "$(dirname "$(dirname "$APK")")")/$(basename "$APK"): $BYTES bytes" | tee -a TinyCraft3D/build-report/apk-size.txt
-            "$BT/aapt" dump badging "$APK" | head -n 2
+            "$BT/aapt" dump badging "$APK" | sed -n "1,2p"
           done
-          sha256sum TinyCraft3D/app/build/outputs/apk/debug/app-debug.apk TinyCraft3D/app/build/outputs/apk/release/app-release.apk >> TinyCraft3D/build-report/apk-size.txt
+          sha256sum TinyCraft3D/app/build/outputs/apk/release/app-release.apk >> TinyCraft3D/build-report/apk-size.txt
 
       - name: Upload APKs and size report
         uses: actions/upload-artifact@v4
         with:
           name: TinyCraft3D-Android-APKs
           path: |
-            TinyCraft3D/app/build/outputs/apk/debug/app-debug.apk
             TinyCraft3D/app/build/outputs/apk/release/app-release.apk
             TinyCraft3D/build-report/apk-size.txt
           if-no-files-found: error
