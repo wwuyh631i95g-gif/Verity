@@ -7,7 +7,7 @@ android {
     defaultConfig {
         applicationId = "com.verity.tinycraft3d"
         minSdk = 23
-        targetSdk = 28
+        targetSdk = 35
         versionCode = 1
         versionName = "0.1"
     }
@@ -18,14 +18,6 @@ android {
     }
 
     buildTypes {
-        debug {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
-        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
