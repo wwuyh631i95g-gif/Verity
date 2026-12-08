@@ -1,0 +1,1 @@
+Build trigger for the corrected TinyCraft3D Android SDK workflow.
