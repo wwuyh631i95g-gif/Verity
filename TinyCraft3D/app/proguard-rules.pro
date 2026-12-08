@@ -1,0 +1,2 @@
+-keep public class com.verity.tinycraft3d.MainActivity { public <init>(); }
+-keep class com.verity.tinycraft3d.MainActivity$Game { *; }
