@@ -1,0 +1,66 @@
+name: TinyCraft3D minimal Android APK
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "TinyCraft3D/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 35 platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build minified APKs
+        run: gradle -p TinyCraft3D --no-daemon clean assembleDebug assembleRelease
+
+      - name: Verify APKs and record exact size
+        shell: bash
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p TinyCraft3D/build-report
+          : > TinyCraft3D/build-report/apk-size.txt
+          for APK in TinyCraft3D/app/build/outputs/apk/debug/app-debug.apk TinyCraft3D/app/build/outputs/apk/release/app-release.apk; do
+            test -s "$APK"
+            "$BT/zipalign" -c 4 "$APK"
+            "$BT/apksigner" verify "$APK"
+            BYTES=$(stat -c%s "$APK")
+            echo "$(basename "$(dirname "$(dirname "$APK")")")/$(basename "$APK"): $BYTES bytes" | tee -a TinyCraft3D/build-report/apk-size.txt
+            "$BT/aapt" dump badging "$APK" | head -n 2
+          done
+          sha256sum TinyCraft3D/app/build/outputs/apk/debug/app-debug.apk TinyCraft3D/app/build/outputs/apk/release/app-release.apk >> TinyCraft3D/build-report/apk-size.txt
+
+      - name: Upload APKs and size report
+        uses: actions/upload-artifact@v4
+        with:
+          name: TinyCraft3D-Android-APKs
+          path: |
+            TinyCraft3D/app/build/outputs/apk/debug/app-debug.apk
+            TinyCraft3D/app/build/outputs/apk/release/app-release.apk
+            TinyCraft3D/build-report/apk-size.txt
+          if-no-files-found: error
+          retention-days: 30
