@@ -28,9 +28,10 @@ public final class MainActivity extends Activity {
         private final ArrayList<Face> faces = new ArrayList<>();
 
         private float px = 8.5f, py = 2.15f, pz = 2.5f;
-        private float yaw, pitch = 0.04f;
+        private float yaw, pitch = -0.16f;
         private float sy, cy, sp, cp, focal, sw, sh;
-        private float joyX, joyY, lastX, lastY, lastFrame;
+        private float joyX, joyY, lastX, lastY;
+        private long lastFrame;
         private int joyId = -1, lookId = -1;
         private long ticks;
 
@@ -48,7 +49,7 @@ public final class MainActivity extends Activity {
         @Override protected void onDraw(Canvas c) {
             super.onDraw(c);
             long now = System.nanoTime();
-            float dt = lastFrame == 0 ? 0.016f : Math.min(0.04f, (now - (long)lastFrame) / 1000000000f);
+            float dt = lastFrame == 0 ? 0.016f : Math.min(0.04f, (now - lastFrame) / 1000000000f);
             lastFrame = now;
             move(dt);
 
