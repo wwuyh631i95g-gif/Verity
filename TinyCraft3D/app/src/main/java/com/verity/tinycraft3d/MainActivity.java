@@ -20,6 +20,7 @@ public final class MainActivity extends Activity {
         final Paint p = new Paint(3);
         float x=8.5f, z=8.5f, a, jx, jy, lx, ly, w, h;
         int joy=-1, look=-1, tx=-1, tz, bx, bz;
+        long frame;
 
         World(Context c) {
             super(c);
@@ -33,6 +34,9 @@ public final class MainActivity extends Activity {
 
         protected void onDraw(Canvas c) {
             w=getWidth(); h=getHeight();
+            long now=System.nanoTime();
+            float dt=frame==0?.016f:Math.min(.04f,(now-frame)/1000000000f);
+            frame=now; move(dt);
             float mid=h*.48f, step=8;
             c.drawColor(0xff9bc9df);
             p.setColor(0xff647d51);
@@ -65,8 +69,8 @@ public final class MainActivity extends Activity {
             p.setColor(0xff142b34);
             c.drawText("A1",12,24,p);
             p.setColor(0xddffffff);
-            c.drawText("X",w-64,h-24,p);
-            c.drawText("+",w-28,h-24,p);
+            c.drawText("X",w-52,h*.80f,p);
+            c.drawText("+",w-28,h*.94f,p);
             float r=Math.min(w,h)*.11f, cx=w*.17f, cy=h*.82f;
             p.setColor(0x55303b47);
             c.drawCircle(cx,cy,r,p);
@@ -127,7 +131,6 @@ public final class MainActivity extends Activity {
                     if(q==joy)joy(px,py);
                     if(q==look){a+=(px-lx)*.008f;lx=px;ly=py;}
                 }
-                move(.025f);
                 return true;
             }
             if(act==MotionEvent.ACTION_UP||act==MotionEvent.ACTION_POINTER_UP||act==MotionEvent.ACTION_CANCEL) {
