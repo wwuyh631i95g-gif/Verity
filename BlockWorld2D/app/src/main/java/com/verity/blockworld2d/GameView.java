@@ -217,7 +217,7 @@ public final class GameView extends View {
             generateWorld();
             inventory[DIRT]=20;inventory[LOG]=5;inventory[APPLE]=3;inventory[SEEDS]=4;
             inventory[STICK]=2;inventory[TORCH]=4;
-            addMob(0,playerX+5);addMob(2,playerX+9);addMob(3,playerX+12);
+            addMob(0,playerX+5);addMob(1,playerX+8);addMob(2,playerX+11);addMob(3,playerX+14);addMob(4,playerX+17);addMob(5,playerX+20);
         }
         setFocusable(true);
     }
@@ -480,7 +480,7 @@ public final class GameView extends View {
     private void updateMobs(float dt) {
         for(int i=mobs.size()-1;i>=0;i--) {
             Mob m=mobs.get(i);m.age+=dt;m.cooldown=Math.max(0,m.cooldown-dt);
-            boolean hostile=m.type==6||m.type==7||m.type==8;
+            boolean hostile=m.type==6||m.type==7;
             if(hostile) {
                 float dx=playerX-m.x;
                 if(Math.abs(dx)<9)m.dir=dx>0?1:-1;
@@ -645,7 +645,7 @@ public final class GameView extends View {
         }
         if(id==DOOR){putBlock(x,y,AIR);showToast("Дверь открыта");return;}
         if(id==LEVER){putBlock(x,y,LAMP);showToast("Свет включён");return;}
-        if(id==FARMLAND&&selectedItem()==SEEDS){placeBlock();return;}
+        if(id==FARMLAND&&selectedItem()==SEEDS){if(spendItem(SEEDS,1)){putBlock(x,y-1,CROP);cropGrowth[idx(x,y-1)]=0;showToast("Семена посажены");}return;}
         Mob nearby=null;
         for(Mob m:mobs)if(Math.abs(m.x-playerX)<1.2f&&Math.abs(m.y-playerY)<1.5f){nearby=m;break;}
         if(nearby!=null&&(nearby.type==0||nearby.type==1||nearby.type==2)&&inventory[WHEAT]>0) {
@@ -673,7 +673,7 @@ public final class GameView extends View {
         } else showToast("Режим выживания");
     }
 
-    private void saveNow() {
+    public void saveNow() {
         if(released)return;
         try {
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
@@ -901,11 +901,11 @@ public final class GameView extends View {
             if(inventory[id]>0)drawText(c,""+inventory[id],x+slot-6,top+40,10,Color.WHITE,Paint.Align.RIGHT);
         }
         drawJoystick(c);
-        drawRoundButton(c,screenW-72,screenH-86,34,"ПРЫЖОК");
-        drawRoundButton(c,screenW-160,screenH-54,29,"КОПАТЬ");
-        drawRoundButton(c,screenW-78,screenH-164,29,"СТАВИТЬ");
-        drawRoundButton(c,screenW-160,screenH-132,28,"ИСП.");
-        drawRoundButton(c,screenW-244,screenH-83,24,"УДАР");
+        drawRoundButton(c,screenW-72,screenH-97,32,"ПРЫЖОК");
+        drawRoundButton(c,screenW-160,screenH-98,27,"КОПАТЬ");
+        drawRoundButton(c,screenW-72,screenH-174,27,"СТАВИТЬ");
+        drawRoundButton(c,screenW-160,screenH-174,26,"ИСП.");
+        drawRoundButton(c,screenW-244,screenH-98,23,"УДАР");
         if(paused)drawPauseHud(c);
     }
 
@@ -1092,11 +1092,11 @@ public final class GameView extends View {
             int index=(int)((x-start)/slot);
             if(index>=0&&index<9){selectedSlot=index;return;}
         }
-        if(distance(x,y,screenW-72,screenH-86)<40){jumpRequested=true;return;}
-        if(distance(x,y,screenW-160,screenH-54)<34){breakPointer=id;breakHeld=true;mineBlock();return;}
-        if(distance(x,y,screenW-78,screenH-164)<34){placeBlock();return;}
-        if(distance(x,y,screenW-160,screenH-132)<33){interact();return;}
-        if(distance(x,y,screenW-244,screenH-83)<29){attackPulse();return;}
+        if(distance(x,y,screenW-72,screenH-97)<38){jumpRequested=true;return;}
+        if(distance(x,y,screenW-160,screenH-98)<32){breakPointer=id;breakHeld=true;mineBlock();return;}
+        if(distance(x,y,screenW-72,screenH-174)<32){placeBlock();return;}
+        if(distance(x,y,screenW-160,screenH-174)<31){interact();return;}
+        if(distance(x,y,screenW-244,screenH-98)<27){attackPulse();return;}
         if(x<screenW*.26f&&y>screenH*.55f&&joystickPointer<0) {
             joystickPointer=id;joyBaseX=x;joyBaseY=y;setJoystick(x,y);return;
         }
