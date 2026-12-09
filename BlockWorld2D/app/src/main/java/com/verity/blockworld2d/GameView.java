@@ -43,7 +43,7 @@ public final class GameView extends View {
             COOKED_FOOD=46, STICK=47, PICKAXE=48, AXE=49, SHOVEL=50,
             HOE=51, FISH=52, BUCKET=53, BOAT=54, BONE=55, STRING=56,
             FEATHER=57, EGG=58, SLIMEBALL=59, IRON_INGOT=60, GOLD_INGOT=61,
-            LAPIS=62, BOOK=63, MAP=64, SWORD=65, ARMOR=66, POTION=67;
+            LAPIS=62, BOOK=63, MAP=64, SWORD=65, ARMOR=66, POTION=67, SAPLING=68;
 
     private static final String[] ITEM_NAMES = {
             "Воздух","Трава","Земля","Камень","Бедрок","Бревно","Листва","Песок","Вода",
@@ -54,7 +54,7 @@ public final class GameView extends View {
             "Нажимная плита","Яблоко","Хлеб","Сырое мясо","Приготовленная еда","Палка","Кирка",
             "Топор","Лопата","Мотыга","Рыба","Ведро","Лодка","Кость","Нить","Перо","Яйцо",
             "Слизь","Железный слиток","Золотой слиток","Лазурит","Книга","Карта","Клинок",
-            "Защитная одежда","Зелье"
+            "Защитная одежда","Зелье","Саженец"
     };
 
     private static final int[] BASE_COLORS = new int[] {
@@ -280,7 +280,7 @@ public final class GameView extends View {
             }
             if(hash(x,19)>.95f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,FLOWER);
             if(hash(x,23)>.975f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,MUSHROOM);
-            if(hash(x,29)>.986f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,REED);
+            if(hash(x,29)>.986f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,SAPLING);\n            if(hash(x,31)>.992f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,REED);
         }
         playerX=12;playerY=groundHeight(12);playerVX=playerVY=0;
         health=hunger=20;air=10;dayTime=.28f;experience=0;creative=false;playerMode=0;
@@ -384,7 +384,7 @@ public final class GameView extends View {
     }
 
     private boolean isSolid(int id) {
-        return id!=AIR&&id!=WATER&&id!=LAVA&&id!=FLOWER&&id!=MUSHROOM&&id!=CROP&&id!=WHEAT&&id!=REED&&id!=TORCH;
+        return id!=AIR&&id!=WATER&&id!=LAVA&&id!=FLOWER&&id!=MUSHROOM&&id!=CROP&&id!=WHEAT&&id!=REED&&id!=TORCH&&id!=SAPLING;
     }
 
     private boolean canOccupy(float x,float feetY) {
@@ -593,7 +593,7 @@ public final class GameView extends View {
         if(blockAt(x,y)!=AIR)return;
         if(isSolid(id)&&Math.abs(x+.5f-playerX)<.62f&&Math.abs(y+.5f-(playerY-.82f))<.95f)return;
         if(!spendItem(id,1)){showToast("В выбранном слоте нет предмета");return;}
-        if(id==SEEDS){putBlock(x,y,CROP);cropGrowth[idx(x,y)]=0;}
+        if(id==SEEDS){putBlock(x,y,CROP);cropGrowth[idx(x,y)]=0;}\n        else if(id==SAPLING){putBlock(x,y,SAPLING);}
         else putBlock(x,y,id);
     }
 
@@ -787,7 +787,7 @@ public final class GameView extends View {
             for(int i=1;i<4;i++)c.drawLine(x+size*.25f,y+i*size*.25f,x+size*.75f,y+i*size*.25f,p);
             return;
         }
-        if(id==FLOWER||id==MUSHROOM||id==CROP||id==WHEAT||id==REED||id==SAPLING()) {
+        if(id==FLOWER||id==MUSHROOM||id==CROP||id==WHEAT||id==REED||id==SAPLING) {
             Bitmap b=textures[id];if(b!=null)c.drawBitmap(b,null,new RectF(x,y,x+size,y+size),p);
             return;
         }
@@ -801,7 +801,7 @@ public final class GameView extends View {
             p.setColor(0xffd3aa5e);c.drawCircle(x+size*.72f,y+size*.55f,size*.045f,p);
         }
     }
-    private int SAPLING(){return 29;}
+    
 
     private void drawMobs(Canvas c) {
         for(Mob m:mobs) {
