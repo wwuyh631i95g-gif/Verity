@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#f9fbff">
+<title>Pixel Bear Flight</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f9fbff;font-family:Arial,sans-serif;color:#14202b;touch-action:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;inset:0;pointer-events:none}
+.pill{background:rgba(255,255,255,.76);border:1px solid rgba(30,52,70,.15);border-radius:15px;padding:8px 12px;box-shadow:0 3px 14px rgba(29,51,72,.08);font-weight:800;backdrop-filter:blur(8px)}
+#brand{position:absolute;left:14px;top:12px;font-size:14px;letter-spacing:.35px}
+#hint{position:absolute;left:50%;top:13px;transform:translateX(-50%);font-size:12px;white-space:nowrap;color:#526170}
+#height{position:absolute;right:68px;top:13px;font-size:12px;color:#526170}
+#pause{position:absolute;right:14px;top:11px;width:42px;height:42px;border-radius:13px;background:#fff;border:1px solid #d5dde5;color:#182a37;font-size:18px;font-weight:900;pointer-events:auto}
+#joystick{position:absolute;left:20px;bottom:20px;width:clamp(112px,17vw,148px);height:clamp(112px,17vw,148px);border-radius:50%;background:rgba(29,50,68,.10);border:2px solid rgba(40,59,76,.27);box-shadow:inset 0 2px 12px rgba(0,0,0,.06);pointer-events:auto;touch-action:none}
+#stick{position:absolute;width:43%;height:43%;left:28.5%;top:28.5%;border-radius:50%;background:linear-gradient(145deg,#b6e85b,#66bd35);border:2px solid #fff;box-shadow:0 4px 12px rgba(51,105,29,.28);pointer-events:none}
+#flightButtons{position:absolute;right:19px;bottom:20px;display:flex;flex-direction:column;gap:12px;pointer-events:auto}
+.flight{width:clamp(66px,10vw,82px);height:clamp(58px,9vw,72px);border-radius:20px;border:1px solid rgba(28,48,66,.18);background:rgba(255,255,255,.88);color:#263b4a;font-size:12px;font-weight:900;box-shadow:0 5px 16px rgba(20,40,58,.12);touch-action:none}
+#up{background:linear-gradient(145deg,#e5f7c7,#a8dc60)}
+#down{background:linear-gradient(145deg,#edf2f7,#d6e0e9)}
+#crosshair{position:absolute;left:50%;top:50%;width:7px;height:7px;border:1.5px solid rgba(45,68,85,.42);border-radius:50%;transform:translate(-50%,-50%)}
+#loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.93);border:1px solid #dce5ed;border-radius:16px;padding:14px 18px;font-weight:800;box-shadow:0 8px 28px rgba(20,40,58,.1);text-align:center;white-space:nowrap}
+#toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 13px;border-radius:12px;background:rgba(255,255,255,.92);border:1px solid #dce5ed;font-size:12px;opacity:0;transition:opacity .2s;white-space:nowrap}
+#panel{display:none;position:absolute;inset:0;background:rgba(235,242,248,.58);pointer-events:auto;align-items:center;justify-content:center;backdrop-filter:blur(7px)}
+#panelCard{background:#fff;border:1px solid #dce5ed;border-radius:22px;padding:24px;min-width:min(290px,82vw);text-align:center;box-shadow:0 12px 40px rgba(20,40,58,.15)}
+#panelCard h2{margin:0 0 8px}
+#panelCard p{color:#697987;line-height:1.45;font-size:13px}
+.menuButton{border:0;border-radius:13px;background:#83c844;color:#14250d;padding:13px 22px;font-weight:900;margin:5px}
+@media(max-height:430px){#brand{top:8px;left:9px}#hint{top:8px;font-size:10px}#height{top:8px;right:58px}#pause{top:6px;right:8px}#joystick{left:12px;bottom:12px;width:104px;height:104px}#flightButtons{right:12px;bottom:12px;gap:7px}.flight{height:56px;width:65px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="brand" class="pill">PIXEL BEAR · СВОБОДНЫЙ ПОЛЁТ</div>
+ <div id="hint" class="pill">Слева — лететь · справа — поворачивать обзор</div>
+ <div id="height" class="pill">ВЫСОТА: <span id="altValue">5.0</span></div>
+ <button id="pause" aria-label="Пауза">Ⅱ</button>
+ <div id="crosshair"></div>
+ <div id="joystick"><div id="stick"></div></div>
+ <div id="flightButtons">
+  <button class="flight" id="up">▲ ВВЕРХ</button>
+  <button class="flight" id="down">▼ ВНИЗ</button>
+ </div>
+ <div id="loading">Загружаю 3D-комнату…</div>
+ <div id="toast"></div>
+ <div id="panel"><div id="panelCard"><h2>Пауза</h2><p>Двигай джойстик, чтобы лететь.<br>Проводи пальцем по правой части экрана, чтобы крутить камеру.</p><button class="menuButton" id="resume">ПРОДОЛЖИТЬ</button><button class="menuButton" id="reset">СНАЧАЛА</button></div></div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
