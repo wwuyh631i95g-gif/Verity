@@ -14,8 +14,8 @@ let W=960,H=540,D=1;
 function fit(){D=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;c.setTransform(D,0,0,D,0,0);}
 addEventListener("resize",fit);fit();
 
-const B={AIR:0,GRASS:1,DIRT:2,STONE:3,LOG:4,LEAVES:5,SAND:6,WATER:7,COAL:8,IRON:9,GOLD:10,GEM:11,BEDROCK:12,SNOW:13,GLASS:14,PLANKS:15,BRICK:16,SAPLING:17,TORCH:18,WORKBENCH:19,FURNACE:20,CHEST:21,DOOR:22,LADDER:23,FENCE:24,LAMP:25,SEEDS:26,CROP:27,WHEAT:28,BREAD:29,APPLE:30,RAW:31,COOKED:32,STICK:33,PICK:34,AXE:35,SHOVEL:36,HOE:37,FARMLAND:38,FLOWER:39,MUSHROOM:40,CACTUS:41,SUGARCANE:42,WOOL:43,CLAY:44,SLIME:45,EGG:46,BOAT:47,BUCKET:48,ICE:49,COBBLE:50,ROPE:51,BOOK:52,MAP:53,FLINT:54,CHARCOAL:55,ASH:56,SLAB:57,REDSTONE:58,LEVER:59,PLATE:60};
-const names=["Воздух","Трава","Земля","Камень","Бревно","Листва","Песок","Вода","Уголь","Железо","Золото","Кристалл","Бедрок","Снег","Стекло","Доски","Кирпич","Саженец","Факел","Верстак","Печь","Сундук","Дверь","Лестница","Забор","Лампа","Семена","Росток","Пшеница","Хлеб","Яблоко","Сырое мясо","Жареное мясо","Палка","Кирка","Топор","Лопата","Мотыга","Грядка","Цветок","Гриб","Кактус","Тростник","Шерсть","Глина","Слизь","Яйцо","Лодка","Ведро","Лёд","Булыжник","Верёвка","Книга","Карта","Кремень","Уголь древесный","Пепел","Плита","Красный камень","Рычаг","Нажимная плита"];
+const B={AIR:0,GRASS:1,DIRT:2,STONE:3,LOG:4,LEAVES:5,SAND:6,WATER:7,COAL:8,IRON:9,GOLD:10,GEM:11,BEDROCK:12,SNOW:13,GLASS:14,PLANKS:15,BRICK:16,SAPLING:17,TORCH:18,WORKBENCH:19,FURNACE:20,CHEST:21,DOOR:22,LADDER:23,FENCE:24,LAMP:25,SEEDS:26,CROP:27,WHEAT:28,BREAD:29,APPLE:30,RAW:31,COOKED:32,STICK:33,PICK:34,AXE:35,SHOVEL:36,HOE:37,FARMLAND:38,FLOWER:39,MUSHROOM:40,CACTUS:41,SUGARCANE:42,WOOL:43,CLAY:44,SLIME:45,EGG:46,BOAT:47,BUCKET:48,ICE:49,COBBLE:50,ROPE:51,BOOK:52,MAP:53,FLINT:54,CHARCOAL:55,ASH:56,SLAB:57,REDSTONE:58,LEVER:59,PLATE:60,IRON_INGOT:61,GOLD_INGOT:62,LAVA:63};
+const names=["Воздух","Трава","Земля","Камень","Бревно","Листва","Песок","Вода","Уголь","Железо","Золото","Кристалл","Бедрок","Снег","Стекло","Доски","Кирпич","Саженец","Факел","Верстак","Печь","Сундук","Дверь","Лестница","Забор","Лампа","Семена","Росток","Пшеница","Хлеб","Яблоко","Сырое мясо","Жареное мясо","Палка","Кирка","Топор","Лопата","Мотыга","Грядка","Цветок","Гриб","Кактус","Тростник","Шерсть","Глина","Слизь","Яйцо","Лодка","Ведро","Лёд","Булыжник","Верёвка","Книга","Карта","Кремень","Уголь древесный","Пепел","Плита","Красный камень","Рычаг","Нажимная плита","Железный слиток","Золотой слиток","Лава"];
 const features=[
 "Боковая прокрутка мира","Генерация по seed","Холмы и низины","Подземные пещеры","Слои грунта и камня","Нижний слой бедрока","Угольная руда","Железная руда","Золотая руда","Редкий кристалл",
 "Равнины","Лесной биом","Пустынный биом","Снежный биом","Пляжи","Небольшие озёра","Вода и плавание","Воздух под водой","Облака","Солнце и луна",
@@ -66,7 +66,7 @@ function inside(x,y){return x>=0&&x<WW&&y>=0&&y<WH}
 function get(x,y){return inside(x,y)?map[idx(x,y)]:B.BEDROCK}
 function set(x,y,id){if(inside(x,y))map[idx(x,y)]=id}
 function surface(x){return Math.floor(18+Math.sin(x*.075)*2.1+Math.sin(x*.021)*2.7+Math.sin(x*.19)*.7)}
-function solid(id){return id!==B.AIR&&id!==B.WATER&&id!==B.TORCH&&id!==B.SAPLING&&id!==B.FLOWER&&id!==B.MUSHROOM&&id!==B.CROP&&id!==B.WHEAT&&id!==B.LADDER&&id!==B.SUGARCANE}
+function solid(id){return id!==B.AIR&&id!==B.WATER&&id!==B.LAVA&&id!==B.TORCH&&id!==B.SAPLING&&id!==B.FLOWER&&id!==B.MUSHROOM&&id!==B.CROP&&id!==B.WHEAT&&id!==B.LADDER&&id!==B.SUGARCANE}
 function solidAt(x,y){return solid(get(Math.floor(x),Math.floor(y)))}
 function makeTree(x,y){let h=3+Math.floor(hash(x,52)*3);for(let i=0;i<h;i++)set(x,y-i,B.LOG);for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=1;dy++)if(Math.abs(dx)+Math.abs(dy)<4&&get(x+dx,y-h+dy)===B.AIR)set(x+dx,y-h+dy,B.LEAVES);set(x,y-h-2,B.LEAVES);}
 function generate(){
@@ -80,7 +80,7 @@ function generate(){
    if(y>s+3&&hash(x*3,y*5)<.018&&y<WH-2)id=B.COAL;
    if(y>s+7&&hash(x*7,y*11)<.011&&y<WH-2)id=B.IRON;
    if(y>s+12&&hash(x*13,y*17)<.006&&y<WH-2)id=B.GOLD;
-   if(y>s+18&&hash(x*19,y*23)<.0025&&y<WH-2)id=B.GEM;
+   if(y>s+18&&hash(x*19,y*23)<.0025&&y<WH-2)id=B.GEM;\n   if(y>s+12&&hash(x*29,y*31)<.001&&y<WH-3)id=B.LAVA;
    set(x,y,id);
   }
   if(s>SEA+1)for(let y=SEA;y<s;y++)set(x,y,B.WATER);
@@ -124,13 +124,13 @@ function hurt(n){if(player.invuln>0||creative)return;player.hp=Math.max(0,player
 function collides(x,y){return solidAt(x-.3,y-.1)||solidAt(x+.3,y-.1)||solidAt(x-.3,y-1.6)||solidAt(x+.3,y-1.6)||solidAt(x,y-.8)}
 function move(dt){
  let axis=joy.x;if(keys.left)axis=-1;if(keys.right)axis=1;player.vx=axis*5.2;if(axis)player.dir=axis>0?1:-1;
- let water=get(Math.floor(player.x),Math.floor(player.y-.6))===B.WATER;player.vy=Math.min(water?3.5:13,player.vy+(water?5:21)*dt);
+ let water=get(Math.floor(player.x),Math.floor(player.y-.6))===B.WATER;if(ladder){player.vy=-joy.y*4.5;}else player.vy=Math.min(water?3.5:13,player.vy+(water?5:21)*dt);
  if(keys.jump&&player.ground){player.vy=-8.2;player.ground=false;keys.jump=false;}
  let nx=player.x+player.vx*dt;if(!collides(nx,player.y))player.x=clamp(nx,1,WW-2);
  let ny=player.y+player.vy*dt;if(collides(player.x,ny)){if(player.vy>10)hurt(1);player.ground=player.vy>0;player.y=player.ground?Math.floor(ny)+.02:player.y;player.vy=0;}else{player.y=ny;player.ground=false;}
  if(player.y>WH-2){hurt(20);player.y=spawn.y;}
  if(water){player.air=Math.max(0,player.air-dt);if(player.air===0)hurt(.2);}else player.air=Math.min(10,player.air+dt*2);
- if(get(Math.floor(player.x),Math.floor(player.y))===B.CACTUS)hurt(.4);
+ if(get(Math.floor(player.x),Math.floor(player.y))===B.CACTUS)hurt(.4);\n if(get(Math.floor(player.x),Math.floor(player.y))===B.LAVA)hurt(1);
 }
 function target(){let x=Math.floor(player.x+player.dir*.95),y=Math.floor(player.y-.6);if(get(x,y)===B.AIR)y=Math.floor(player.y-.1);return{x:x,y:y,id:get(x,y)}}
 function burst(x,y,col){for(let i=0;i<6;i++)particles.push({x:x,y:y,vx:(Math.random()-.5)*2.5,vy:-Math.random()*2,life:.45,color:col})}
@@ -193,9 +193,9 @@ function drawSprite(pattern,x,y,w,h,flip){
 }
 function drawBlock(id,x,y,t,wx,wy){
  let col=cols[id]||"#85898c";if(id===B.WATER){c.fillStyle="rgba(57,143,203,.72)";c.fillRect(x,y,t,t);c.fillStyle="rgba(190,230,255,.4)";c.fillRect(x+2,y+3,t*.35,2);return;}
- if(id===B.GLASS){c.fillStyle="rgba(155,220,235,.3)";c.fillRect(x,y,t,t);c.strokeStyle="rgba(230,250,255,.8)";c.strokeRect(x+1,y+1,t-2,t-2);return;}
+ if(id===B.LAVA){c.fillStyle="rgba(238,105,24,.92)";c.fillRect(x,y,t,t);c.fillStyle="rgba(255,215,73,.65)";c.fillRect(x+2,y+3,t*.35,3);return;}\n if(id===B.GLASS){c.fillStyle="rgba(155,220,235,.3)";c.fillRect(x,y,t,t);c.strokeStyle="rgba(230,250,255,.8)";c.strokeRect(x+1,y+1,t-2,t-2);return;}
  if(id===B.TORCH){c.fillStyle="#8a5a35";c.fillRect(x+t*.45,y+t*.25,3,t*.65);c.fillStyle="#ffe26a";c.fillRect(x+t*.35,y+t*.05,t*.3,t*.23);return;}
- if([B.SAPLING,B.FLOWER,B.MUSHROOM,B.CROP,B.WHEAT,B.SUGARCANE].includes(id)){c.fillStyle=id===B.FLOWER?"#e9b9d1":id===B.MUSHROOM?"#bd7191":id===B.WHEAT?"#d6bd4b":"#61b34b";c.fillRect(x+t*.44,y+t*.23,3,t*.7);c.fillRect(x+t*.18,y+t*.36,t*.64,3);return;}
+ if(id===B.LADDER){c.strokeStyle="#c6a579";c.lineWidth=3;c.beginPath();c.moveTo(x+t*.25,y);c.lineTo(x+t*.25,y+t);c.moveTo(x+t*.75,y);c.lineTo(x+t*.75,y+t);for(let z=.2;z<1;z+=.25){c.moveTo(x+t*.25,y+t*z);c.lineTo(x+t*.75,y+t*z);}c.stroke();return;}\n if([B.SAPLING,B.FLOWER,B.MUSHROOM,B.CROP,B.WHEAT,B.SUGARCANE].includes(id)){c.fillStyle=id===B.FLOWER?"#e9b9d1":id===B.MUSHROOM?"#bd7191":id===B.WHEAT?"#d6bd4b":"#61b34b";c.fillRect(x+t*.44,y+t*.23,3,t*.7);c.fillRect(x+t*.18,y+t*.36,t*.64,3);return;}
  c.fillStyle=col;c.fillRect(x,y,t,t);
  for(let i=0;i<8;i++){let hx=hash(wx*31+i,wy+id,id),hy=hash(wy*17+i,wx,id+5);c.fillStyle=i%2?"rgba(255,255,255,.12)":"rgba(0,0,0,.13)";c.fillRect(x+Math.floor(hx*(t-4)),y+Math.floor(hy*(t-4)),Math.max(2,t*.13),Math.max(2,t*.13));}
  if(id===B.GRASS){c.fillStyle="#7bc94a";c.fillRect(x,y,t,Math.max(3,t*.19));}
