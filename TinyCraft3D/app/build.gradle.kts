@@ -1,15 +1,15 @@
 plugins { id("com.android.application") }
 
 android {
-    namespace = "com.verity.tinycraft3d"
+    namespace = "a.b"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.verity.tinycraft3d"
+        applicationId = "a.b"
         minSdk = 24
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
     }
 
     compileOptions {
