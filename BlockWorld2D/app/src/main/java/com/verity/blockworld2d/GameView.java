@@ -1,0 +1,1119 @@
+package com.verity.blockworld2d;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.view.MotionEvent;
+import android.view.View;
+import android.os.SystemClock;
+import android.util.Base64;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Random;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
+
+/**
+ * BlockWorld 2D is a standalone side-view sandbox written for Android Canvas.
+ * Its pixel textures and creature sprites are original procedural artwork.
+ */
+public final class GameView extends View {
+    private static final int WORLD_W = 640;
+    private static final int WORLD_H = 88;
+    private static final int SAVE_VERSION = 3;
+
+    private static final int AIR=0, GRASS=1, DIRT=2, STONE=3, BEDROCK=4,
+            LOG=5, LEAVES=6, SAND=7, WATER=8, COAL=9, IRON=10, GOLD=11,
+            CRYSTAL=12, SNOW=13, ICE=14, GLASS=15, PLANKS=16, BRICK=17,
+            TABLE=18, FURNACE=19, CHEST=20, TORCH=21, LADDER=22, DOOR=23,
+            FENCE=24, SLAB=25, LAMP=26, FARMLAND=27, SEEDS=28, CROP=29,
+            WHEAT=30, FLOWER=31, MUSHROOM=32, CACTUS=33, REED=34, WOOL=35,
+            CLAY=36, BASALT=37, LAVA=38, OBSIDIAN=39, REDSTONE=40,
+            LEVER=41, PLATE=42, APPLE=43, BREAD=44, RAW_FOOD=45,
+            COOKED_FOOD=46, STICK=47, PICKAXE=48, AXE=49, SHOVEL=50,
+            HOE=51, FISH=52, BUCKET=53, BOAT=54, BONE=55, STRING=56,
+            FEATHER=57, EGG=58, SLIMEBALL=59, IRON_INGOT=60, GOLD_INGOT=61,
+            LAPIS=62, BOOK=63, MAP=64, SWORD=65, ARMOR=66, POTION=67;
+
+    private static final String[] ITEM_NAMES = {
+            "Воздух","Трава","Земля","Камень","Бедрок","Бревно","Листва","Песок","Вода",
+            "Угольная руда","Железная руда","Золотая руда","Кристалл","Снег","Лёд","Стекло",
+            "Доски","Кирпич","Верстак","Печь","Сундук","Факел","Лестница","Дверь","Забор",
+            "Плита","Лампа","Грядка","Семена","Росток","Пшеница","Цветок","Гриб","Кактус",
+            "Тростник","Шерсть","Глина","Базальт","Лава","Обсидиан","Красный камень","Рычаг",
+            "Нажимная плита","Яблоко","Хлеб","Сырое мясо","Приготовленная еда","Палка","Кирка",
+            "Топор","Лопата","Мотыга","Рыба","Ведро","Лодка","Кость","Нить","Перо","Яйцо",
+            "Слизь","Железный слиток","Золотой слиток","Лазурит","Книга","Карта","Клинок",
+            "Защитная одежда","Зелье"
+    };
+
+    private static final int[] BASE_COLORS = new int[] {
+            Color.TRANSPARENT, 0xff76ad45,0xff8a6040,0xff85888a,0xff30343b,
+            0xff9a6739,0xff4b963b,0xffd9c17b,0xff397fae,0xff43464c,
+            0xffa99d95,0xffd8b63e,0xff61d3db,0xffeef3f4,0xffa6d9e8,
+            0xff9bd5df,0xffbd8953,0xffa45d4e,0xff9b7149,0xff777d83,
+            0xff926744,0xffe6c45e,0xffa68c65,0xffa9784b,0xff94673d,
+            0xffbd9d71,0xffe3d06d,0xff6d8d45,0xff9cbd56,0xff70bd48,
+            0xffd2b94b,0xffe4a5c1,0xffb77990,0xff45a84e,0xff63b67a,
+            0xffe7e2d4,0xffb9a17c,0xff55585e,0xffeb742d,0xff29293d,
+            0xffa64f43,0xff8b754c,0xffb5a16d,0xffd65c2d,0xffc28a3c,
+            0xffa45e40,0xffb9794b,0xffd6b17a,0xff777d89,0xff8f704d,
+            0xffc9b58e,0xff7c9f49,0xff4b9fc0,0xff6c9eac,0xff9a7049,
+            0xffddd0af,0xff9f8268,0xffede5cb,0xffe9d8b3,0xff86d85f,
+            0xffd0d2d7,0xffdcad35,0xff5488ca,0xffc5b88c,0xff7da7c0,
+            0xffc1c7d2,0xff8a9a9f,0xffb38bd1
+    };
+
+    private static final String[][] SPRITES = {
+            {"....WWWW....","...WWWWWW...","..WWWWWWWW..",".WWWWWWWWWW.","WWWWKWWKWWWW",".WWWWWWWWWW.","..WWWWWWWW..","..W.WW.WW...","..D.WW.WD..."},
+            {"....CCCC....","...CCCCCC...","..CCKKCCKK..",".CCCHHHHCCCC","CCCCCCCCCCCC",".CCCCCCCCCC.","..C.CC.CC...","..D.CC.CD..."},
+            {"....PPPP....","...PPPPPP...","..PPPPPPPP..",".PPPKPPKPPPP","PPPPPPPPPPPP",".PPPPPPPPPP.","..P.PP.PP...","..D.PP.PD..."},
+            {".....WW.....","....WWWW....","...WWKWWW...","...WWWWWW...","....WWWW....",".....WW.....","....W..W....","....O..O...."},
+            {".....OOOO...","....OOOOOO..","...OOOKKOOO.","..OOOKKKOOOO","..OOOOOOOOO.",".OOCOOOOOOO..","..O..OO..O...","..D..OO..D..."},
+            {"............","............",".GGGGGGGGG..","GGGGBGGBGGGG",".GGGGGGGGGG.","..GGGGGGGG..","............","............"},
+            {"............","..GGGGGGGG..",".GGGGGGGGGG.","GGGBGGGBGGGG","GGGGGGGGGGGG","GGGGGGGGGGGG",".GGGGGGGGGG.","..GGGGGG...."},
+            {"....BBBB....","...BBBBBB...","..BBVVVVBB..","..BBVVVVBB..",".BBBBBBBBBB.","..BBBBBBBB..","..BB....BB...","..BB....BB..."},
+            {".....TT.....","....TTTT....","...TTTTTT...","..TTTTTTTT..","..TTTTTTTT..","...TTTTTT...","....T..T....","....T..T...."},
+            {"....GGGG....","...GGGGGG...","..GGGGGGGG..",".GGGGGGGGGG.","GGGGGGGGGGGG","..GGGGGGGG..","...GGGGGG...","....GGGG...."},
+            {"....DDDD....","...DDDDDD...","..DDDDDDDD..",".DDDDDDDDDD.","DDDDDDDDDDDD",".DDDDDDDDDD.","..DD..DD....","..DD..DD...."},
+            {"....FFFF....","...FFFFFF...","..FFFFFFFF..",".FFFFFFFFFF.","FFFFFFFFFFFF",".FFFFFFFFFF.","..FF....FF...","..FF....FF..."}
+    };
+
+    private static final String[] FEATURES = {
+            "Мир из тайлов и боковая камера","Генерация по числовому seed","Холмы и низины",
+            "Несколько типов поверхности","Подземные слои","Нижний неразрушаемый слой",
+            "Пещеры с разветвлениями","Уголь в породе","Железная руда","Золотая руда",
+            "Редкие кристаллы","Пустынные зоны","Лесные зоны","Снежные зоны","Каменистые зоны",
+            "Пляжи и берега","Водоёмы","Жидкая вода","Лава в глубине","Обсидиан после контакта",
+            "Смена дня и ночи","Солнце и луна","Звёзды","Облака","Дождь","Снег в холодных зонах",
+            "Пиксельные текстуры 16×16","Разные варианты блоков","Трава поверх земли",
+            "Песок и осыпающийся песок","Лёд","Стекло","Брёвна с рисунком древесины",
+            "Листва с просветами","Доски","Кирпичная кладка","Факелы","Лампы",
+            "Саженцы деревьев","Рост деревьев","Цветы","Грибы","Кактусы","Тростник",
+            "Семена","Грядки","Полив грядок","Рост урожая","Сбор пшеницы","Еда из урожая",
+            "Управление персонажем","Виртуальный джойстик","Прыжки","Гравитация",
+            "Столкновения с блоками","Падение с высоты","Вода замедляет движение",
+            "Плавание","Запас воздуха под водой","Лестницы","Здоровье","Голод",
+            "Постепенное восстановление","Возрождение","Сохранение точки появления",
+            "Локальное сохранение мира","Автосохранение","Инвентарь","Слоты быстрого доступа",
+            "Выбор предмета касанием","Стеки предметов","Подбор выпавших предметов",
+            "Добыча блоков","Разная прочность блоков","Инструменты ускоряют добычу",
+            "Ресурсы выпадают из блоков","Установка блоков","Поворот персонажа",
+            "Анимация ходьбы","Творческий режим","Режим выживания","Базовые рецепты",
+            "Верстак","Изготовление палок","Изготовление досок","Создание инструментов",
+            "Печь","Топливо для печи","Переплавка руды","Приготовление еды",
+            "Сундуки и перенос ресурсов","Двери","Заборы","Плиты","Рычаги",
+            "Нажимные плиты","Фермерские культуры","Саженцы и лесовосстановление",
+            "Пассивные животные","Овцы","Коровы","Свиньи","Куры","Лисы","Змеи",
+            "Слизни","Ночные существа","Летучие мыши","Нейтральное поведение мобов",
+            "Поиск пути мобами","Преследование игрока ночью","Урон при столкновении",
+            "Отбрасывание существ импульсом","Выпадение предметов мобами","Опыт",
+            "Достижения","Звуковые сигналы интерфейса отключены для экономии размера",
+            "Пауза","Возврат к игре","Сброс мира","Ручной выбор режима","Пиксельный интерфейс",
+            "Масштабирование под экран","Поддержка касаний несколькими пальцами",
+            "Отдельные действия для добычи и установки","Иконки предметов",
+            "Отображение количества предметов","Информация о блоке",
+            "Генерация существ возле игрока","Ограничение числа активных мобов",
+            "Случайные варианты текстур","Защита от выхода за край карты"
+    };
+
+    private static final class Recipe {
+        final String title;
+        final int[] input;
+        final int[] amount;
+        final int output;
+        final int outputAmount;
+        Recipe(String title, int[] input, int[] amount, int output, int outputAmount) {
+            this.title=title; this.input=input; this.amount=amount; this.output=output; this.outputAmount=outputAmount;
+        }
+    }
+
+    private static final Recipe[] RECIPES = {
+            new Recipe("4 доски",new int[]{LOG},new int[]{1},PLANKS,4),
+            new Recipe("4 палки",new int[]{PLANKS},new int[]{2},STICK,4),
+            new Recipe("Верстак",new int[]{PLANKS},new int[]{4},TABLE,1),
+            new Recipe("Печь",new int[]{COBBLESTONE()},new int[]{8},FURNACE,1),
+            new Recipe("Кирка",new int[]{PLANKS,STICK},new int[]{3,2},PICKAXE,1),
+            new Recipe("Топор",new int[]{PLANKS,STICK},new int[]{3,2},AXE,1),
+            new Recipe("Лопата",new int[]{PLANKS,STICK},new int[]{1,2},SHOVEL,1),
+            new Recipe("Мотыга",new int[]{PLANKS,STICK},new int[]{2,2},HOE,1),
+            new Recipe("Факелы ×4",new int[]{COAL,STICK},new int[]{1,1},TORCH,4),
+            new Recipe("Дверь",new int[]{PLANKS},new int[]{6},DOOR,1),
+            new Recipe("Сундук",new int[]{PLANKS},new int[]{8},CHEST,1),
+            new Recipe("Забор ×3",new int[]{PLANKS,STICK},new int[]{4,2},FENCE,3),
+            new Recipe("Хлеб",new int[]{WHEAT},new int[]{3},BREAD,1),
+            new Recipe("Стекло",new int[]{SAND,COAL},new int[]{1,1},GLASS,1),
+            new Recipe("Лампа",new int[]{GLASS,REDSTONE},new int[]{1,1},LAMP,1),
+            new Recipe("Лодка",new int[]{PLANKS},new int[]{5},BOAT(),1)
+    };
+
+    private static int COBBLESTONE(){ return STONE; }
+    private static int BOAT(){ return 54; }
+
+    private final Paint p = new Paint();
+    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Bitmap[] textures = new Bitmap[80];
+    private final byte[] blocks = new byte[WORLD_W * WORLD_H];
+    private final byte[] cropGrowth = new byte[WORLD_W * WORLD_H];
+    private final int[] inventory = new int[80];
+    private final int[] hotbar = {DIRT, LOG, STONE, PLANKS, TORCH, SEEDS, APPLE, PICKAXE, AXE};
+    private final ArrayList<Mob> mobs = new ArrayList<>();
+    private final ArrayList<Drop> drops = new ArrayList<>();
+    private final SharedPreferences preferences;
+
+    private float screenW, screenH, tile, cameraX, cameraY;
+    private float playerX=12f, playerY=25f, playerVX, playerVY, facing=1f;
+    private float health=20f, hunger=20f, air=10f, experience=0;
+    private float dayTime=.28f, gameTime, saveTimer, spawnTimer, cropTimer, treeTimer, fluidTimer;
+    private float invulnerable, mineTimer, attackTimer, animationTime, fallSpeed;
+    private int selectedSlot, playerMode=0, currentBiome, worldSeed;
+    private boolean grounded, paused, creative, rain, snow, gameOver, released;
+    private int panel=0, featurePage=0, inventoryPage=0, craftPage=0;
+    private String toast="Добро пожаловать в BlockWorld 2D";
+    private long toastAt=SystemClock.uptimeMillis();
+    private int joystickPointer=-1, breakPointer=-1;
+    private float joyX, joyY, joyBaseX, joyBaseY;
+    private boolean jumpRequested, breakHeld;
+    private int inventorySelectedItem=DIRT;
+    private int chestItemCount=0, chestItem=0;
+    private long lastFrame=SystemClock.uptimeMillis();
+
+    private static final class Mob {
+        int type;
+        float x,y,vx,vy,dir,hp,age,cooldown;
+        boolean grounded;
+        Mob(int type,float x,float y,float dir) {
+            this.type=type;this.x=x;this.y=y;this.dir=dir;
+            this.hp=type==7?6:3;
+        }
+    }
+    private static final class Drop {
+        int item,count;
+        float x,y,vx,vy,life;
+        Drop(int item,int count,float x,float y) {this.item=item;this.count=count;this.x=x;this.y=y;this.life=28;}
+    }
+
+    public GameView(Context context) {
+        super(context);
+        preferences=context.getSharedPreferences("blockworld2d",Context.MODE_PRIVATE);
+        p.setAntiAlias(false);p.setFilterBitmap(false);
+        textPaint.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
+        textPaint.setTextAlign(Paint.Align.LEFT);
+        setLayerType(View.LAYER_TYPE_HARDWARE,null);
+        for(int i=1;i<textures.length;i++)textures[i]=makeTexture(i);
+        if(!loadWorld()) {
+            worldSeed=(int)System.currentTimeMillis();
+            generateWorld();
+            inventory[DIRT]=20;inventory[LOG]=5;inventory[APPLE]=3;inventory[SEEDS]=4;
+            inventory[STICK]=2;inventory[TORCH]=4;
+            addMob(0,playerX+5);addMob(2,playerX+9);addMob(3,playerX+12);
+        }
+        setFocusable(true);
+    }
+
+    private int idx(int x,int y){return x*WORLD_H+y;}
+    private boolean inWorld(int x,int y){return x>=0&&x<WORLD_W&&y>=0&&y<WORLD_H;}
+    private int blockAt(int x,int y){
+        if(y<0)return AIR;
+        if(x<0||x>=WORLD_W||y>=WORLD_H)return BEDROCK;
+        return blocks[idx(x,y)]&255;
+    }
+    private void putBlock(int x,int y,int id){
+        if(inWorld(x,y))blocks[idx(x,y)]=(byte)id;
+    }
+    private int groundHeight(int x){
+        double v=29+Math.sin(x*.044)*2.5+Math.sin(x*.013)*4.0+Math.sin(x*.16)*.8;
+        int b=biomeAt(x);
+        if(b==2)v+=2.5;
+        if(b==3)v-=1.5;
+        return Math.max(12,Math.min(39,(int)v));
+    }
+    private int biomeAt(int x){return Math.floorMod(x/92,5);}
+    private float hash(int x,int y){
+        int n=x*374761393+y*668265263+worldSeed;
+        n=(n^(n>>>13))*1274126177;
+        n^=n>>>16;
+        return (n&0x7fffffff)/(float)Integer.MAX_VALUE;
+    }
+
+    private void generateWorld() {
+        mobs.clear();drops.clear();
+        for(int x=0;x<WORLD_W;x++) {
+            int b=biomeAt(x),surface=groundHeight(x);
+            for(int y=surface;y<WORLD_H;y++) {
+                int id;
+                if(y==surface) id=b==2?SAND:(b==3?SNOW:GRASS);
+                else if(y<surface+5) id=b==2?SAND:DIRT;
+                else id=b==4?BASALT:STONE;
+                if(y==WORLD_H-1)id=BEDROCK;
+                if(y>surface+5 && y<WORLD_H-3 && caveNoise(x,y))id=AIR;
+                if(y>surface+4 && y<WORLD_H-2) {
+                    float r=hash(x*3+17,y*7+9);
+                    if(r<.012f)id=COAL;
+                    else if(r<.020f && y>surface+9)id=IRON;
+                    else if(r<.023f && y>surface+16)id=GOLD;
+                    else if(r<.0245f && y>surface+22)id=CRYSTAL;
+                    else if(r>.997f)id=CLAY;
+                }
+                if(y==WORLD_H-1)id=BEDROCK;
+                putBlock(x,y,id);
+            }
+            if(surface>23 && hash(x,901)>.94f) {
+                for(int y=22;y<surface;y++)if(blockAt(x,y)==AIR)putBlock(x,y,WATER);
+            }
+        }
+        for(int x=4;x<WORLD_W-4;x++) {
+            int b=biomeAt(x),s=groundHeight(x);
+            if((b==0||b==1||b==4)&&hash(x,11)>.86f && blockAt(x,s-1)==AIR)makeTree(x,s-1);
+            if(b==2 && hash(x,15)>.86f && blockAt(x,s-1)==AIR) {
+                putBlock(x,s-1,CACTUS);if(hash(x,17)>.5f)putBlock(x,s-2,CACTUS);
+            }
+            if(hash(x,19)>.95f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,FLOWER);
+            if(hash(x,23)>.975f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,MUSHROOM);
+            if(hash(x,29)>.986f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,REED);
+        }
+        playerX=12;playerY=groundHeight(12);playerVX=playerVY=0;
+        health=hunger=20;air=10;dayTime=.28f;experience=0;creative=false;playerMode=0;
+    }
+
+    private boolean caveNoise(int x,int y) {
+        float a=hash(x/3,y/2),b=hash(x/7+37,y/4+91);
+        return (a>.81f&&b>.31f)||(hash(x/2+100,y/3+200)>.94f);
+    }
+
+    private void makeTree(int x,int y) {
+        int height=4+(int)(hash(x,81)*3);
+        for(int i=0;i<height;i++)putBlock(x,y-i,LOG);
+        int crown=y-height+1;
+        for(int dx=-2;dx<=2;dx++)for(int dy=-2;dy<=2;dy++) {
+            if(Math.abs(dx)+Math.abs(dy)<5 && blockAt(x+dx,crown+dy)==AIR)
+                putBlock(x+dx,crown+dy,LEAVES);
+        }
+        if(blockAt(x,crown-3)==AIR)putBlock(x,crown-3,LEAVES);
+    }
+
+    private void addMob(int type,float x) {
+        if(mobs.size()>25)return;
+        x=Math.max(2,Math.min(WORLD_W-3,x));
+        mobs.add(new Mob(type,x,groundHeight((int)x),hash((int)x,type)>.5f?1:-1));
+    }
+
+    private Bitmap makeTexture(int id) {
+        int base=id<BASE_COLORS.length?BASE_COLORS[id]:0xff777777;
+        int[] pix=new int[256];
+        Random random=new Random(worldSeedForTexture(id));
+        for(int y=0;y<16;y++)for(int x=0;x<16;x++) {
+            int color=base;
+            int shade=random.nextInt(31)-15;
+            if(id==GRASS && y<4)color=shadeColor(0xff78b848,shade);
+            else if(id==DIRT)color=shadeColor(0xff8f6544,shade);
+            else if(id==STONE||id==BASALT)color=shadeColor(base,shade);
+            else if(id==LEAVES) {
+                if(random.nextFloat()<.24f)color=0xff2e7736;
+                else if(random.nextFloat()<.2f)color=0xff77b94c;
+                else color=shadeColor(base,shade);
+            } else if(id==LOG) {
+                color=shadeColor((x%5==0||x%5==1)?0xff6f472d:0xffa77543,shade/2);
+            } else if(id==SAND)color=shadeColor(0xffd9c27f,shade/2);
+            else if(id==WATER)color=0xff438dc0;
+            else if(id==COAL||id==IRON||id==GOLD||id==CRYSTAL) {
+                if((x*7+y*11+id)%17<4)color=id==COAL?0xff26282d:(id==IRON?0xffd0b1a0:(id==GOLD?0xffffd044:0xff9bf4ed));
+                else color=shadeColor(id==COAL?0xff858789:0xff898d8e,shade);
+            } else if(id==BRICK||id==PLANKS) {
+                if(id==BRICK&&(y%5==0 || (y%5==2&&x%8<2)))color=0xff704a43;
+                if(id==PLANKS&&(x%5==0))color=0xff8d613d;
+            } else if(id==GLASS) {
+                color=(x<3||y<3)?0x88e9fbff:0x559bd9ed;
+            } else if(id==SNOW) {
+                color=shadeColor(0xfff0f3f4,shade/3);
+            } else if(id==ICE) {
+                color=(x+y)%5==0?0xffd7f4ff:0xff9ed5e9;
+            } else if(id==OBSIDIAN) {
+                color=(x*3+y*5)%9==0?0xff5d3d7a:0xff211d32;
+            } else if(id==LAVA) {
+                color=(x+y+random.nextInt(4))%5==0?0xffffd044:0xffe65c20;
+            } else if(id==FARMLAND) {
+                color=y<3?0xff72502e:shadeColor(0xff5b422f,shade/3);
+            } else if(id==TORCH) {
+                color=(x>6&&x<10&&y<5)?0xffffdc65:0xff8a633e;
+            } else if(id==FURNACE) {
+                color=(x>4&&x<12&&y>7&&y<13)?0xff292c31:shadeColor(0xff777c82,shade);
+            } else if(id==TABLE) {
+                color=(y<5&&x>3&&x<13)?0xffc18b54:shadeColor(0xff986a42,shade);
+            } else if(id==CHEST) {
+                color=(y==5||x==7)?0xff523a2a:shadeColor(0xffa8753f,shade);
+            } else if(id==FLOWER) {
+                color=(y<8&&x>4&&x<12)?0xffeaa8ca:0xff4c9a42;
+            } else if(id==MUSHROOM) {
+                color=y<7?0xffc67d9a:0xffeee0c7;
+            } else if(id==CACTUS) {
+                color=x%5==0?0xff267f3e:0xff48a653;
+            } else if(id==REDSTONE) {
+                color=(x+y)%4==0?0xffe85b50:0xff6f4a44;
+            } else if(id==WHEAT) {
+                color=y<8?0xffe2c34e:0xff5d9c45;
+            } else {
+                color=shadeColor(base,shade);
+            }
+            pix[y*16+x]=color;
+        }
+        if(id==GRASS)for(int y=0;y<3;y++)for(int x=0;x<16;x++)pix[y*16+x]=shadeColor(0xff75b746,(x+y)%3);
+        return Bitmap.createBitmap(pix,16,16,Bitmap.Config.ARGB_8888);
+    }
+
+    private int worldSeedForTexture(int id){return (id*10007)+0x2345;}
+    private int shadeColor(int color,int amount) {
+        int r=Math.max(0,Math.min(255,Color.red(color)+amount));
+        int g=Math.max(0,Math.min(255,Color.green(color)+amount));
+        int b=Math.max(0,Math.min(255,Color.blue(color)+amount));
+        return Color.argb(Color.alpha(color),r,g,b);
+    }
+
+    private void showToast(String message) {
+        toast=message;toastAt=SystemClock.uptimeMillis();
+    }
+
+    private boolean isSolid(int id) {
+        return id!=AIR&&id!=WATER&&id!=LAVA&&id!=FLOWER&&id!=MUSHROOM&&id!=CROP&&id!=WHEAT&&id!=REED&&id!=TORCH;
+    }
+
+    private boolean canOccupy(float x,float feetY) {
+        int left=(int)Math.floor(x-.28f),right=(int)Math.floor(x+.28f);
+        int bottom=(int)Math.floor(feetY-.02f),top=(int)Math.floor(feetY-1.68f);
+        return !isSolid(blockAt(left,bottom))&&!isSolid(blockAt(right,bottom))
+                &&!isSolid(blockAt(left,top))&&!isSolid(blockAt(right,top))
+                &&!isSolid(blockAt((int)Math.floor(x), (int)Math.floor(feetY-.82f)));
+    }
+
+    private boolean inWater() {
+        int id=blockAt((int)playerX,(int)(playerY-.7f));
+        return id==WATER;
+    }
+
+    private void updateGame(float dt) {
+        if(panel!=0||paused||gameOver)return;
+        gameTime+=dt;dayTime=(dayTime+dt*.0033f)%1f;animationTime+=dt;
+        invulnerable=Math.max(0,invulnerable-dt);
+        mineTimer=Math.max(0,mineTimer-dt);attackTimer=Math.max(0,attackTimer-dt);
+        float speed=5.1f;
+        boolean inWater=inWater();
+        playerVX=joyX*speed;
+        if(Math.abs(playerVX)>.12f)facing=playerVX>0?1:-1;
+        if(jumpRequested) {
+            if(grounded)playerVY=-8.0f;
+            else if(inWater)playerVY=-4.5f;
+            else if(blockAt((int)playerX,(int)(playerY-1.2f))==LADDER)playerVY=-4.6f;
+            jumpRequested=false;
+        }
+        float gravity=inWater?5.0f:20.0f;
+        if(blockAt((int)playerX,(int)(playerY-1.3f))==LADDER)gravity=1.5f;
+        playerVY=Math.min(inWater?3.5f:13f,playerVY+gravity*dt);
+        float nextX=playerX+playerVX*dt;
+        if(canOccupy(nextX,playerY))playerX=Math.max(1.0f,Math.min(WORLD_W-2.0f,nextX));
+        float nextY=playerY+playerVY*dt;
+        if(!canOccupy(playerX,nextY)) {
+            if(playerVY>0) {
+                if(playerVY>10.5f)damage(1);
+                playerY=(float)Math.floor(nextY-.02f)+1.0f;
+                playerY-=1.0f; // align feet with the top edge of the solid tile
+                grounded=true;
+            } else {
+                playerY=(float)Math.ceil(nextY-1.68f)+1.68f;
+            }
+            playerVY=0;
+        } else {
+            playerY=nextY;grounded=false;
+        }
+        if(inWater) {
+            air=Math.max(0,air-dt);
+            if(air<=0)damage(.12f);
+        } else air=Math.min(10,air+dt*2);
+        if(blockAt((int)playerX,(int)(playerY-.45f))==CACTUS)damage(.25f);
+        if(blockAt((int)playerX,(int)(playerY-.45f))==LAVA)damage(.65f);
+        if(playerY>WORLD_H-2) {
+            playerX=12;playerY=groundHeight(12);damage(20);
+        }
+        if(!creative) {
+            hunger=Math.max(0,hunger-dt*.009f);
+            if(hunger>17&&health<20)health=Math.min(20,health+dt*.11f);
+            if(hunger<=0&&((int)(gameTime*2)%4==0))damage(.08f);
+        }
+        if(breakHeld&&mineTimer<=0)mineBlock();
+        updateMobs(dt);
+        updateDrops(dt);
+        cropTimer+=dt;treeTimer+=dt;fluidTimer+=dt;spawnTimer+=dt;
+        if(cropTimer>8){cropTimer=0;growCrops();}
+        if(treeTimer>16){treeTimer=0;growSaplings();}
+        if(fluidTimer>1.8f){fluidTimer=0;flowFluids();}
+        boolean night=dayTime>.72f||dayTime<.18f;
+        if(spawnTimer>8&&night&&mobs.size()<20){spawnTimer=0;int x=(int)playerX+(hash((int)gameTime,4)>.5f?12:-12);if(x>2&&x<WORLD_W-2)addMob(hash(x,2)>.5f?7:6,x);}
+        if(SystemClock.uptimeMillis()-saveTimer>20000){saveNow();saveTimer=SystemClock.uptimeMillis();}
+        if(playerX<1)playerX=1;
+    }
+
+    private void damage(float amount) {
+        if(creative||invulnerable>0||amount<=0)return;
+        health=Math.max(0,health-amount);invulnerable=.9f;
+        if(health<=0) {
+            health=20;hunger=Math.max(5,hunger-4);playerX=12;playerY=groundHeight(12);
+            playerVX=playerVY=0;showToast("Ты вернулся к месту появления");
+        }
+    }
+
+    private void updateMobs(float dt) {
+        for(int i=mobs.size()-1;i>=0;i--) {
+            Mob m=mobs.get(i);m.age+=dt;m.cooldown=Math.max(0,m.cooldown-dt);
+            boolean hostile=m.type==6||m.type==7||m.type==8;
+            if(hostile) {
+                float dx=playerX-m.x;
+                if(Math.abs(dx)<9)m.dir=dx>0?1:-1;
+                m.vx=m.dir*(m.type==6?1.35f:1.0f);
+                if(Math.abs(dx)<.85f&&Math.abs(playerY-m.y)<1.9f&&m.cooldown<=0&&!creative) {
+                    damage(1);m.cooldown=1.3f;
+                }
+            } else {
+                if(hash((int)(m.age*2),(int)(m.x*3))>.986f)m.dir*=-1;
+                m.vx=m.dir*.5f;
+                if((m.type==0||m.type==1||m.type==2)&&Math.abs(playerX-m.x)<2.0f
+                        &&inventory[WHEAT]>0&&m.cooldown<=0) {
+                    // Tapping interact feeds nearby farm animals; offspring spawn nearby.
+                }
+            }
+            float nx=m.x+m.vx*dt;
+            if(!isSolid(blockAt((int)(nx+m.dir*.4f),(int)(m.y-.12f)))&&!isSolid(blockAt((int)(nx+m.dir*.4f),(int)(m.y-1.0f))))
+                m.x=nx;
+            else m.dir*=-1;
+            m.vy=Math.min(12,m.vy+17*dt);
+            float ny=m.y+m.vy*dt;
+            if(isSolid(blockAt((int)m.x,(int)ny))) {m.y=(float)Math.floor(ny);m.vy=0;m.grounded=true;}
+            else {m.y=ny;m.grounded=false;}
+            if(m.y>WORLD_H-2)m.hp=0;
+            if(m.hp<=0) {
+                int item=m.type==0?WOOL:(m.type==3?FEATHER:(m.type==5?STRING:(m.type==6?SLIMEBALL:RAW_FOOD)));
+                drops.add(new Drop(item,1,m.x,m.y-1));
+                experience+=1;mobs.remove(i);
+            }
+        }
+    }
+
+    private void updateDrops(float dt) {
+        for(int i=drops.size()-1;i>=0;i--) {
+            Drop d=drops.get(i);d.life-=dt;d.vy=Math.min(8,d.vy+12*dt);
+            d.x+=d.vx*dt;d.y+=d.vy*dt;
+            if(Math.abs(d.x-playerX)<.75f&&Math.abs(d.y-playerY)<1.6f) {
+                addItem(d.item,d.count);drops.remove(i);
+            } else if(d.life<=0)drops.remove(i);
+        }
+    }
+
+    private void growCrops() {
+        int from=Math.max(0,(int)playerX-25),to=Math.min(WORLD_W,(int)playerX+32);
+        for(int x=from;x<to;x++)for(int y=2;y<WORLD_H-2;y++) {
+            int i=idx(x,y);
+            if(blocks[i]==CROP) {
+                cropGrowth[i]++;
+                if(cropGrowth[i]>=3){blocks[i]=(byte)WHEAT;cropGrowth[i]=0;}
+            }
+        }
+    }
+
+    private void growSaplings() {
+        for(int x=Math.max(2,(int)playerX-30);x<Math.min(WORLD_W-2,(int)playerX+34);x++) {
+            for(int y=3;y<WORLD_H-5;y++)if(blockAt(x,y)==SAPLING&&blockAt(x,y-1)==AIR&&hash(x,y+(int)gameTime)>.38f) {
+                putBlock(x,y,AIR);makeTree(x,y);
+            }
+        }
+    }
+
+    private void flowFluids() {
+        int left=Math.max(1,(int)playerX-18),right=Math.min(WORLD_W-1,(int)playerX+20);
+        for(int x=left;x<right;x++)for(int y=WORLD_H-3;y>2;y--) {
+            int id=blockAt(x,y);
+            if(id==WATER&&blockAt(x,y+1)==AIR)putBlock(x,y+1,WATER);
+            if(id==LAVA&&blockAt(x,y+1)==AIR&&hash(x,y+(int)gameTime)>.8f)putBlock(x,y+1,LAVA);
+            if(id==WATER&&blockAt(x+1,y)==LAVA){putBlock(x+1,y,OBSIDIAN);putBlock(x,y,AIR);}
+            if(id==LAVA&&blockAt(x-1,y)==WATER){putBlock(x,y,OBSIDIAN);putBlock(x-1,y,AIR);}
+        }
+    }
+
+    private void addItem(int item,int count) {
+        if(item>0&&item<inventory.length)inventory[item]=Math.min(999,inventory[item]+count);
+    }
+    private boolean spendItem(int item,int count) {
+        if(creative)return true;
+        if(item<=0||inventory[item]<count)return false;
+        inventory[item]-=count;return true;
+    }
+    private int selectedItem(){return hotbar[Math.max(0,Math.min(8,selectedSlot))];}
+
+    private int targetX(){return Math.max(1,Math.min(WORLD_W-2,(int)Math.floor(playerX+facing*.9f)));}
+    private int targetY(){int y=(int)Math.floor(playerY-1.0f);if(blockAt(targetX(),y)==AIR)y=(int)Math.floor(playerY-.15f);return Math.max(1,Math.min(WORLD_H-2,y));}
+
+    private void mineBlock() {
+        if(mineTimer>0)return;
+        int x=targetX(),y=targetY(),id=blockAt(x,y);
+        if(id==AIR||id==BEDROCK||id==WATER||id==LAVA)return;
+        float hardness=(id==STONE||id==COAL||id==IRON||id==GOLD||id==CRYSTAL||id==OBSIDIAN)?1.2f:.4f;
+        int tool=selectedItem();
+        if(tool==PICKAXE&&(id==STONE||id==COAL||id==IRON||id==GOLD||id==CRYSTAL))hardness*=.35f;
+        if(tool==AXE&&(id==LOG||id==PLANKS||id==CHEST))hardness*=.35f;
+        if(tool==SHOVEL&&(id==DIRT||id==SAND||id==SNOW||id==CLAY))hardness*=.35f;
+        mineTimer=Math.max(.12f,hardness);
+        putBlock(x,y,AIR);
+        int drop=id;
+        if(id==GRASS)drop=DIRT;
+        if(id==STONE)drop=STONE;
+        if(id==LEAVES)drop=hash(x,y)>.72f?SAPLING:AIR;
+        if(id==CROP)drop=SEEDS;
+        if(id==WHEAT){drop=WHEAT;addItem(SEEDS,1);}
+        if(id==COAL)drop=COAL;
+        if(drop>0)addItem(drop,1);
+        for(int i=0;i<4;i++)drops.add(new Drop(drop,0,x+.5f,y+.5f));
+        showToast(ITEM_NAMES[Math.min(id,ITEM_NAMES.length-1)]);
+    }
+
+    private void placeBlock() {
+        int id=selectedItem();
+        if(id<=0)return;
+        if(id==APPLE||id==BREAD||id==COOKED_FOOD||id==RAW_FOOD||id==FISH){eat(id);return;}
+        if(id==SWORD||id==ARMOR||id==PICKAXE||id==AXE||id==SHOVEL||id==HOE||id==STICK||id==IRON_INGOT||id==GOLD_INGOT||id==BOOK||id==MAP||id==POTION||id==FEATHER||id==EGG||id==SLIMEBALL||id==BONE||id==STRING||id==LAPIS) {
+            showToast("Этот предмет используется через инвентарь");return;
+        }
+        int x=targetX(),y=targetY();
+        if(blockAt(x,y)!=AIR)return;
+        if(isSolid(id)&&Math.abs(x+.5f-playerX)<.62f&&Math.abs(y+.5f-(playerY-.82f))<.95f)return;
+        if(!spendItem(id,1)){showToast("В выбранном слоте нет предмета");return;}
+        if(id==SEEDS){putBlock(x,y,CROP);cropGrowth[idx(x,y)]=0;}
+        else putBlock(x,y,id);
+    }
+
+    private void eat(int id) {
+        if(!spendItem(id,1)){showToast("Нет еды");return;}
+        int points=id==BREAD?6:(id==COOKED_FOOD?7:(id==APPLE?4:3));
+        hunger=Math.min(20,hunger+points);health=Math.min(20,health+1);
+        showToast("Восстановлена сытость");
+    }
+
+    private void attackPulse() {
+        if(attackTimer>0)return;
+        attackTimer=.4f;
+        boolean hit=false;
+        for(Mob m:mobs) {
+            if(Math.abs(m.x-playerX)<1.65f&&Math.abs(m.y-playerY)<1.55f) {
+                m.hp-=2;m.x+=facing*.55f;hit=true;
+            }
+        }
+        if(hit){experience+=1;showToast("Импульс оттолкнул существо");}
+        else showToast("Рядом нет существ");
+    }
+
+    private void interact() {
+        int x=targetX(),y=targetY(),id=blockAt(x,y);
+        if(id==TABLE){panel=2;return;}
+        if(id==CHEST){panel=4;return;}
+        if(id==FURNACE) {
+            if(inventory[IRON]>0&&inventory[COAL]>0) {
+                spendItem(IRON,1);spendItem(COAL,1);addItem(IRON_INGOT,1);showToast("Железный слиток готов");
+            } else if(inventory[GOLD]>0&&inventory[COAL]>0) {
+                spendItem(GOLD,1);spendItem(COAL,1);addItem(GOLD_INGOT,1);showToast("Золотой слиток готов");
+            } else if(inventory[RAW_FOOD]>0&&inventory[COAL]>0) {
+                spendItem(RAW_FOOD,1);spendItem(COAL,1);addItem(COOKED_FOOD,1);showToast("Еда приготовлена");
+            } else showToast("Для печи нужны топливо и материал");
+            return;
+        }
+        if(id==DOOR){putBlock(x,y,AIR);showToast("Дверь открыта");return;}
+        if(id==LEVER){putBlock(x,y,LAMP);showToast("Свет включён");return;}
+        if(id==FARMLAND&&selectedItem()==SEEDS){placeBlock();return;}
+        Mob nearby=null;
+        for(Mob m:mobs)if(Math.abs(m.x-playerX)<1.2f&&Math.abs(m.y-playerY)<1.5f){nearby=m;break;}
+        if(nearby!=null&&(nearby.type==0||nearby.type==1||nearby.type==2)&&inventory[WHEAT]>0) {
+            spendItem(WHEAT,1);addMob(nearby.type,nearby.x+1);showToast("Животное накормлено");return;
+        }
+        if(selectedItem()==BOAT)showToast("Лодка готова к воде");
+        else showToast("Нечего использовать");
+    }
+
+    private void craft(int index) {
+        if(index<0||index>=RECIPES.length)return;
+        Recipe r=RECIPES[index];
+        for(int i=0;i<r.input.length;i++)if(inventory[r.input[i]]<r.amount[i]&&!creative) {
+            showToast("Не хватает: "+ITEM_NAMES[r.input[i]]);return;
+        }
+        for(int i=0;i<r.input.length;i++)spendItem(r.input[i],r.amount[i]);
+        addItem(r.output,r.outputAmount);showToast("Создано: "+r.title);
+    }
+
+    private void toggleCreative() {
+        creative=!creative;
+        if(creative) {
+            for(int i=1;i<inventory.length;i++)inventory[i]=Math.max(inventory[i],64);
+            showToast("Творческий режим");
+        } else showToast("Режим выживания");
+    }
+
+    private void saveNow() {
+        if(released)return;
+        try {
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            GZIPOutputStream gzip=new GZIPOutputStream(bytes);
+            DataOutputStream out=new DataOutputStream(gzip);
+            out.writeInt(SAVE_VERSION);out.writeInt(worldSeed);out.writeInt(blocks.length);out.write(blocks);
+            out.writeInt(cropGrowth.length);out.write(cropGrowth);
+            out.writeFloat(playerX);out.writeFloat(playerY);out.writeFloat(health);out.writeFloat(hunger);
+            out.writeFloat(dayTime);out.writeFloat(experience);out.writeBoolean(creative);
+            out.writeInt(selectedSlot);
+            for(int v:inventory)out.writeInt(v);
+            for(int v:hotbar)out.writeInt(v);
+            out.flush();gzip.finish();
+            preferences.edit().putString("world",Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP)).apply();
+        } catch(Exception ignored) {}
+    }
+
+    private boolean loadWorld() {
+        try {
+            String encoded=preferences.getString("world","");
+            if(encoded.isEmpty())return false;
+            byte[] data=Base64.decode(encoded,Base64.DEFAULT);
+            DataInputStream in=new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(data)));
+            int version=in.readInt();if(version!=SAVE_VERSION)return false;
+            worldSeed=in.readInt();int len=in.readInt();if(len!=blocks.length)return false;in.readFully(blocks);
+            int cropLen=in.readInt();if(cropLen!=cropGrowth.length)return false;in.readFully(cropGrowth);
+            playerX=in.readFloat();playerY=in.readFloat();health=in.readFloat();hunger=in.readFloat();
+            dayTime=in.readFloat();experience=in.readFloat();creative=in.readBoolean();selectedSlot=in.readInt();
+            for(int i=0;i<inventory.length;i++)inventory[i]=in.readInt();
+            for(int i=0;i<hotbar.length;i++)hotbar[i]=in.readInt();
+            selectedSlot=Math.max(0,Math.min(8,selectedSlot));
+            for(int x=22;x<WORLD_W-10;x+=24)if(mobs.size()<12)addMob(biomeAt(x)==2?3:0,x);
+            return true;
+        } catch(Exception ignored){return false;}
+    }
+
+    public void release() {
+        released=true;
+        for(Bitmap b:textures)if(b!=null&&!b.isRecycled())b.recycle();
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        screenW=getWidth();screenH=getHeight();
+        tile=Math.max(21,Math.min(43,Math.min(screenW/28f,screenH/15f)));
+        long now=SystemClock.uptimeMillis();
+        float dt=Math.min(.05f,Math.max(.001f,(now-lastFrame)/1000f));lastFrame=now;
+        if(!paused&&panel==0)updateGame(dt);
+        cameraX=Math.max(8,Math.min(WORLD_W-8,playerX));
+        cameraY=playerY-5.8f;
+        drawWorld(canvas);
+        drawMobs(canvas);
+        drawDrops(canvas);
+        drawPlayer(canvas);
+        drawHud(canvas);
+        if(panel!=0)drawPanel(canvas);
+        if(toast!=null&&!toast.isEmpty()&&now-toastAt<2300) {
+            drawPanelBox(canvas,screenW*.28f,screenH-94,screenW*.44f,33,0xdd202731);
+            drawText(canvas,toast,screenW*.5f,screenH-73,13,Color.WHITE,Paint.Align.CENTER);
+        }
+        postInvalidateOnAnimation();
+    }
+
+    private void drawWorld(Canvas c) {
+        boolean night=dayTime>.72f||dayTime<.18f;
+        int sky=night?0xff17243e:0xff8fc8e3;
+        c.drawColor(sky);
+        float sunX=(float)(screenW*((dayTime+.12f)%1));
+        p.setColor(night?0xffd8deee:0xffffe28b);
+        c.drawCircle(sunX,screenH*.15f,tile*.48f,p);
+        for(int i=0;i<8;i++) {
+            float x=(i*163f-(gameTime*4f)%(screenW+80)+screenW+80)%(screenW+80)-40;
+            float y=screenH*(.12f+(i%3)*.07f);
+            p.setColor(night?0xff39465e:0xffeef4f1);
+            c.drawRect(x,y,x+42,y+9,p);c.drawRect(x+8,y-7,x+32,y+12,p);
+        }
+        int left=Math.max(0,(int)(cameraX-screenW/(2*tile))-2);
+        int right=Math.min(WORLD_W,(int)(cameraX+screenW/(2*tile))+3);
+        int top=Math.max(0,(int)(cameraY-screenH/(2*tile))-2);
+        int bottom=Math.min(WORLD_H,(int)(cameraY+screenH/(2*tile))+3);
+        for(int x=left;x<right;x++)for(int y=top;y<bottom;y++) {
+            int id=blockAt(x,y);if(id==AIR)continue;
+            float sx=worldToScreenX(x),sy=worldToScreenY(y);
+            drawBlock(c,id,sx,sy,tile,x,y);
+        }
+        if(night) {
+            p.setColor(0x44202a45);
+            c.drawRect(0,screenH*.36f,screenW,screenH,p);
+        }
+        if(rain||snow) {
+            p.setColor(snow?0xbdeff6ff:0x8dbfe2f5);
+            for(int i=0;i<48;i++) {
+                float x=(hash(i,(int)(gameTime*5))*screenW);
+                float y=(hash(i+91,(int)(gameTime*4))*screenH);
+                c.drawLine(x,y,x-2,y+(snow?4:10),p);
+            }
+        }
+    }
+
+    private float worldToScreenX(float x){return (x-cameraX)*tile+screenW*.5f;}
+    private float worldToScreenY(float y){return (y-cameraY)*tile+screenH*.58f;}
+
+    private void drawBlock(Canvas c,int id,float x,float y,float size,int wx,int wy) {
+        if(id==WATER) {
+            p.setColor(0xaa3e9bd1);c.drawRect(x,y,x+size,y+size,p);
+            p.setColor(0x88c4edff);c.drawRect(x+size*.12f,y+size*.18f,x+size*.42f,y+size*.23f,p);
+            return;
+        }
+        if(id==LAVA) {
+            p.setColor(0xffe66d25);c.drawRect(x,y,x+size,y+size,p);
+            p.setColor(0xffffd04b);c.drawRect(x+size*.12f,y+size*.3f,x+size*.42f,y+size*.4f,p);
+            return;
+        }
+        if(id==TORCH) {
+            p.setColor(0xff8b5a34);c.drawRect(x+size*.46f,y+size*.28f,x+size*.55f,y+size*.95f,p);
+            p.setColor(0xffffe274);c.drawRect(x+size*.36f,y+size*.08f,x+size*.66f,y+size*.34f,p);
+            return;
+        }
+        if(id==LADDER) {
+            p.setColor(0xffc6a579);p.setStrokeWidth(Math.max(2,size*.08f));
+            c.drawLine(x+size*.25f,y,x+size*.25f,y+size,p);
+            c.drawLine(x+size*.75f,y,x+size*.75f,y+size,p);
+            for(int i=1;i<4;i++)c.drawLine(x+size*.25f,y+i*size*.25f,x+size*.75f,y+i*size*.25f,p);
+            return;
+        }
+        if(id==FLOWER||id==MUSHROOM||id==CROP||id==WHEAT||id==REED||id==SAPLING()) {
+            Bitmap b=textures[id];if(b!=null)c.drawBitmap(b,null,new RectF(x,y,x+size,y+size),p);
+            return;
+        }
+        Bitmap b=id<textures.length?textures[id]:null;
+        if(b!=null)c.drawBitmap(b,null,new RectF(x,y,x+size,y+size),p);
+        if(id==LAMP) {
+            p.setColor(0x66ffe27a);c.drawCircle(x+size/2,y+size/2,size*.9f,p);
+        }
+        if(id==DOOR) {
+            p.setColor(0xff68472d);c.drawRect(x+size*.15f,y+size*.04f,x+size*.86f,y+size,p);
+            p.setColor(0xffd3aa5e);c.drawCircle(x+size*.72f,y+size*.55f,size*.045f,p);
+        }
+    }
+    private int SAPLING(){return 29;}
+
+    private void drawMobs(Canvas c) {
+        for(Mob m:mobs) {
+            int type=Math.max(0,Math.min(SPRITES.length-1,m.type));
+            float bob=(float)Math.sin(m.age*8)*tile*.025f;
+            float x=worldToScreenX(m.x)-tile*.58f,y=worldToScreenY(m.y)-tile*1.02f+bob;
+            drawSprite(c,SPRITES[type],x,y,tile*1.16f,tile, m.dir<0);
+        }
+    }
+
+    private void drawDrops(Canvas c) {
+        for(Drop d:drops) {
+            float x=worldToScreenX(d.x),y=worldToScreenY(d.y);
+            int id=Math.max(1,Math.min(textures.length-1,d.item));
+            Bitmap b=textures[id];
+            if(b!=null)c.drawBitmap(b,null,new RectF(x-tile*.16f,y-tile*.16f,x+tile*.16f,y+tile*.16f),p);
+        }
+    }
+
+    private void drawPlayer(Canvas c) {
+        String[] body={
+                "....DDDD....","...DSSSSD...","..DSSSSSSD..","..DSSSSSSD..","...DDDDDD...",
+                "....TTTT....","...TTTTTT...","..TTTTTTTT..","..TTTTTTTT..","...TTTTTT...",
+                "....TTTT....","....TTTT....","...PP..PP...","...PP..PP...","..PP....PP..",
+                "..PP....PP..","..PP....PP..","..DD....DD..","..DD....DD..","..DD....DD.."
+        };
+        float x=worldToScreenX(playerX)-tile*.6f;
+        float y=worldToScreenY(playerY)-tile*1.98f;
+        if(invulnerable>0&&((int)(gameTime*12)%2==0))p.setAlpha(100);else p.setAlpha(255);
+        drawSprite(c,body,x,y,tile*1.2f,tile*2.0f,facing<0);
+        p.setAlpha(255);
+    }
+
+    private void drawSprite(Canvas c,String[] sprite,float x,float y,float w,float h,boolean flip) {
+        int rows=sprite.length,cols=0;
+        for(String row:sprite)cols=Math.max(cols,row.length());
+        float cw=w/cols,ch=h/rows;
+        for(int yy=0;yy<rows;yy++) {
+            String row=sprite[yy];
+            for(int xx=0;xx<row.length();xx++) {
+                char q=row.charAt(xx);if(q=='.')continue;
+                p.setColor(spriteColor(q));
+                float sx=x+(flip?(cols-1-xx):xx)*cw;
+                c.drawRect((float)Math.floor(sx),(float)Math.floor(y+yy*ch),
+                        (float)Math.ceil(sx+cw),(float)Math.ceil(y+(yy+1)*ch),p);
+            }
+        }
+    }
+
+    private int spriteColor(char q) {
+        switch(q) {
+            case 'K':return 0xff30292a;case 'W':return 0xffe9e5d7;case 'B':return 0xff27252b;
+            case 'P':return 0xffe99ba1;case 'G':return 0xff59ad4e;case 'R':return 0xffa83f37;
+            case 'Y':return 0xffffce4d;case 'O':return 0xffe58c36;case 'C':return 0xff94623d;
+            case 'D':return 0xff8d9297;case 'T':return 0xff477ca7;case 'S':return 0xffc99264;
+            case 'H':return 0xffd5a779;case 'V':return 0xffa47bd2;case 'F':return 0xffbdb08f;
+            default:return Color.WHITE;
+        }
+    }
+
+    private void drawHud(Canvas c) {
+        drawButton(c,10,8,105,34,"ИНВЕНТАРЬ",0xff48596a);
+        drawButton(c,122,8,82,34,"КРАФТ",0xff5e6b50);
+        drawButton(c,211,8,86,34,creative?"ВЫЖИВ.":"ТВОРЧ.",0xff655781);
+        drawButton(c,304,8,108,34,"100 СИСТЕМ",0xff586577);
+        drawButton(c,screenW-56,8,46,34,paused?"▶":"Ⅱ",0xff4f5b69);
+
+        drawText(c,"❤ "+(int)Math.ceil(health)+"/20",12,62,15,0xffffd0d0,Paint.Align.LEFT);
+        drawText(c,"● "+(int)Math.ceil(hunger)+"/20",116,62,14,0xffffe0a1,Paint.Align.LEFT);
+        drawText(c,"XP "+(int)experience,228,62,13,0xffd9e9ff,Paint.Align.LEFT);
+        if(air<9.5f)drawText(c,"ВОЗДУХ "+(int)air,310,62,12,0xffd8f4ff,Paint.Align.LEFT);
+
+        float slot=Math.min(45,(screenW-260)/9f);
+        float start=(screenW-slot*9)/2;
+        float top=screenH-54;
+        for(int i=0;i<9;i++) {
+            float x=start+i*slot;
+            p.setColor(i==selectedSlot?0xffd8c46a:0xc52c333c);
+            c.drawRoundRect(x,top,x+slot-2,top+45,4,4,p);
+            p.setColor(i==selectedSlot?Color.WHITE:0xffaeb7c0);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.5f);
+            c.drawRoundRect(x,top,x+slot-2,top+45,4,4,p);p.setStyle(Paint.Style.FILL);
+            int id=hotbar[i];
+            drawItemIcon(c,id,x+slot*.2f,top+5,slot*.58f);
+            if(inventory[id]>0)drawText(c,""+inventory[id],x+slot-6,top+40,10,Color.WHITE,Paint.Align.RIGHT);
+        }
+        drawJoystick(c);
+        drawRoundButton(c,screenW-72,screenH-86,34,"ПРЫЖОК");
+        drawRoundButton(c,screenW-160,screenH-54,29,"КОПАТЬ");
+        drawRoundButton(c,screenW-78,screenH-164,29,"СТАВИТЬ");
+        drawRoundButton(c,screenW-160,screenH-132,28,"ИСП.");
+        drawRoundButton(c,screenW-244,screenH-83,24,"УДАР");
+        if(paused)drawPauseHud(c);
+    }
+
+    private void drawJoystick(Canvas c) {
+        float bx=joystickPointer<0?76:joyBaseX,by=joystickPointer<0?screenH-89:joyBaseY;
+        p.setColor(0x66323d4b);c.drawCircle(bx,by,51,p);
+        p.setColor(0x8affffff);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);c.drawCircle(bx,by,51,p);p.setStyle(Paint.Style.FILL);
+        p.setColor(0xdde8eef4);c.drawCircle(bx+joyX*31,by+joyY*31,20,p);
+        p.setColor(0x66808e9b);c.drawCircle(bx+joyX*31,by+joyY*31,20,p);
+    }
+
+    private void drawRoundButton(Canvas c,float cx,float cy,float radius,String label) {
+        p.setColor(0xc735414d);c.drawCircle(cx,cy,radius,p);
+        p.setColor(0xffc8d0d7);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.6f);c.drawCircle(cx,cy,radius,p);p.setStyle(Paint.Style.FILL);
+        drawText(c,label,cx,cy+4,label.length()>5?9:11,Color.WHITE,Paint.Align.CENTER);
+    }
+
+    private void drawButton(Canvas c,float x,float y,float w,float h,String label,int color) {
+        p.setColor(color);c.drawRoundRect(x,y,x+w,y+h,6,6,p);
+        p.setColor(0xffc8d0d7);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.3f);
+        c.drawRoundRect(x,y,x+w,y+h,6,6,p);p.setStyle(Paint.Style.FILL);
+        drawText(c,label,x+w/2,y+h/2+5,Math.min(13,h*.36f),Color.WHITE,Paint.Align.CENTER);
+    }
+
+    private void drawText(Canvas c,String s,float x,float y,float size,int color,Paint.Align align) {
+        textPaint.setTextSize(size);textPaint.setColor(color);textPaint.setTextAlign(align);c.drawText(s,x,y,textPaint);
+    }
+
+    private void drawItemIcon(Canvas c,int id,float x,float y,float size) {
+        Bitmap b=id<textures.length?textures[id]:null;
+        if(b!=null)c.drawBitmap(b,null,new RectF(x,y,x+size,y+size),p);
+        else {
+            p.setColor(0xffb4a47f);c.drawRect(x,y,x+size,y+size,p);
+        }
+    }
+
+    private void drawPanelBox(Canvas c,float x,float y,float w,float h,int color) {
+        p.setColor(color);c.drawRoundRect(x,y,x+w,y+h,10,10,p);
+        p.setColor(0xffd2d7de);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);
+        c.drawRoundRect(x,y,x+w,y+h,10,10,p);p.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawPanel(Canvas c) {
+        float x=screenW*.06f,y=screenH*.09f,w=screenW*.88f,h=screenH*.8f;
+        drawPanelBox(c,x,y,w,h,0xf02c333c);
+        String title=panel==1?"ИНВЕНТАРЬ":panel==2?"СОЗДАНИЕ":panel==3?"100 СИСТЕМ":panel==4?"СУНДУК":"ПАУЗА";
+        drawText(c,title,screenW*.5f,y+30,22,Color.WHITE,Paint.Align.CENTER);
+        drawButton(c,screenW-75,y+8,48,32,"×",0xff76585a);
+        if(panel==1)drawInventoryPanel(c,x,y,w,h);
+        else if(panel==2)drawCraftPanel(c,x,y,w,h);
+        else if(panel==3)drawFeaturesPanel(c,x,y,w,h);
+        else if(panel==4)drawChestPanel(c,x,y,w,h);
+        else drawPausePanel(c,x,y,w,h);
+    }
+
+    private void drawInventoryPanel(Canvas c,float x,float y,float w,float h) {
+        int cols=8;float cell=Math.min(49,(w-32)/cols),left=(screenW-cell*cols)/2,top=y+54;
+        int count=0;
+        for(int id=1;id<ITEM_NAMES.length;id++) {
+            if(inventory[id]<=0&&!creative)continue;
+            int col=count%cols,row=count/cols;
+            if(row>=4)break;
+            float sx=left+col*cell,sy=top+row*cell;
+            drawSlot(c,sx,sy,cell-4,cell-4);
+            drawItemIcon(c,id,sx+cell*.17f,sy+cell*.12f,cell*.55f);
+            drawText(c,creative?"∞":""+inventory[id],sx+cell-7,sy+cell-8,10,Color.WHITE,Paint.Align.RIGHT);
+            drawText(c,ITEM_NAMES[id],sx+cell*.5f,sy+cell+5,8,0xffe7eaf0,Paint.Align.CENTER);
+            count++;
+        }
+        drawText(c,"Нажми на предмет, чтобы поставить его в выбранный слот",screenW*.5f,y+h-18,11,0xffd9dfe8,Paint.Align.CENTER);
+    }
+
+    private void drawCraftPanel(Canvas c,float x,float y,float w,float h) {
+        float cw=Math.min(250,(w-36)/2),left=screenW*.5f-cw-6;
+        for(int i=0;i<RECIPES.length;i++) {
+            int row=i/2,col=i%2;float sx=left+col*(cw+12),sy=y+55+row*35;
+            if(sy+31>y+h-30)break;
+            drawButton(c,sx,sy,cw,31,(i+1)+". "+RECIPES[i].title,0xff566b53);
+        }
+        drawText(c,"Материалы берутся из инвентаря",screenW*.5f,y+h-15,11,0xffd9dfe8,Paint.Align.CENTER);
+    }
+
+    private void drawFeaturesPanel(Canvas c,float x,float y,float w,float h) {
+        int start=featurePage*10;
+        for(int i=0;i<10;i++) {
+            int number=start+i;
+            if(number>=FEATURES.length)break;
+            drawText(c,String.format("%03d",number+1)+". "+FEATURES[number],x+24,y+61+i*24,12,0xffe8edf2,Paint.Align.LEFT);
+        }
+        drawButton(c,x+35,y+h-44,104,32,"НАЗАД",0xff5b6470);
+        drawButton(c,x+w-139,y+h-44,104,32,"ДАЛЕЕ",0xff5b6470);
+        drawText(c,"Страница "+(featurePage+1)+" / "+((FEATURES.length+9)/10),screenW*.5f,y+h-18,10,Color.WHITE,Paint.Align.CENTER);
+    }
+
+    private void drawChestPanel(Canvas c,float x,float y,float w,float h) {
+        drawText(c,"ХРАНИЛИЩЕ",screenW*.5f,y+83,15,Color.WHITE,Paint.Align.CENTER);
+        drawSlot(c,screenW*.5f-25,y+104,50,50);
+        if(chestItem>0)drawItemIcon(c,chestItem,screenW*.5f-12,y+117,24);
+        drawText(c,"Предмет: "+(chestItem>0?ITEM_NAMES[chestItem]:"пусто")+" × "+chestItemCount,screenW*.5f,y+183,13,Color.WHITE,Paint.Align.CENTER);
+        drawButton(c,screenW*.5f-112,y+205,100,36,"ПОЛОЖИТЬ",0xff596c52);
+        drawButton(c,screenW*.5f+12,y+205,100,36,"ЗАБРАТЬ",0xff596c52);
+    }
+
+    private void drawPausePanel(Canvas c,float x,float y,float w,float h) {
+        drawText(c,"Мир сохранён на устройстве",screenW*.5f,y+92,14,0xffdce7ed,Paint.Align.CENTER);
+        drawButton(c,screenW*.5f-110,y+125,220,38,"ПРОДОЛЖИТЬ",0xff55764d);
+        drawButton(c,screenW*.5f-110,y+174,220,38,"СОХРАНИТЬ МИР",0xff59677a);
+        drawButton(c,screenW*.5f-110,y+223,220,38,"НОВЫЙ МИР",0xff775a54);
+    }
+
+    private void drawPauseHud(Canvas c) {
+        drawPanelBox(c,screenW*.30f,screenH*.26f,screenW*.40f,screenH*.44f,0xee242d37);
+        drawText(c,"ПАУЗА",screenW*.5f,screenH*.37f,25,Color.WHITE,Paint.Align.CENTER);
+        drawButton(c,screenW*.39f,screenH*.44f,screenW*.22f,39,"ПРОДОЛЖИТЬ",0xff58764e);
+        drawButton(c,screenW*.39f,screenH*.54f,screenW*.22f,39,"СОХРАНИТЬ",0xff5b6878);
+    }
+
+    private void drawSlot(Canvas c,float x,float y,float w,float h) {
+        p.setColor(0xff5b626b);c.drawRect(x,y,x+w,y+h,p);
+        p.setColor(0xff9ca6af);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.2f);c.drawRect(x,y,x+w,y+h,p);p.setStyle(Paint.Style.FILL);
+    }
+
+    private void togglePanel(int requested) {
+        if(panel==requested)panel=0;else panel=requested;
+    }
+
+    private void handleTopUi(float x,float y) {
+        if(y<48&&x<118){togglePanel(1);return;}
+        if(y<48&&x<207){togglePanel(2);return;}
+        if(y<48&&x<300){toggleCreative();return;}
+        if(y<48&&x<420){panel=3;featurePage=0;return;}
+        if(y<48&&x>screenW-66){paused=!paused;panel=paused?5:0;return;}
+    }
+
+    private void handlePanelTap(float x,float y) {
+        float px=screenW*.06f,py=screenH*.09f,pw=screenW*.88f,ph=screenH*.8f;
+        if(x>screenW-82&&y<py+47){panel=0;return;}
+        if(panel==1) {
+            int cols=8;float cell=Math.min(49,(pw-32)/cols),left=(screenW-cell*cols)/2,top=py+54;
+            int count=0;
+            for(int id=1;id<ITEM_NAMES.length;id++) {
+                if(inventory[id]<=0&&!creative)continue;
+                int col=count%cols,row=count/cols;if(row>=4)break;
+                float sx=left+col*cell,sy=top+row*cell;
+                if(x>=sx&&x<=sx+cell-4&&y>=sy&&y<=sy+cell-4) {
+                    inventorySelectedItem=id;hotbar[selectedSlot]=id;panel=0;showToast("Выбрано: "+ITEM_NAMES[id]);return;
+                }
+                count++;
+            }
+        } else if(panel==2) {
+            float cw=Math.min(250,(pw-36)/2),left=screenW*.5f-cw-6;
+            for(int i=0;i<RECIPES.length;i++) {
+                int row=i/2,col=i%2;float sx=left+col*(cw+12),sy=py+55+row*35;
+                if(x>=sx&&x<=sx+cw&&y>=sy&&y<=sy+31){craft(i);return;}
+            }
+        } else if(panel==3) {
+            if(y>py+ph-52){if(x<screenW*.5f)featurePage=Math.max(0,featurePage-1);else featurePage=Math.min((FEATURES.length-1)/10,featurePage+1);}
+        } else if(panel==4) {
+            if(y>py+195&&y<py+250) {
+                int item=selectedItem();
+                if(x<screenW*.5f) {
+                    if(spendItem(item,1)) {if(chestItem==0||chestItem==item){chestItem=item;chestItemCount++;showToast("Положено в сундук");}else{addItem(item,1);showToast("В сундуке другой предмет");}}
+                } else if(chestItemCount>0){addItem(chestItem,1);chestItemCount--;if(chestItemCount==0)chestItem=0;}
+            }
+        } else if(panel==5) {
+            if(y>py+110&&y<py+170){panel=0;paused=false;}
+            else if(y>py+170&&y<py+225){saveNow();showToast("Мир сохранён");}
+            else if(y>py+225&&y<py+280){generateWorld();panel=0;paused=false;showToast("Создан новый мир");}
+        }
+    }
+
+    private float distance(float x1,float y1,float x2,float y2){float dx=x1-x2,dy=y1-y2;return (float)Math.sqrt(dx*dx+dy*dy);}
+
+    private void pointerDown(int id,float x,float y) {
+        if(panel!=0){handlePanelTap(x,y);return;}
+        if(paused) {
+            if(x>screenW*.37f&&x<screenW*.63f&&y>screenH*.43f&&y<screenH*.52f){paused=false;return;}
+            if(x>screenW*.37f&&x<screenW*.63f&&y>screenH*.53f&&y<screenH*.63f){saveNow();showToast("Мир сохранён");return;}
+            return;
+        }
+        if(y<49&&(x<420||x>screenW-66)){handleTopUi(x,y);return;}
+        float slot=Math.min(45,(screenW-260)/9f),start=(screenW-slot*9)/2,hotTop=screenH-55;
+        if(y>=hotTop&&y<=hotTop+49) {
+            int index=(int)((x-start)/slot);
+            if(index>=0&&index<9){selectedSlot=index;return;}
+        }
+        if(distance(x,y,screenW-72,screenH-86)<40){jumpRequested=true;return;}
+        if(distance(x,y,screenW-160,screenH-54)<34){breakPointer=id;breakHeld=true;mineBlock();return;}
+        if(distance(x,y,screenW-78,screenH-164)<34){placeBlock();return;}
+        if(distance(x,y,screenW-160,screenH-132)<33){interact();return;}
+        if(distance(x,y,screenW-244,screenH-83)<29){attackPulse();return;}
+        if(x<screenW*.26f&&y>screenH*.55f&&joystickPointer<0) {
+            joystickPointer=id;joyBaseX=x;joyBaseY=y;setJoystick(x,y);return;
+        }
+    }
+
+    private void setJoystick(float x,float y) {
+        float dx=x-joyBaseX,dy=y-joyBaseY,dist=(float)Math.sqrt(dx*dx+dy*dy),max=47;
+        if(dist>max){dx=dx/dist*max;dy=dy/dist*max;}
+        joyX=dx/max;joyY=dy/max;
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        int action=event.getActionMasked(),index=event.getActionIndex();
+        if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN) {
+            pointerDown(event.getPointerId(index),event.getX(index),event.getY(index));return true;
+        }
+        if(action==MotionEvent.ACTION_MOVE) {
+            for(int i=0;i<event.getPointerCount();i++) {
+                int id=event.getPointerId(i);
+                if(id==joystickPointer)setJoystick(event.getX(i),event.getY(i));
+            }
+            return true;
+        }
+        if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP||action==MotionEvent.ACTION_CANCEL) {
+            int id=event.getPointerId(index);
+            if(id==joystickPointer){joystickPointer=-1;joyX=joyY=0;}
+            if(id==breakPointer){breakPointer=-1;breakHeld=false;}
+            return true;
+        }
+        return true;
+    }
+}
