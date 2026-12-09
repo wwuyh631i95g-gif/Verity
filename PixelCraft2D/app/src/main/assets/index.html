@@ -80,7 +80,8 @@ function generate(){
    if(y>s+3&&hash(x*3,y*5)<.018&&y<WH-2)id=B.COAL;
    if(y>s+7&&hash(x*7,y*11)<.011&&y<WH-2)id=B.IRON;
    if(y>s+12&&hash(x*13,y*17)<.006&&y<WH-2)id=B.GOLD;
-   if(y>s+18&&hash(x*19,y*23)<.0025&&y<WH-2)id=B.GEM;\n   if(y>s+12&&hash(x*29,y*31)<.001&&y<WH-3)id=B.LAVA;
+   if(y>s+18&&hash(x*19,y*23)<.0025&&y<WH-2)id=B.GEM;
+   if(y>s+12&&hash(x*29,y*31)<.001&&y<WH-3)id=B.LAVA;
    set(x,y,id);
   }
   if(s>SEA+1)for(let y=SEA;y<s;y++)set(x,y,B.WATER);
@@ -123,6 +124,7 @@ function loadGame(){try{let s=JSON.parse(localStorage.getItem("pc2d")||"null");i
 function hurt(n){if(player.invuln>0||creative)return;player.hp=Math.max(0,player.hp-n);player.invuln=1;if(player.hp<=0){toastMsg("Возрождение у точки появления");player.x=spawn.x;player.y=spawn.y;player.hp=20;player.food=Math.max(5,player.food-3);player.vx=player.vy=0;}}
 function collides(x,y){return solidAt(x-.3,y-.1)||solidAt(x+.3,y-.1)||solidAt(x-.3,y-1.6)||solidAt(x+.3,y-1.6)||solidAt(x,y-.8)}
 function move(dt){
+ let ladder=get(Math.floor(player.x),Math.floor(player.y-.6))===B.LADDER||get(Math.floor(player.x),Math.floor(player.y-1.6))===B.LADDER;
  let axis=joy.x;if(keys.left)axis=-1;if(keys.right)axis=1;player.vx=axis*5.2;if(axis)player.dir=axis>0?1:-1;
  let water=get(Math.floor(player.x),Math.floor(player.y-.6))===B.WATER;if(ladder){player.vy=-joy.y*4.5;}else player.vy=Math.min(water?3.5:13,player.vy+(water?5:21)*dt);
  if(keys.jump&&player.ground){player.vy=-8.2;player.ground=false;keys.jump=false;}
@@ -130,7 +132,8 @@ function move(dt){
  let ny=player.y+player.vy*dt;if(collides(player.x,ny)){if(player.vy>10)hurt(1);player.ground=player.vy>0;player.y=player.ground?Math.floor(ny)+.02:player.y;player.vy=0;}else{player.y=ny;player.ground=false;}
  if(player.y>WH-2){hurt(20);player.y=spawn.y;}
  if(water){player.air=Math.max(0,player.air-dt);if(player.air===0)hurt(.2);}else player.air=Math.min(10,player.air+dt*2);
- if(get(Math.floor(player.x),Math.floor(player.y))===B.CACTUS)hurt(.4);\n if(get(Math.floor(player.x),Math.floor(player.y))===B.LAVA)hurt(1);
+ if(get(Math.floor(player.x),Math.floor(player.y))===B.CACTUS)hurt(.4);
+ if(get(Math.floor(player.x),Math.floor(player.y))===B.LAVA)hurt(1);
 }
 function target(){let x=Math.floor(player.x+player.dir*.95),y=Math.floor(player.y-.6);if(get(x,y)===B.AIR)y=Math.floor(player.y-.1);return{x:x,y:y,id:get(x,y)}}
 function burst(x,y,col){for(let i=0;i<6;i++)particles.push({x:x,y:y,vx:(Math.random()-.5)*2.5,vy:-Math.random()*2,life:.45,color:col})}
@@ -148,6 +151,7 @@ function selectedItem(){return hotbar[selected]||B.DIRT}
 function eat(id){if(!take(id,1)){toastMsg("Нет еды");return;}player.food=Math.min(20,player.food+(id===B.APPLE?4:id===B.BREAD?6:id===B.COOKED?7:2));player.hp=Math.min(20,player.hp+1);toastMsg("Ты поел");}
 function place(){
  let id=selectedItem();if(!id)return;if([B.APPLE,B.BREAD,B.COOKED,B.RAW].includes(id)){eat(id);return;}
+ if(![B.GRASS,B.DIRT,B.STONE,B.LOG,B.LEAVES,B.SAND,B.GLASS,B.PLANKS,B.BRICK,B.SAPLING,B.TORCH,B.WORKBENCH,B.FURNACE,B.CHEST,B.DOOR,B.LADDER,B.FENCE,B.LAMP,B.SEEDS,B.FARMLAND,B.FLOWER,B.MUSHROOM,B.CACTUS,B.SUGARCANE,B.CLAY,B.SLAB,B.REDSTONE,B.LEVER,B.PLATE].includes(id)){toastMsg("Этот предмет нельзя установить");return;}
  let x=Math.floor(player.x+player.dir*.95),y=Math.floor(player.y-.12);
  if([B.TORCH,B.FLOWER,B.MUSHROOM,B.SAPLING,B.SUGARCANE,B.SEEDS].includes(id)){if(get(x,y)!==B.AIR)return;}else if(get(x,y)!==B.AIR)return;
  if(solid(id)&&Math.abs(x+.5-player.x)<.65&&Math.abs(y+.5-(player.y-.8))<1)return;
@@ -164,6 +168,7 @@ function interact(){
  if(id===B.DOOR){set(x,y,B.AIR);toastMsg("Дверь открыта");}
  else if(id===B.CHEST){modal="chest";}
  else if(id===B.WORKBENCH){modal="craft";}
+ else if(id===B.FURNACE){if(count(B.IRON)>0&&count(B.COAL)>0){take(B.IRON,1);take(B.COAL,1);add(B.IRON_INGOT,1);toastMsg("Железо переплавлено");}else if(count(B.GOLD)>0&&count(B.COAL)>0){take(B.GOLD,1);take(B.COAL,1);add(B.GOLD_INGOT,1);toastMsg("Золото переплавлено");}else if(count(B.RAW)>0&&count(B.COAL)>0){take(B.RAW,1);take(B.COAL,1);add(B.COOKED,1);toastMsg("Еда приготовлена");}else toastMsg("Нужны руда или еда и уголь");}
  else if(id===B.LEVER){set(x,y,B.LAMP);toastMsg("Лампа включена");}
  else if([B.APPLE,B.BREAD,B.COOKED,B.RAW].includes(selectedItem()))eat(selectedItem());
  else toastMsg("Объект не найден");
@@ -193,9 +198,11 @@ function drawSprite(pattern,x,y,w,h,flip){
 }
 function drawBlock(id,x,y,t,wx,wy){
  let col=cols[id]||"#85898c";if(id===B.WATER){c.fillStyle="rgba(57,143,203,.72)";c.fillRect(x,y,t,t);c.fillStyle="rgba(190,230,255,.4)";c.fillRect(x+2,y+3,t*.35,2);return;}
- if(id===B.LAVA){c.fillStyle="rgba(238,105,24,.92)";c.fillRect(x,y,t,t);c.fillStyle="rgba(255,215,73,.65)";c.fillRect(x+2,y+3,t*.35,3);return;}\n if(id===B.GLASS){c.fillStyle="rgba(155,220,235,.3)";c.fillRect(x,y,t,t);c.strokeStyle="rgba(230,250,255,.8)";c.strokeRect(x+1,y+1,t-2,t-2);return;}
+ if(id===B.LAVA){c.fillStyle="rgba(238,105,24,.92)";c.fillRect(x,y,t,t);c.fillStyle="rgba(255,215,73,.65)";c.fillRect(x+2,y+3,t*.35,3);return;}
+ if(id===B.GLASS){c.fillStyle="rgba(155,220,235,.3)";c.fillRect(x,y,t,t);c.strokeStyle="rgba(230,250,255,.8)";c.strokeRect(x+1,y+1,t-2,t-2);return;}
  if(id===B.TORCH){c.fillStyle="#8a5a35";c.fillRect(x+t*.45,y+t*.25,3,t*.65);c.fillStyle="#ffe26a";c.fillRect(x+t*.35,y+t*.05,t*.3,t*.23);return;}
- if(id===B.LADDER){c.strokeStyle="#c6a579";c.lineWidth=3;c.beginPath();c.moveTo(x+t*.25,y);c.lineTo(x+t*.25,y+t);c.moveTo(x+t*.75,y);c.lineTo(x+t*.75,y+t);for(let z=.2;z<1;z+=.25){c.moveTo(x+t*.25,y+t*z);c.lineTo(x+t*.75,y+t*z);}c.stroke();return;}\n if([B.SAPLING,B.FLOWER,B.MUSHROOM,B.CROP,B.WHEAT,B.SUGARCANE].includes(id)){c.fillStyle=id===B.FLOWER?"#e9b9d1":id===B.MUSHROOM?"#bd7191":id===B.WHEAT?"#d6bd4b":"#61b34b";c.fillRect(x+t*.44,y+t*.23,3,t*.7);c.fillRect(x+t*.18,y+t*.36,t*.64,3);return;}
+ if(id===B.LADDER){c.strokeStyle="#c6a579";c.lineWidth=3;c.beginPath();c.moveTo(x+t*.25,y);c.lineTo(x+t*.25,y+t);c.moveTo(x+t*.75,y);c.lineTo(x+t*.75,y+t);for(let z=.2;z<1;z+=.25){c.moveTo(x+t*.25,y+t*z);c.lineTo(x+t*.75,y+t*z);}c.stroke();return;}
+ if([B.SAPLING,B.FLOWER,B.MUSHROOM,B.CROP,B.WHEAT,B.SUGARCANE].includes(id)){c.fillStyle=id===B.FLOWER?"#e9b9d1":id===B.MUSHROOM?"#bd7191":id===B.WHEAT?"#d6bd4b":"#61b34b";c.fillRect(x+t*.44,y+t*.23,3,t*.7);c.fillRect(x+t*.18,y+t*.36,t*.64,3);return;}
  c.fillStyle=col;c.fillRect(x,y,t,t);
  for(let i=0;i<8;i++){let hx=hash(wx*31+i,wy+id,id),hy=hash(wy*17+i,wx,id+5);c.fillStyle=i%2?"rgba(255,255,255,.12)":"rgba(0,0,0,.13)";c.fillRect(x+Math.floor(hx*(t-4)),y+Math.floor(hy*(t-4)),Math.max(2,t*.13),Math.max(2,t*.13));}
  if(id===B.GRASS){c.fillStyle="#7bc94a";c.fillRect(x,y,t,Math.max(3,t*.19));}
