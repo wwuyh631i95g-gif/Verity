@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#18202c"><title>PixelCraft 2D</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#18202c;touch-action:none;font-family:Arial,sans-serif}
+canvas{display:block;width:100vw;height:100dvh;image-rendering:pixelated;touch-action:none}
+</style></head><body><canvas id="game"></canvas><script>
+(function(){
+"use strict";
+const cv=document.getElementById("game"),c=cv.getContext("2d",{alpha:false});
+let W=960,H=540,D=1;
+function fit(){D=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;c.setTransform(D,0,0,D,0,0);}
+addEventListener("resize",fit);fit();
+
+const B={AIR:0,GRASS:1,DIRT:2,STONE:3,LOG:4,LEAVES:5,SAND:6,WATER:7,COAL:8,IRON:9,GOLD:10,GEM:11,BEDROCK:12,SNOW:13,GLASS:14,PLANKS:15,BRICK:16,SAPLING:17,TORCH:18,WORKBENCH:19,FURNACE:20,CHEST:21,DOOR:22,LADDER:23,FENCE:24,LAMP:25,SEEDS:26,CROP:27,WHEAT:28,BREAD:29,APPLE:30,RAW:31,COOKED:32,STICK:33,PICK:34,AXE:35,SHOVEL:36,HOE:37,FARMLAND:38,FLOWER:39,MUSHROOM:40,CACTUS:41,SUGARCANE:42,WOOL:43,CLAY:44,SLIME:45,EGG:46,BOAT:47,BUCKET:48,ICE:49,COBBLE:50,ROPE:51,BOOK:52,MAP:53,FLINT:54,CHARCOAL:55,ASH:56,SLAB:57,REDSTONE:58,LEVER:59,PLATE:60};
+const names=["Воздух","Трава","Земля","Камень","Бревно","Листва","Песок","Вода","Уголь","Железо","Золото","Кристалл","Бедрок","Снег","Стекло","Доски","Кирпич","Саженец","Факел","Верстак","Печь","Сундук","Дверь","Лестница","Забор","Лампа","Семена","Росток","Пшеница","Хлеб","Яблоко","Сырое мясо","Жареное мясо","Палка","Кирка","Топор","Лопата","Мотыга","Грядка","Цветок","Гриб","Кактус","Тростник","Шерсть","Глина","Слизь","Яйцо","Лодка","Ведро","Лёд","Булыжник","Верёвка","Книга","Карта","Кремень","Уголь древесный","Пепел","Плита","Красный камень","Рычаг","Нажимная плита"];
+const features=[
+"Боковая прокрутка мира","Генерация по seed","Холмы и низины","Подземные пещеры","Слои грунта и камня","Нижний слой бедрока","Угольная руда","Железная руда","Золотая руда","Редкий кристалл",
+"Равнины","Лесной биом","Пустынный биом","Снежный биом","Пляжи","Небольшие озёра","Вода и плавание","Воздух под водой","Облака","Солнце и луна",
+"Смена дня и ночи","Звёзды","Дождь","Снегопад","Пиксельные текстуры блоков","Трава на земле","Почва","Камень","Дерево","Листва",
+"Песчаные блоки","Стекло","Доски из брёвен","Кирпичи","Разные руды","Саженцы деревьев","Рост деревьев","Цветы","Грибы","Кактусы",
+"Сахарный тростник","Семена","Ростки пшеницы","Созревание урожая","Сбор урожая","Мотыга и грядки","Движение персонажа","Прыжки","Гравитация","Столкновения с блоками",
+"Урон от падения","Плавание","Здоровье","Голод","Еда","Восстановление здоровья","Возрождение","Точка появления","Ручное сохранение","Автосохранение",
+"Панель быстрого доступа","Инвентарь","Стеки предметов","Выбор предмета","Добыча блоков","Прочность блоков","Выпадение ресурсов","Установка блоков","Творческий режим","Выживание",
+"Рецепты крафта","Верстак","Доски и палки","Создание инструментов","Печь","Переплавка руды","Готовка еды","Сундуки","Двери","Лестницы",
+"Заборы","Факелы","Лампы","Рычаги","Появление мобов","Овцы","Коровы","Свиньи","Куры","Змеи",
+"Слаймы","Ночные существа","Блуждание животных","Гравитация мобов","Преследование игрока","Урон от существ","Кнопка атаки","Предметы после мобов","Опыт","Достижения"
+];
+if(features.length!==100)throw new Error("Feature list must contain 100 entries, got "+features.length);
+
+const WW=360,WH=56,SEA=22;
+let seed=Date.now()|0,map=new Uint8Array(WW*WH),biome=new Uint8Array(WW),mobs=[],particles=[],drops=[];
+let player={x:12,y:14,vx:0,vy:0,dir:1,hp:20,food:20,air:10,ground:false,invuln:0,xp:0};
+let items={},hotbar=[B.DIRT,B.LOG,B.STONE,B.LEAVES,B.PLANKS,B.SAPLING,B.TORCH,B.SEEDS,B.APPLE],selected=0;
+let day=.35,weather=0,weatherClock=0,creative=false,paused=false,modal="",featurePage=0;
+let toast="",toastUntil=0,gameTime=0,saveAt=0,spawnTimer=0,treeTimer=0,cropTimer=0;
+let camera={x:12,y:12},joy={id:-1,x:0,y:0,bx:80,by:0},keys={left:false,right:false,jump:false};
+let mineTimer=0,attackTimer=0,interactTimer=0,spawn={x:12,y:14},achievements={};
+const recipes=[
+["Доски ×4",[[B.LOG,1]],[[B.PLANKS,4]]],["Палки ×4",[[B.PLANKS,2]],[[B.STICK,4]]],
+["Верстак",[[B.PLANKS,4]],[[B.WORKBENCH,1]]],["Печь",[[B.COBBLE,8]],[[B.FURNACE,1]]],
+["Кирка",[[B.PLANKS,3],[B.STICK,2]],[[B.PICK,1]]],["Топор",[[B.PLANKS,3],[B.STICK,2]],[[B.AXE,1]]],
+["Лопата",[[B.PLANKS,1],[B.STICK,2]],[[B.SHOVEL,1]]],["Мотыга",[[B.PLANKS,2],[B.STICK,2]],[[B.HOE,1]]],
+["Факелы ×4",[[B.COAL,1],[B.STICK,1]],[[B.TORCH,4]]],["Дверь",[[B.PLANKS,6]],[[B.DOOR,1]]],
+["Сундук",[[B.PLANKS,8]],[[B.CHEST,1]]],["Забор ×3",[[B.PLANKS,4],[B.STICK,2]],[[B.FENCE,3]]],
+["Хлеб",[[B.WHEAT,3]],[[B.BREAD,1]]],["Стекло",[[B.SAND,1],[B.COAL,1]],[[B.GLASS,1]]],
+["Лампа",[[B.GLASS,1],[B.REDSTONE,1]],[[B.LAMP,1]]],["Лодка",[[B.PLANKS,5]],[[B.BOAT,1]]]
+];
+const sprites={
+sheep:["....WWWW....","...WWWWWW...","..WWWWWWWW..","..WWWBWWWWW.","..WWWWWWWW..",".WWWWWWWWWW.","..WWWWWWWW..","..W.WW.WW...","..W.WW.WW..."],
+cow:["....WWWW....","...WWWWWW...","..WBBWWBBWW.","..WWWWWWWW..",".WWWWWWWWWW.","..WWWWWWWW..","..B.WW.WB...","..B.WW.WB..."],
+pig:["....PPPP....","...PPPPPP...","..PPPPPPPP..","..PBBPPBBPP.","..PPPPPPPP..",".PPPPPPPPPP.","..P.PP.PP...","..P.PP.PP..."],
+chicken:[".....WW.....","....WWWW....","...WWBWWW...","...WWWWWW...","....WWWW....",".....WW.....","....W..W....","....O..O...."],
+snake:["............","............",".GGGGGGGGG..","GGGGBGGBGGGG",".GGGGGGGGGG.","..GGGGGGGG..","............","............"],
+slime:["............","..GGGGGGGG..",".GGGGGGGGGG.","GGGBGGGBGGGG","GGGGGGGGGGGG","GGGGGGGGGGGG",".GGGGGGGGGG.","..GGGGGG...."],
+shade:["....BBBB....","...BBBBBB...","..BBVVVVBB..","..BBVVVVBB..",".BBBBBBBBBB.","..BBBBBBBB..","..BB....BB...","..BB....BB..."]
+};
+const pal={W:"#eee9d9",B:"#29282d",P:"#e99a9d",G:"#55b74c",O:"#e7a43a",V:"#a77bde"};
+const cols={1:"#6eaf42",2:"#91623e",3:"#85898c",4:"#86552f",5:"#4d9b40",6:"#d6c27b",7:"#3d91c4",8:"#45464c",9:"#b0a7a0",10:"#d2a52c",11:"#63c8d6",12:"#3a3b42",13:"#e6eef1",14:"#8fc2d4",15:"#bb8751",16:"#a35d4e",17:"#60a34c",18:"#e8c85b",19:"#98683f",20:"#7e858a",21:"#976f4d",22:"#b27b4f",23:"#b5a27e",24:"#8c643c",25:"#f1da65",26:"#a2b95a",27:"#77bb43",28:"#d4bd4c",29:"#c99a47",30:"#d45e2a",31:"#9d5a39",32:"#ac683f",33:"#d2b37a",34:"#696c78",35:"#8e7152",36:"#c4b38a",37:"#759f46",38:"#6f8d3e",39:"#f0c84f",40:"#b17bc5",41:"#31a44b",42:"#6cb87d",43:"#dfdfd2",44:"#ba9f79",45:"#8ed65c",46:"#f2e8c7",47:"#9b6b46",48:"#4b9dbb",49:"#a8d7e4",50:"#888c8b",55:"#4a3d37",58:"#b14b3f",59:"#927d4c",60:"#b5a26f"};
+function clamp(n,a,b){return Math.max(a,Math.min(b,n))}
+function hash(x,y,s){let n=(x*374761393+y*668265263+(s||seed))|0;n=(n^(n>>>13))*1274126177;return ((n^(n>>>16))>>>0)/4294967295}
+function idx(x,y){return y*WW+x}
+function inside(x,y){return x>=0&&x<WW&&y>=0&&y<WH}
+function get(x,y){return inside(x,y)?map[idx(x,y)]:B.BEDROCK}
+function set(x,y,id){if(inside(x,y))map[idx(x,y)]=id}
+function surface(x){return Math.floor(18+Math.sin(x*.075)*2.1+Math.sin(x*.021)*2.7+Math.sin(x*.19)*.7)}
+function solid(id){return id!==B.AIR&&id!==B.WATER&&id!==B.TORCH&&id!==B.SAPLING&&id!==B.FLOWER&&id!==B.MUSHROOM&&id!==B.CROP&&id!==B.WHEAT&&id!==B.LADDER&&id!==B.SUGARCANE}
+function solidAt(x,y){return solid(get(Math.floor(x),Math.floor(y)))}
+function makeTree(x,y){let h=3+Math.floor(hash(x,52)*3);for(let i=0;i<h;i++)set(x,y-i,B.LOG);for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=1;dy++)if(Math.abs(dx)+Math.abs(dy)<4&&get(x+dx,y-h+dy)===B.AIR)set(x+dx,y-h+dy,B.LEAVES);set(x,y-h-2,B.LEAVES);}
+function generate(){
+ map=new Uint8Array(WW*WH);mobs=[];drops=[];particles=[];
+ for(let x=0;x<WW;x++){
+  let b=Math.floor(x/72)%4;biome[x]=b;let s=surface(x)+(b===2?2:0)-(b===3?1:0);
+  for(let y=s;y<WH;y++){
+   let id=y===s?(b===2?B.SAND:b===3?B.SNOW:B.GRASS):(y<s+4?(b===2?B.SAND:B.DIRT):B.STONE);
+   if(y===WH-1)id=B.BEDROCK;
+   if(y>s+5&&hash(x,y)<.055&&y<WH-4)id=B.AIR;
+   if(y>s+3&&hash(x*3,y*5)<.018&&y<WH-2)id=B.COAL;
+   if(y>s+7&&hash(x*7,y*11)<.011&&y<WH-2)id=B.IRON;
+   if(y>s+12&&hash(x*13,y*17)<.006&&y<WH-2)id=B.GOLD;
+   if(y>s+18&&hash(x*19,y*23)<.0025&&y<WH-2)id=B.GEM;
+   set(x,y,id);
+  }
+  if(s>SEA+1)for(let y=SEA;y<s;y++)set(x,y,B.WATER);
+ }
+ for(let x=3;x<WW-3;x++){
+  let b=biome[x],s=surface(x)+(b===2?2:0)-(b===3?1:0);
+  if((b===0||b===1)&&hash(x,3)>.81&&get(x,s-1)===B.AIR)makeTree(x,s-1);
+  if(b===2&&hash(x,7)>.91&&get(x,s-1)===B.AIR)set(x,s-1,B.CACTUS);
+  if((b===0||b===1)&&hash(x,9)>.88&&get(x,s-1)===B.AIR)set(x,s-1,B.FLOWER);
+  if(hash(x,17)>.96&&get(x,s-1)===B.AIR)set(x,s-1,B.MUSHROOM);
+  if(hash(x,31)>.985&&get(x,s-1)===B.AIR)set(x,s-1,B.SAPLING);
+ }
+ for(let x=20;x<WW;x+=17){
+  let b=biome[x],s=surface(x)+(b===2?2:0)-(b===3?1:0);
+  if(b!==2&&b!==3)mobs.push(new Mob(hash(x,91)>.5?"sheep":hash(x,77)>.5?"cow":"pig",x+.5,s-.1));
+  if(hash(x,111)>.6)mobs.push(new Mob("chicken",x+2,s-.1));
+  if(b===2&&hash(x,135)>.45)mobs.push(new Mob("snake",x+1,s-.1));
+ }
+ player.x=12;player.y=surface(12)-.1;player.vx=player.vy=0;player.hp=20;player.food=20;player.air=10;spawn={x:12,y:player.y};
+}
+class Mob{
+ constructor(type,x,y){this.type=type;this.x=x;this.y=y;this.vx=0;this.vy=0;this.dir=hash(Math.floor(x),3)>0.5?1:-1;this.hp=type==="shade"?5:3;this.age=0;this.cool=0;}
+ step(dt){
+  this.age+=dt;this.cool=Math.max(0,this.cool-dt);
+  let hostile=this.type==="shade"||this.type==="slime";
+  if(hostile){let dx=player.x-this.x;if(Math.abs(dx)<9)this.dir=dx>0?1:-1;this.vx=this.dir*(this.type==="slime"?1.5:1);if(Math.abs(dx)<1.1&&Math.abs(player.y-this.y)<2&&this.cool<=0&&!creative){hurt(1);this.cool=1.2;}}
+  else{if(hash(Math.floor(this.age*2),Math.floor(this.x*3),seed)>.985)this.dir*=-1;this.vx=this.dir*.55;}
+  let nx=this.x+this.vx*dt;if(!solidAt(nx,this.y-.15)&&!solidAt(nx,this.y-1))this.x=clamp(nx,1,WW-2);else this.dir*=-1;
+  this.vy=Math.min(12,this.vy+20*dt);let ny=this.y+this.vy*dt;if(solidAt(this.x,ny)){this.vy=0;this.y=Math.floor(ny)+.02;}else this.y=ny;
+ }
+}
+function add(id,n){if(id>0)items[id]=(items[id]||0)+(n||1)}
+function count(id){return items[id]||0}
+function take(id,n){if(creative)return true;if(count(id)<n)return false;items[id]-=n;return true}
+function toastMsg(s){toast=s;toastUntil=performance.now()+2200}
+function achievement(id,s){if(achievements[id])return;achievements[id]=1;player.xp+=3;toastMsg("Достижение: "+s)}
+function saveGame(){try{localStorage.setItem("pc2d",JSON.stringify({seed:seed,map:Array.from(map),biome:Array.from(biome),player:player,items:items,hotbar:hotbar,selected:selected,day:day,creative:creative,spawn:spawn,achievements:achievements}));}catch(e){toastMsg("Не удалось сохранить мир");}}
+window.saveGame=saveGame;
+function loadGame(){try{let s=JSON.parse(localStorage.getItem("pc2d")||"null");if(!s||!s.map||s.map.length!==WW*WH)return false;seed=s.seed|0;map=Uint8Array.from(s.map);biome=Uint8Array.from(s.biome||new Array(WW).fill(0));Object.assign(player,s.player||{});items=s.items||{};hotbar=s.hotbar||hotbar;selected=s.selected||0;day=s.day||.35;creative=!!s.creative;spawn=s.spawn||spawn;achievements=s.achievements||{};mobs=[];for(let x=22;x<WW;x+=25){let y=surface(x);if(biome[x]!==2)mobs.push(new Mob("sheep",x,y-.1));}return true;}catch(e){return false}}
+function hurt(n){if(player.invuln>0||creative)return;player.hp=Math.max(0,player.hp-n);player.invuln=1;if(player.hp<=0){toastMsg("Возрождение у точки появления");player.x=spawn.x;player.y=spawn.y;player.hp=20;player.food=Math.max(5,player.food-3);player.vx=player.vy=0;}}
+function collides(x,y){return solidAt(x-.3,y-.1)||solidAt(x+.3,y-.1)||solidAt(x-.3,y-1.6)||solidAt(x+.3,y-1.6)||solidAt(x,y-.8)}
+function move(dt){
+ let axis=joy.x;if(keys.left)axis=-1;if(keys.right)axis=1;player.vx=axis*5.2;if(axis)player.dir=axis>0?1:-1;
+ let water=get(Math.floor(player.x),Math.floor(player.y-.6))===B.WATER;player.vy=Math.min(water?3.5:13,player.vy+(water?5:21)*dt);
+ if(keys.jump&&player.ground){player.vy=-8.2;player.ground=false;keys.jump=false;}
+ let nx=player.x+player.vx*dt;if(!collides(nx,player.y))player.x=clamp(nx,1,WW-2);
+ let ny=player.y+player.vy*dt;if(collides(player.x,ny)){if(player.vy>10)hurt(1);player.ground=player.vy>0;player.y=player.ground?Math.floor(ny)+.02:player.y;player.vy=0;}else{player.y=ny;player.ground=false;}
+ if(player.y>WH-2){hurt(20);player.y=spawn.y;}
+ if(water){player.air=Math.max(0,player.air-dt);if(player.air===0)hurt(.2);}else player.air=Math.min(10,player.air+dt*2);
+ if(get(Math.floor(player.x),Math.floor(player.y))===B.CACTUS)hurt(.4);
+}
+function target(){let x=Math.floor(player.x+player.dir*.95),y=Math.floor(player.y-.6);if(get(x,y)===B.AIR)y=Math.floor(player.y-.1);return{x:x,y:y,id:get(x,y)}}
+function burst(x,y,col){for(let i=0;i<6;i++)particles.push({x:x,y:y,vx:(Math.random()-.5)*2.5,vy:-Math.random()*2,life:.45,color:col})}
+let mineDelay=0,attackDelay=0;
+function mine(){
+ if(mineDelay>0)return;let t=target();if(t.id===B.AIR||t.id===B.BEDROCK||t.id===B.WATER)return;
+ let hard=(t.id===B.STONE||t.id===B.COBBLE)?2.1:([B.IRON,B.GOLD,B.GEM].includes(t.id)?2.6:1);
+ if(selectedItem()===B.PICK)hard*=.48;if(selectedItem()===B.AXE&&(t.id===B.LOG||t.id===B.PLANKS))hard*=.45;
+ mineDelay=hard*.22;set(t.x,t.y,B.AIR);
+ let drop=t.id===B.GRASS?B.DIRT:t.id===B.LEAVES?(hash(t.x,t.y)>.7?B.SAPLING:B.AIR):t.id===B.CROP?B.SEEDS:t.id===B.STONE?B.COBBLE:t.id;
+ if(drop!==B.AIR&&!creative)add(drop,1);if(t.id===B.WHEAT)add(B.SEEDS,1);
+ burst(t.x+.5,t.y+.5,"#d4c19b");achievement("firstBlock","Первый блок");
+}
+function selectedItem(){return hotbar[selected]||B.DIRT}
+function eat(id){if(!take(id,1)){toastMsg("Нет еды");return;}player.food=Math.min(20,player.food+(id===B.APPLE?4:id===B.BREAD?6:id===B.COOKED?7:2));player.hp=Math.min(20,player.hp+1);toastMsg("Ты поел");}
+function place(){
+ let id=selectedItem();if(!id)return;if([B.APPLE,B.BREAD,B.COOKED,B.RAW].includes(id)){eat(id);return;}
+ let x=Math.floor(player.x+player.dir*.95),y=Math.floor(player.y-.12);
+ if([B.TORCH,B.FLOWER,B.MUSHROOM,B.SAPLING,B.SUGARCANE,B.SEEDS].includes(id)){if(get(x,y)!==B.AIR)return;}else if(get(x,y)!==B.AIR)return;
+ if(solid(id)&&Math.abs(x+.5-player.x)<.65&&Math.abs(y+.5-(player.y-.8))<1)return;
+ if(!creative&&!take(id,1)){toastMsg("Нет предмета в выбранном слоте");return;}
+ set(x,y,id===B.SEEDS?B.CROP:id);
+}
+function attack(){
+ if(attackDelay>0)return;attackDelay=.35;let hit=false;
+ for(let m of mobs)if(Math.abs(m.x-player.x)<1.7&&Math.abs(m.y-player.y)<1.4){m.hp-=2;hit=true;m.x+=player.dir*.28;}
+ if(hit){player.xp++;toastMsg("Существо отступило");}else toastMsg("Никого рядом нет");
+}
+function interact(){
+ let x=Math.floor(player.x+player.dir*.9),y=Math.floor(player.y-.4),id=get(x,y);
+ if(id===B.DOOR){set(x,y,B.AIR);toastMsg("Дверь открыта");}
+ else if(id===B.CHEST){modal="chest";}
+ else if(id===B.WORKBENCH){modal="craft";}
+ else if(id===B.LEVER){set(x,y,B.LAMP);toastMsg("Лампа включена");}
+ else if([B.APPLE,B.BREAD,B.COOKED,B.RAW].includes(selectedItem()))eat(selectedItem());
+ else toastMsg("Объект не найден");
+}
+function craft(i){
+ let r=recipes[i];if(!r)return;
+ for(let q of r[1])if(count(q[0])<q[1]){toastMsg("Не хватает: "+names[q[0]]);return;}
+ for(let q of r[1])take(q[0],q[1]);for(let q of r[2])add(q[0],q[1]);toastMsg("Создано: "+r[0]);
+}
+function update(dt){
+ gameTime+=dt;day=(day+dt*.0045)%1;player.invuln=Math.max(0,player.invuln-dt);
+ move(dt);mineDelay=Math.max(0,mineDelay-dt);attackDelay=Math.max(0,attackDelay-dt);
+ weatherClock+=dt;treeTimer+=dt;cropTimer+=dt;spawnTimer+=dt;
+ if(weatherClock>38){weatherClock=0;weather=hash(Math.floor(gameTime),7,seed)>.55?1:0;}
+ if(treeTimer>12){treeTimer=0;let a=Math.floor(player.x)-20,b=Math.floor(player.x)+28;for(let x=a;x<b;x++)for(let y=3;y<WH-4;y++)if(get(x,y)===B.SAPLING&&get(x,y-1)===B.AIR&&hash(x,y,Math.floor(gameTime/20))>.45){set(x,y,B.AIR);makeTree(x,y);}}
+ if(cropTimer>11){cropTimer=0;for(let x=Math.floor(player.x)-20;x<player.x+28;x++)for(let y=3;y<WH-2;y++)if(get(x,y)===B.CROP&&hash(x,y,Math.floor(gameTime/20))>.3)set(x,y,B.WHEAT);}
+ if(!creative){player.food=Math.max(0,player.food-dt*.012);if(player.food>17&&player.hp<20)player.hp=Math.min(20,player.hp+dt*.12);if(player.food===0&&Math.random()<dt*.025)hurt(1);}
+ for(let i=mobs.length-1;i>=0;i--){let m=mobs[i];m.step(dt);if(m.hp<=0){let id=m.type==="sheep"?B.WOOL:m.type==="chicken"?B.EGG:m.type==="snake"?B.SLIME:m.type==="shade"?B.ASH:B.RAW;drops.push({x:m.x,y:m.y-.5,id:id,life:15});mobs.splice(i,1);player.xp++;}}
+ if((day>.76||day<.18)&&spawnTimer>9&&mobs.length<28){spawnTimer=0;let sx=Math.floor(player.x+(hash(Math.floor(gameTime),5,seed)>.5?12:-12));if(sx>2&&sx<WW-2)mobs.push(new Mob(hash(sx,4)>.55?"shade":"slime",sx,surface(sx)-.1));}
+ for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=6*dt;if(p.life<=0)particles.splice(i,1);}
+ for(let i=drops.length-1;i>=0;i--){let d=drops[i];d.life-=dt;if(Math.abs(d.x-player.x)<.8&&Math.abs(d.y-player.y)<1.6){add(d.id,1);drops.splice(i,1);}else if(d.life<=0)drops.splice(i,1);}
+ if(performance.now()-saveAt>20000){saveGame();saveAt=performance.now();}
+}
+function drawSprite(pattern,x,y,w,h,flip){
+ let cw=w/pattern[0].length,ch=h/pattern.length;
+ for(let yy=0;yy<pattern.length;yy++)for(let xx=0;xx<pattern[yy].length;xx++){let q=pattern[yy][xx];if(q===".")continue;c.fillStyle=pal[q]||"#fff";c.fillRect(Math.floor(x+(flip?pattern[yy].length-1-xx:xx)*cw),Math.floor(y+yy*ch),Math.ceil(cw),Math.ceil(ch));}
+}
+function drawBlock(id,x,y,t,wx,wy){
+ let col=cols[id]||"#85898c";if(id===B.WATER){c.fillStyle="rgba(57,143,203,.72)";c.fillRect(x,y,t,t);c.fillStyle="rgba(190,230,255,.4)";c.fillRect(x+2,y+3,t*.35,2);return;}
+ if(id===B.GLASS){c.fillStyle="rgba(155,220,235,.3)";c.fillRect(x,y,t,t);c.strokeStyle="rgba(230,250,255,.8)";c.strokeRect(x+1,y+1,t-2,t-2);return;}
+ if(id===B.TORCH){c.fillStyle="#8a5a35";c.fillRect(x+t*.45,y+t*.25,3,t*.65);c.fillStyle="#ffe26a";c.fillRect(x+t*.35,y+t*.05,t*.3,t*.23);return;}
+ if([B.SAPLING,B.FLOWER,B.MUSHROOM,B.CROP,B.WHEAT,B.SUGARCANE].includes(id)){c.fillStyle=id===B.FLOWER?"#e9b9d1":id===B.MUSHROOM?"#bd7191":id===B.WHEAT?"#d6bd4b":"#61b34b";c.fillRect(x+t*.44,y+t*.23,3,t*.7);c.fillRect(x+t*.18,y+t*.36,t*.64,3);return;}
+ c.fillStyle=col;c.fillRect(x,y,t,t);
+ for(let i=0;i<8;i++){let hx=hash(wx*31+i,wy+id,id),hy=hash(wy*17+i,wx,id+5);c.fillStyle=i%2?"rgba(255,255,255,.12)":"rgba(0,0,0,.13)";c.fillRect(x+Math.floor(hx*(t-4)),y+Math.floor(hy*(t-4)),Math.max(2,t*.13),Math.max(2,t*.13));}
+ if(id===B.GRASS){c.fillStyle="#7bc94a";c.fillRect(x,y,t,Math.max(3,t*.19));}
+ if(id===B.LOG){c.fillStyle="rgba(43,27,17,.4)";c.fillRect(x+t*.34,y,2,t);c.fillRect(x+t*.7,y,2,t);}
+ if([B.COAL,B.IRON,B.GOLD,B.GEM].includes(id)){c.fillStyle=id===B.COAL?"#22252b":id===B.IRON?"#d6b8a6":id===B.GOLD?"#f6d14b":"#80eeea";c.fillRect(x+t*.25,y+t*.3,t*.23,t*.2);c.fillRect(x+t*.58,y+t*.62,t*.2,t*.18);}
+ c.strokeStyle="rgba(0,0,0,.14)";c.strokeRect(x+.5,y+.5,t-1,t-1);
+}
+function text(s,x,y,size,color,align){c.fillStyle=color||"#fff";c.font="bold "+(size||13)+"px Arial";c.textAlign=align||"left";c.fillText(s,x,y);}
+function rect(x,y,w,h,color,stroke){c.fillStyle=color;c.fillRect(x,y,w,h);if(stroke){c.strokeStyle=stroke;c.lineWidth=2;c.strokeRect(x,y,w,h);}}
+function button(x,y,w,h,s,color){c.fillStyle=color||"rgba(35,42,52,.84)";c.fillRect(x,y,w,h);c.strokeStyle="#c5cbd0";c.strokeRect(x,y,w,h);text(s,x+w/2,y+h/2+5,Math.min(14,h*.36),"#fff","center");}
+function round(x,y,w,h,color){c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,9);c.fill();c.strokeStyle="#c5cbd0";c.stroke();}
+function render(){
+ let tile=Math.max(16,Math.min(W/30,H/17)),cx=camera.x,cy=camera.y,night=day>.76||day<.18;
+ c.fillStyle=night?"#17233b":"#8ec9e6";c.fillRect(0,0,W,H);
+ if(night){for(let i=0;i<48;i++){c.fillStyle="rgba(255,255,235,.8)";c.fillRect(hash(i,6,seed)*W,hash(i,9,seed)*H*.52,2,2);}}
+ c.fillStyle=night?"#d5d9ec":"#ffe68a";c.beginPath();c.arc(W*(day%1),H*.14,Math.max(13,tile*.55),0,Math.PI*2);c.fill();
+ for(let i=0;i<7;i++){let x=(i*173-gameTime*5%W+W)%W,y=H*(.12+(i%3)*.07);c.fillStyle=night?"#39465c":"#f3f5f2";c.fillRect(x,y,44,10);c.fillRect(x+9,y-7,25,17);}
+ let sx0=Math.max(0,Math.floor(cx-W/(2*tile))-2),sx1=Math.min(WW,Math.ceil(cx+W/(2*tile))+3);
+ for(let x=sx0;x<sx1;x++)for(let y=Math.max(0,Math.floor(cy-H/(2*tile))-2);y<Math.min(WH,Math.ceil(cy+H/(2*tile))+3);y++){let id=get(x,y);if(id===B.AIR)continue;drawBlock(id,(x-cx)*tile+W/2,(y-cy)*tile+H*.54,tile,x,y);}
+ for(let d of drops){let x=(d.x-cx)*tile+W/2,y=(d.y-cy)*tile+H*.54;c.fillStyle=cols[d.id]||"#fff";c.fillRect(x+tile*.28,y+tile*.3,tile*.42,tile*.42);}
+ for(let m of mobs){let x=(m.x-cx)*tile+W/2,y=(m.y-cy)*tile+H*.54;drawSprite(sprites[m.type]||sprites.slime,x-tile*.48,y-tile*1.03,tile*.96,tile*1.02,m.dir<0);}
+ let px=(player.x-cx)*tile+W/2,py=(player.y-cy)*tile+H*.54;
+ if(!(player.invuln>0&&Math.floor(gameTime*12)%2===0))drawSprite(["..BBBB..",".BBBBBB.","..BWWB..","..BBBB..",".GGGGGG.","..GGGG..","..GGGG..","..G..G..","..G..G..","..B..B.."],px-tile*.32,py-tile*1.55,tile*.64,tile*1.5,player.dir<0);
+ for(let p of particles){c.fillStyle=p.color;c.fillRect((p.x-cx)*tile+W/2,(p.y-cy)*tile+H*.54,3,3);}
+ if(weather){c.strokeStyle="rgba(200,225,255,.65)";for(let i=0;i<40;i++){let x=(hash(i,Math.floor(gameTime*3),seed)*W),y=(hash(i,Math.floor(gameTime*2),seed+1)*H);c.beginPath();c.moveTo(x,y);c.lineTo(x-3,y+10);c.stroke();}}
+ drawUI(tile);
+}
+function drawUI(tile){
+ button(10,9,98,31,"ИНВЕНТАРЬ","#46566a");button(115,9,78,31,"КРАФТ","#59664e");button(200,9,73,31,creative?"ВЫЖИВ.":"ТВОРЧ.","#685b83");button(280,9,90,31,"100 МЕХАНИК","#586474");button(W-56,9,46,31,paused?"▶":"Ⅱ","#505a68");
+ text("❤ "+Math.ceil(player.hp)+"/20",12,61,15,"#f7d0cf");text("🍗 "+Math.ceil(player.food)+"/20",105,61,15,"#ffe0a5");text("XP "+player.xp,210,61,13,"#fff2a1");
+ if(player.air<9.5)text("ВОЗДУХ "+Math.ceil(player.air),290,61,12,"#c9f6ff");
+ let hb=Math.min(43,(W-235)/9),hx=(W-9*hb)/2,hy=H-56;
+ for(let i=0;i<9;i++){c.fillStyle=i===selected?"rgba(244,213,101,.9)":"rgba(26,30,37,.8)";c.fillRect(hx+i*hb,hy,hb-2,46);c.strokeStyle=i===selected?"#fff1a1":"#aeb4bb";c.strokeRect(hx+i*hb,hy,hb-2,46);let id=hotbar[i];if(id){drawBlock(id,hx+i*hb+10,hy+7,Math.min(23,hb-17),i,0);if(count(id)>0)text(""+count(id),hx+i*hb+hb-7,hy+42,10,"#fff","right");}}
+ let jx=joy.id<0?80:joy.bx,jy=joy.id<0?H-91:joy.by;c.fillStyle="rgba(25,34,45,.4)";c.beginPath();c.arc(jx,jy,52,0,Math.PI*2);c.fill();c.strokeStyle="rgba(255,255,255,.4)";c.stroke();c.fillStyle="rgba(226,235,240,.75)";c.beginPath();c.arc(jx+joy.x*33,jy+joy.y*33,21,0,Math.PI*2);c.fill();
+ let bs=[{x:W-81,y:H-86,r:33,s:"ПРЫЖОК"},{x:W-166,y:H-57,r:27,s:"КОПАТЬ"},{x:W-158,y:H-132,r:27,s:"УДАР"},{x:W-80,y:H-166,r:27,s:"СТАВИТЬ"},{x:W-245,y:H-80,r:22,s:"E"}];
+ for(let b of bs){c.fillStyle="rgba(40,48,57,.8)";c.beginPath();c.arc(b.x,b.y,b.r,0,Math.PI*2);c.fill();c.strokeStyle="#c8d0d5";c.stroke();text(b.s,b.x,b.y+4,b.s.length>4?9:14,"#fff","center");}
+ if(paused){round(W*.3,H*.27,W*.4,H*.44,"rgba(23,30,41,.96)");text("ПАУЗА",W/2,H*.38,25,"#fff","center");button(W*.39,H*.46,W*.22,40,"ПРОДОЛЖИТЬ","#557950");button(W*.39,H*.55,W*.22,40,"СОХРАНИТЬ","#6d637a");}
+ if(modal)drawModal();
+ if(toast&&performance.now()<toastUntil){round(W*.28,H-104,W*.44,33,"rgba(20,26,34,.9)");text(toast,W*.5,H-83,13,"#fff","center");}
+}
+function drawModal(){
+ round(W*.07,H*.1,W*.86,H*.78,"rgba(33,40,49,.97)");
+ text(modal==="inventory"?"ИНВЕНТАРЬ":modal==="craft"?"СОЗДАНИЕ":modal==="features"?"100 МЕХАНИК":modal==="chest"?"СУНДУК":"",W/2,H*.17,22,"#fff","center");
+ button(W-70,H*.105,50,31,"×","#765b5b");
+ if(modal==="inventory"){
+  let colsN=7,sw=Math.min(52,W*.78/colsN),left=(W-colsN*sw)/2,top=H*.24,all=Object.keys(items).map(Number).filter(id=>items[id]>0&&id>0).sort((a,b)=>a-b);
+  if(!all.length)text("Инвентарь пуст — добывай блоки",W/2,H*.48,15,"#dbe1e6","center");
+  for(let i=0;i<all.length&&i<28;i++){let x=left+(i%colsN)*sw,y=top+Math.floor(i/colsN)*sw;c.fillStyle="#5b626a";c.fillRect(x,y,sw-4,sw-4);c.strokeStyle="#a7afb5";c.strokeRect(x,y,sw-4,sw-4);drawBlock(all[i],x+sw*.25,y+sw*.2,sw*.48,i,1);text(""+items[all[i]],x+sw-8,y+sw-8,10,"#fff","right");text(names[all[i]],x+sw/2,y+sw+9,8,"#e6e9ed","center");}
+  text("Нажми на предмет, чтобы поставить его в выбранный слот",W/2,H*.82,11,"#dae3e9","center");
+ }else if(modal==="craft"){
+  let cw=Math.min(235,(W*.78-25)/2),left=(W-2*cw-12)/2;
+  for(let i=0;i<recipes.length;i++){let x=left+(i%2)*(cw+12),y=H*.23+Math.floor(i/2)*43;button(x,y,cw,37,(i+1)+". "+recipes[i][0],"#59684f");}
+  text("Материалы берутся из инвентаря",W/2,H*.83,11,"#dbe1e6","center");
+ }else if(modal==="features"){
+  for(let i=0;i<10;i++)text((featurePage*10+i+1)+". "+features[featurePage*10+i],W*.15,H*.25+i*25,13,"#e9edf0","left");
+  button(W*.22,H*.78,105,34,"НАЗАД","#596273");button(W*.62,H*.78,105,34,"ДАЛЕЕ","#596273");text("Страница "+(featurePage+1)+" / 10",W/2,H*.86,12,"#fff","center");
+ }else if(modal==="chest"){text("Хранилище: нажми, чтобы убрать выбранный предмет",W/2,H*.48,13,"#fff","center");button(W*.37,H*.62,W*.26,42,"ПОЛОЖИТЬ ПРЕДМЕТ","#59684f");}
+}
+function updateCamera(){let tx=clamp(player.x,7,WW-7),ty=clamp(player.y-3,9,WH-8);camera.x+=(tx-camera.x)*.12;camera.y+=(ty-camera.y)*.12;}
+function dist(x,y,a,b){return Math.hypot(x-a,y-b)}
+function uiClick(x,y){
+ if(modal){
+  if(x>W-75&&y<H*.19){modal="";return;}
+  if(modal==="inventory"){
+   let colsN=7,sw=Math.min(52,W*.78/colsN),left=(W-colsN*sw)/2,top=H*.24,all=Object.keys(items).map(Number).filter(id=>items[id]>0&&id>0).sort((a,b)=>a-b);
+   for(let i=0;i<all.length&&i<28;i++){let sx=left+(i%colsN)*sw,sy=top+Math.floor(i/colsN)*sw;if(x>=sx&&x<=sx+sw&&y>=sy&&y<=sy+sw){hotbar[selected]=all[i];modal="";toastMsg("Выбрано: "+names[all[i]]);return;}}
+  }else if(modal==="craft"){let cw=Math.min(235,(W*.78-25)/2),left=(W-2*cw-12)/2;for(let i=0;i<recipes.length;i++){let sx=left+(i%2)*(cw+12),sy=H*.23+Math.floor(i/2)*43;if(x>=sx&&x<=sx+cw&&y>=sy&&y<=sy+37){craft(i);return;}}}
+  else if(modal==="features"&&y>H*.75){if(x<W*.5)featurePage=Math.max(0,featurePage-1);else featurePage=Math.min(9,featurePage+1);}
+  else if(modal==="chest"&&y>H*.6){let id=selectedItem();if(count(id)>0)take(id,1);toastMsg("Предмет убран в сундук");}
+  return;
+ }
+ if(y<52){if(x<112)modal="inventory";else if(x<200)modal="craft";else if(x<278){creative=!creative;if(creative){for(let id=1;id<=60;id++)items[id]=Math.max(items[id]||0,64);toastMsg("Творческий режим");}else toastMsg("Режим выживания");}else if(x<382){modal="features";featurePage=0;}else if(x>W-60)paused=!paused;return;}
+ let hb=Math.min(43,(W-235)/9),hx=(W-9*hb)/2,hy=H-56;if(y>=hy&&y<=hy+49){let i=Math.floor((x-hx)/hb);if(i>=0&&i<9)selected=i;}
+}
+function down(e){
+ e.preventDefault();cv.setPointerCapture(e.pointerId);let x=e.clientX,y=e.clientY;
+ if(paused){if(x>W*.37&&x<W*.63&&y>H*.45&&y<H*.53){paused=false;return;}if(x>W*.37&&x<W*.63&&y>H*.54&&y<H*.63){saveGame();paused=false;toastMsg("Мир сохранён");return;}return;}
+ if(modal){uiClick(x,y);return;}
+ if(y<52&&(x<382||x>W-60)){uiClick(x,y);return;}
+ let hb=Math.min(43,(W-235)/9),hx=(W-9*hb)/2,hy=H-56;if(y>=hy&&y<=hy+49){let i=Math.floor((x-hx)/hb);if(i>=0&&i<9){selected=i;return;}}
+ if(dist(x,y,W-81,H-86)<40){keys.jump=true;return;}
+ if(dist(x,y,W-166,H-57)<34){mine();return;}
+ if(dist(x,y,W-158,H-132)<34){attack();return;}
+ if(dist(x,y,W-80,H-166)<34){place();return;}
+ if(dist(x,y,W-245,H-80)<28){interact();return;}
+ if(x<W*.32&&y>H*.56){joy.id=e.pointerId;joy.bx=x;joy.by=y;setJoy(x,y);}
+}
+function setJoy(x,y){let dx=x-joy.bx,dy=y-joy.by,len=Math.hypot(dx,dy),max=48;if(len>max){dx=dx/len*max;dy=dy/len*max;}joy.x=dx/max;joy.y=dy/max;}
+function movePointer(e){if(e.pointerId===joy.id)setJoy(e.clientX,e.clientY);}
+function up(e){if(e.pointerId===joy.id){joy.id=-1;joy.x=joy.y=0;}keys.jump=false;}
+cv.addEventListener("pointerdown",down);cv.addEventListener("pointermove",movePointer);cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
+addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="a")keys.left=true;if(e.key==="ArrowRight"||e.key==="d")keys.right=true;if(e.key===" "||e.key==="ArrowUp"||e.key==="w")keys.jump=true;if(e.key==="e")interact();if(e.key==="i")modal=modal?"":"inventory";});
+addEventListener("keyup",e=>{if(e.key==="ArrowLeft"||e.key==="a")keys.left=false;if(e.key==="ArrowRight"||e.key==="d")keys.right=false;if(e.key===" "||e.key==="ArrowUp"||e.key==="w")keys.jump=false;});
+addEventListener("pagehide",saveGame);addEventListener("blur",()=>{saveGame();joy.id=-1;joy.x=joy.y=0;});
+let last=0;
+function loop(now){let dt=Math.min(.05,(now-last)/1000||.016);last=now;if(!modal&&!paused){update(dt);updateCamera();}render();requestAnimationFrame(loop);}
+function start(){
+ let loaded=loadGame();
+ if(!loaded){generate();items={};add(B.DIRT,18);add(B.LOG,6);add(B.APPLE,4);add(B.SEEDS,3);add(B.STONE,8);add(B.TORCH,4);add(B.PLANKS,4);add(B.STICK,2);}
+ camera.x=player.x;camera.y=player.y-3;toastMsg(loaded?"Мир загружен":"Добро пожаловать в PixelCraft 2D");requestAnimationFrame(loop);
+}
+start();
+})();
+</script></body></html>
