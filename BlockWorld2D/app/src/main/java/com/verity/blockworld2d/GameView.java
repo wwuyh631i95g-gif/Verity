@@ -19,6 +19,7 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Random;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -174,7 +175,7 @@ public final class GameView extends View {
     private float screenW, screenH, tile, cameraX, cameraY;
     private float playerX=12f, playerY=25f, playerVX, playerVY, facing=1f;
     private float health=20f, hunger=20f, air=10f, experience=0;
-    private float dayTime=.28f, gameTime, saveTimer, spawnTimer, cropTimer, treeTimer, fluidTimer;
+    private float dayTime=.28f, gameTime, saveTimer, spawnTimer, cropTimer, treeTimer, fluidTimer, weatherTimer;
     private float invulnerable, mineTimer, attackTimer, animationTime, fallSpeed;
     private int selectedSlot, playerMode=0, currentBiome, worldSeed;
     private boolean grounded, paused, creative, rain, snow, gameOver, released;
@@ -247,6 +248,7 @@ public final class GameView extends View {
     }
 
     private void generateWorld() {
+        Arrays.fill(blocks,(byte)AIR);Arrays.fill(cropGrowth,(byte)0);
         mobs.clear();drops.clear();
         for(int x=0;x<WORLD_W;x++) {
             int b=biomeAt(x),surface=groundHeight(x);
@@ -280,7 +282,8 @@ public final class GameView extends View {
             }
             if(hash(x,19)>.95f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,FLOWER);
             if(hash(x,23)>.975f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,MUSHROOM);
-            if(hash(x,29)>.986f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,SAPLING);\n            if(hash(x,31)>.992f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,REED);
+            if(hash(x,29)>.986f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,SAPLING);
+            if(hash(x,31)>.992f&&blockAt(x,s-1)==AIR)putBlock(x,s-1,REED);
         }
         playerX=12;playerY=groundHeight(12);playerVX=playerVY=0;
         health=hunger=20;air=10;dayTime=.28f;experience=0;creative=false;playerMode=0;
@@ -362,6 +365,8 @@ public final class GameView extends View {
                 color=(x+y)%4==0?0xffe85b50:0xff6f4a44;
             } else if(id==WHEAT) {
                 color=y<8?0xffe2c34e:0xff5d9c45;
+            } else if(id==SAPLING) {
+                color=(y<12 && (x==7||x==8||x==5||x==10))?0xff59a94c:(y>=12?0xff80552f:0x00000000);
             } else {
                 color=shadeColor(base,shade);
             }
@@ -453,6 +458,8 @@ public final class GameView extends View {
         updateDrops(dt);
         cropTimer+=dt;treeTimer+=dt;fluidTimer+=dt;spawnTimer+=dt;
         if(cropTimer>8){cropTimer=0;growCrops();}
+        weatherTimer+=dt;
+        if(weatherTimer>48f){weatherTimer=0;float r=hash((int)gameTime,91);rain=r>.42f;snow=rain&&biomeAt((int)playerX)==3;}
         if(treeTimer>16){treeTimer=0;growSaplings();}
         if(fluidTimer>1.8f){fluidTimer=0;flowFluids();}
         boolean night=dayTime>.72f||dayTime<.18f;
@@ -509,7 +516,9 @@ public final class GameView extends View {
     private void updateDrops(float dt) {
         for(int i=drops.size()-1;i>=0;i--) {
             Drop d=drops.get(i);d.life-=dt;d.vy=Math.min(8,d.vy+12*dt);
-            d.x+=d.vx*dt;d.y+=d.vy*dt;
+            d.x+=d.vx*dt;
+            float nextY=d.y+d.vy*dt;
+            if(isSolid(blockAt((int)d.x,(int)nextY))){d.y=(float)Math.floor(nextY);d.vy=0;}else d.y=nextY;
             if(Math.abs(d.x-playerX)<.75f&&Math.abs(d.y-playerY)<1.6f) {
                 addItem(d.item,d.count);drops.remove(i);
             } else if(d.life<=0)drops.remove(i);
@@ -577,8 +586,7 @@ public final class GameView extends View {
         if(id==CROP)drop=SEEDS;
         if(id==WHEAT){drop=WHEAT;addItem(SEEDS,1);}
         if(id==COAL)drop=COAL;
-        if(drop>0)addItem(drop,1);
-        for(int i=0;i<4;i++)drops.add(new Drop(drop,0,x+.5f,y+.5f));
+        if(drop>0)drops.add(new Drop(drop,1,x+.5f,y+.5f));
         showToast(ITEM_NAMES[Math.min(id,ITEM_NAMES.length-1)]);
     }
 
@@ -593,7 +601,9 @@ public final class GameView extends View {
         if(blockAt(x,y)!=AIR)return;
         if(isSolid(id)&&Math.abs(x+.5f-playerX)<.62f&&Math.abs(y+.5f-(playerY-.82f))<.95f)return;
         if(!spendItem(id,1)){showToast("В выбранном слоте нет предмета");return;}
-        if(id==SEEDS){putBlock(x,y,CROP);cropGrowth[idx(x,y)]=0;}\n        else if(id==SAPLING){putBlock(x,y,SAPLING);}
+        if(id==SEEDS){putBlock(x,y,CROP);cropGrowth[idx(x,y)]=0;}
+        else if(id==SAPLING){putBlock(x,y,SAPLING);}
+        else putBlock(x,y,id);
         else putBlock(x,y,id);
     }
 
@@ -619,6 +629,9 @@ public final class GameView extends View {
 
     private void interact() {
         int x=targetX(),y=targetY(),id=blockAt(x,y);
+        if(id==GRASS||id==DIRT) {
+            if(selectedItem()==HOE && spendItem(HOE,0)) {putBlock(x,y,FARMLAND);showToast("Почва вспахана");return;}
+        }
         if(id==TABLE){panel=2;return;}
         if(id==CHEST){panel=4;return;}
         if(id==FURNACE) {
@@ -1061,7 +1074,7 @@ public final class GameView extends View {
         } else if(panel==5) {
             if(y>py+110&&y<py+170){panel=0;paused=false;}
             else if(y>py+170&&y<py+225){saveNow();showToast("Мир сохранён");}
-            else if(y>py+225&&y<py+280){generateWorld();panel=0;paused=false;showToast("Создан новый мир");}
+            else if(y>py+225&&y<py+280){worldSeed=(int)System.currentTimeMillis();generateWorld();panel=0;paused=false;showToast("Создан новый мир");}
         }
     }
 
