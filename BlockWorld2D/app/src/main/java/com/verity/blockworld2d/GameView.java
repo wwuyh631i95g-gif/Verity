@@ -604,7 +604,6 @@ public final class GameView extends View {
         if(id==SEEDS){putBlock(x,y,CROP);cropGrowth[idx(x,y)]=0;}
         else if(id==SAPLING){putBlock(x,y,SAPLING);}
         else putBlock(x,y,id);
-        else putBlock(x,y,id);
     }
 
     private void eat(int id) {
@@ -630,7 +629,7 @@ public final class GameView extends View {
     private void interact() {
         int x=targetX(),y=targetY(),id=blockAt(x,y);
         if(id==GRASS||id==DIRT) {
-            if(selectedItem()==HOE && spendItem(HOE,0)) {putBlock(x,y,FARMLAND);showToast("Почва вспахана");return;}
+            if(selectedItem()==HOE && (creative || inventory[HOE]>0)) {putBlock(x,y,FARMLAND);showToast("Почва вспахана");return;}
         }
         if(id==TABLE){panel=2;return;}
         if(id==CHEST){panel=4;return;}
