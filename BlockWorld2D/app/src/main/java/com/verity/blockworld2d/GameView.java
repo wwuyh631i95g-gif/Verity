@@ -566,7 +566,14 @@ public final class GameView extends View {
     private int selectedItem(){return hotbar[Math.max(0,Math.min(8,selectedSlot))];}
 
     private int targetX(){return Math.max(1,Math.min(WORLD_W-2,(int)Math.floor(playerX+facing*.9f)));}
-    private int targetY(){int y=(int)Math.floor(playerY-1.0f);if(blockAt(targetX(),y)==AIR)y=(int)Math.floor(playerY-.15f);return Math.max(1,Math.min(WORLD_H-2,y));}
+    private int targetY(){
+        int x=targetX();
+        int upper=(int)Math.floor(playerY-1.0f);
+        int feet=(int)Math.floor(playerY);
+        if(blockAt(x,upper)!=AIR)return Math.max(1,Math.min(WORLD_H-2,upper));
+        if(blockAt(x,feet)!=AIR)return Math.max(1,Math.min(WORLD_H-2,feet));
+        return Math.max(1,Math.min(WORLD_H-2,upper));
+    }
 
     private void mineBlock() {
         if(mineTimer>0)return;
@@ -597,7 +604,9 @@ public final class GameView extends View {
         if(id==SWORD||id==ARMOR||id==PICKAXE||id==AXE||id==SHOVEL||id==HOE||id==STICK||id==IRON_INGOT||id==GOLD_INGOT||id==BOOK||id==MAP||id==POTION||id==FEATHER||id==EGG||id==SLIMEBALL||id==BONE||id==STRING||id==LAPIS) {
             showToast("Этот предмет используется через инвентарь");return;
         }
-        int x=targetX(),y=targetY();
+        int x=targetX();
+        int y=(int)Math.floor(playerY-1.0f);
+        if(blockAt(x,y)!=AIR)y=(int)Math.floor(playerY);
         if(blockAt(x,y)!=AIR)return;
         if(isSolid(id)&&Math.abs(x+.5f-playerX)<.62f&&Math.abs(y+.5f-(playerY-.82f))<.95f)return;
         if(!spendItem(id,1)){showToast("В выбранном слоте нет предмета");return;}
@@ -723,7 +732,7 @@ public final class GameView extends View {
         float dt=Math.min(.05f,Math.max(.001f,(now-lastFrame)/1000f));lastFrame=now;
         if(!paused&&panel==0)updateGame(dt);
         cameraX=Math.max(8,Math.min(WORLD_W-8,playerX));
-        cameraY=playerY-5.8f;
+        cameraY=playerY-3.7f;
         drawWorld(canvas);
         drawMobs(canvas);
         drawDrops(canvas);
