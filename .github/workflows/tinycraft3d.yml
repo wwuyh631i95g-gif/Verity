@@ -59,7 +59,7 @@ jobs:
       - name: Upload APKs and size report
         uses: actions/upload-artifact@v4
         with:
-          name: TinyCraft3D-Android-APKs
+          name: TinyCraft3D-Android-APK-v2
           path: |
             TinyCraft3D/app/build/outputs/apk/release/app-release.apk
             TinyCraft3D/build-report/apk-size.txt
