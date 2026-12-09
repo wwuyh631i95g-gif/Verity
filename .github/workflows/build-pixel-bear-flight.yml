@@ -60,6 +60,14 @@ jobs:
           sha256sum "$APK"
           ls -lh "$APK"
 
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PixelBearFlight-1.0-APK
+          path: PixelBearFlight/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Android 14 launch smoke test
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -86,11 +94,3 @@ jobs:
               exit 1
             fi
             echo "Pixel Bear Flight Android 14 launch smoke test passed"
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: PixelBearFlight-1.0-APK
-          path: PixelBearFlight/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
