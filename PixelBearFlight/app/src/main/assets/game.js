@@ -32,21 +32,21 @@ const pixelRows=[
 "......KGKLLLLLLKGK......",
 "......KGKLLLLLLKGK......",
 "......KGKLLLLLLKGK......",
-".KKK.KGKLLLLLLKGK..KKK.",
+".KKKK.KGKLLLLLLKGK..KKK.",
 "KMMMK.KGKLLLLLLKGK.KMMMK",
 "KMMMK.KGKLLLLLLKGK.KMMMK",
 "KMMMK.KGKLLLLLLKGK.KMMMK",
-".KKK.KGKLLLLLLKGK..KKK.",
+".KKKK.KGKLLLLLLKGK..KKK.",
 "......KGKLLLLLLKGK......",
 "......KKKKLLLLLKGK......",
 "......KKKKLLLLLKGK......",
-".......KKKKKKKKKKK.......",
-".......KKKK..KKKK........",
-".......KKKK..KKKK........",
-".......KKKK..KKKKK.......",
-".......KKKK..KKKKK.......",
-".......KLKK..KKLKK.......",
-".......KKKK..KKKKK......."
+".......KKKKKKKKKKK......",
+".......KKKK..KKKK.......",
+".......KKKK..KKKK.......",
+".......KKKK..KKKKK......",
+".......KKKK..KKKKK......",
+".......KLKK..KKLKK......",
+".......KKKK..KKKKK......"
 ];
 const palette={
  K:0x050506,G:0x56b523,g:0x3a921d,P:0xa633aa,p:0xcc7ed0,
@@ -124,7 +124,7 @@ function makeRoom(){
  box(room,32,12,.3,0,6,16,wall);
  for(let i=-14;i<=14;i+=2){
   box(room,.018,.012,30,i,.012,0,lineMat);
-  box(room,30,.012,.018,0,.012,i);
+  box(room,30,.012,.018,0,.012,i,lineMat);
  }
  const trim=new T.MeshStandardMaterial({color:0xe8eef3,roughness:.9});
  box(room,31.8,.12,.12,0,.12,-15.78,trim);
