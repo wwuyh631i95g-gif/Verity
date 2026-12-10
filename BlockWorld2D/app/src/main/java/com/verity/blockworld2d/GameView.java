@@ -199,7 +199,7 @@ public final class GameView extends View {
         boolean grounded;
         Mob(int type,float x,float y,float dir) {
             this.type=type;this.x=x;this.y=y;this.dir=dir;
-            this.hp=type==7?6:3;
+            this.hp=type==8?12:(type==10?5:(type==11?4:(type==7?6:3)));
         }
     }
     private static final class Drop {
@@ -221,7 +221,7 @@ public final class GameView extends View {
             generateWorld();
             inventory[DIRT]=20;inventory[LOG]=5;inventory[APPLE]=3;inventory[SEEDS]=4;
             inventory[STICK]=2;inventory[TORCH]=4;
-            addMob(0,playerX+5);addMob(1,playerX+8);addMob(2,playerX+11);addMob(3,playerX+14);addMob(4,playerX+17);addMob(5,playerX+20);
+            addMob(0,playerX+5);addMob(1,playerX+8);addMob(2,playerX+11);addMob(3,playerX+14);addMob(4,playerX+17);addMob(5,playerX+20);addMob(9,playerX+25);
         }
         setFocusable(true);
     }
@@ -492,7 +492,7 @@ public final class GameView extends View {
         if(treeTimer>16){treeTimer=0;growSaplings();}
         if(fluidTimer>1.8f){fluidTimer=0;flowFluids();}
         boolean night=dayTime>.72f||dayTime<.18f;
-        if(spawnTimer>8&&night&&mobs.size()<20){spawnTimer=0;int x=(int)playerX+(hash((int)gameTime,4)>.5f?12:-12);if(x>2&&x<WORLD_W-2)addMob(hash(x,2)>.5f?7:6,x);}
+        if(spawnTimer>8&&night&&mobs.size()<20){spawnTimer=0;int x=(int)playerX+(hash((int)gameTime,4)>.5f?12:-12);if(x>2&&x<WORLD_W-2)addMob(hash(x,7)>.52f?7:(hash(x,19)>.5f?10:(hash(x,21)>.5f?11:6)),x);}
         if(SystemClock.uptimeMillis()-saveTimer>20000){saveNow();saveTimer=SystemClock.uptimeMillis();}
         if(playerX<1)playerX=1;
     }
@@ -509,11 +509,11 @@ public final class GameView extends View {
     private void updateMobs(float dt) {
         for(int i=mobs.size()-1;i>=0;i--) {
             Mob m=mobs.get(i);m.age+=dt;m.cooldown=Math.max(0,m.cooldown-dt);
-            boolean hostile=m.type==6||m.type==7;
+            boolean hostile=m.type==6||m.type==7||m.type==8||m.type==10||m.type==11;
             if(hostile) {
                 float dx=playerX-m.x;
                 if(Math.abs(dx)<9)m.dir=dx>0?1:-1;
-                m.vx=m.dir*(m.type==6?1.35f:1.0f);
+                m.vx=m.dir*(m.type==8?.62f:(m.type==11?1.55f:(m.type==6?1.35f:1.0f)));
                 if(Math.abs(dx)<.85f&&Math.abs(playerY-m.y)<1.9f&&m.cooldown<=0&&!creative) {
                     damage(1);m.cooldown=1.3f;
                 }
@@ -533,9 +533,9 @@ public final class GameView extends View {
             float ny=m.y+m.vy*dt;
             if(isSolid(blockAt((int)m.x,(int)ny))) {m.y=(float)Math.floor(ny);m.vy=0;m.grounded=true;}
             else {m.y=ny;m.grounded=false;}
-            if(m.y>WORLD_H-2)m.hp=0;
+            if(m.type==7||m.type==10){m.y=groundHeight((int)m.x)-1.4f+(float)Math.sin(m.age*3.2f)*.65f;m.vy=0;}\n            if(m.y>WORLD_H-2)m.hp=0;
             if(m.hp<=0) {
-                int item=m.type==0?WOOL:(m.type==3?FEATHER:(m.type==5?STRING:(m.type==6?SLIMEBALL:RAW_FOOD)));
+                int item=m.type==0?WOOL:(m.type==3?FEATHER:(m.type==5?STRING:(m.type==6?SLIMEBALL:(m.type==8?BASALT:(m.type==10?CRYSTAL:(m.type==11?COAL:(m.type==7?FEATHER:RAW_FOOD)))))));
                 drops.add(new Drop(item,1,m.x,m.y-1));
                 experience+=1;mobs.remove(i);
             }
@@ -845,7 +845,7 @@ public final class GameView extends View {
     private void drawMobs(Canvas c) {
         for(Mob m:mobs) {
             if(mobAtlas==null)continue;
-            int type=Math.max(0,Math.min(7,m.type));
+            int type=Math.max(0,Math.min(11,m.type));
             boolean moving=Math.abs(m.vx)>.12f||type==5||type==6||type==7;
             int frame=moving?((int)(m.age*(type==7?10:6))%4):0;
             spriteSource.set(frame*32,type*32,(frame+1)*32,(type+1)*32);
