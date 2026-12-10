@@ -435,7 +435,7 @@ public final class GameView extends View {
     private void updateGame(float dt) {
         if(panel!=0||paused||gameOver)return;
         gameTime+=dt;dayTime=(dayTime+dt*.0033f)%1f;animationTime+=dt;
-        invulnerable=Math.max(0,invulnerable-dt);
+        invulnerable=Math.max(0,invulnerable-dt);playerActionTimer=Math.max(0,playerActionTimer-dt);
         mineTimer=Math.max(0,mineTimer-dt);attackTimer=Math.max(0,attackTimer-dt);
         float speed=5.1f;
         boolean inWater=inWater();
@@ -448,8 +448,10 @@ public final class GameView extends View {
             jumpRequested=false;
         }
         float gravity=inWater?5.0f:20.0f;
-        if(blockAt((int)playerX,(int)(playerY-1.3f))==LADDER)gravity=1.5f;
-        playerVY=Math.min(inWater?3.5f:13f,playerVY+gravity*dt);
+        boolean onLadder=blockAt((int)playerX,(int)(playerY-1.3f))==LADDER
+                || blockAt((int)playerX,(int)(playerY-.35f))==LADDER;
+        if(onLadder){gravity=0f;playerVY=joyY*4.2f;}
+        else playerVY=Math.min(inWater?3.5f:13f,playerVY+gravity*dt);
         float nextX=playerX+playerVX*dt;
         if(canOccupy(nextX,playerY))playerX=Math.max(1.0f,Math.min(WORLD_W-2.0f,nextX));
         float nextY=playerY+playerVY*dt;
@@ -611,7 +613,7 @@ public final class GameView extends View {
         if(tool==PICKAXE&&(id==STONE||id==COAL||id==IRON||id==GOLD||id==CRYSTAL))hardness*=.35f;
         if(tool==AXE&&(id==LOG||id==PLANKS||id==CHEST))hardness*=.35f;
         if(tool==SHOVEL&&(id==DIRT||id==SAND||id==SNOW||id==CLAY))hardness*=.35f;
-        mineTimer=Math.max(.12f,hardness);
+        mineTimer=Math.max(.12f,hardness);playerActionFrame=4;playerActionTimer=.28f;
         putBlock(x,y,AIR);
         int drop=id;
         if(id==GRASS)drop=DIRT;
@@ -651,11 +653,11 @@ public final class GameView extends View {
 
     private void attackPulse() {
         if(attackTimer>0)return;
-        attackTimer=.4f;
+        attackTimer=.4f;playerActionFrame=5;playerActionTimer=.34f;
         boolean hit=false;
         for(Mob m:mobs) {
             if(Math.abs(m.x-playerX)<1.65f&&Math.abs(m.y-playerY)<1.55f) {
-                m.hp-=2;m.x+=facing*.55f;hit=true;
+                m.hp-=selectedItem()==SWORD?4:2;m.x+=facing*.75f;m.vy=-1.2f;hit=true;
             }
         }
         if(hit){experience+=1;showToast("Импульс оттолкнул существо");}
@@ -937,16 +939,16 @@ public final class GameView extends View {
             if(inventory[id]>0)drawText(c,""+inventory[id],x+slot-6,top+40,10,Color.WHITE,Paint.Align.RIGHT);
         }
         drawJoystick(c);
-        drawRoundButton(c,screenW-72,screenH-97,32,"ПРЫЖОК");
-        drawRoundButton(c,screenW-160,screenH-98,27,"КОПАТЬ");
-        drawRoundButton(c,screenW-72,screenH-174,27,"СТАВИТЬ");
-        drawRoundButton(c,screenW-160,screenH-174,26,"ИСП.");
-        drawRoundButton(c,screenW-244,screenH-98,23,"УДАР");
+        drawRoundButton(c,screenW-76,screenH-112,32,"ПРЫЖОК");
+        drawRoundButton(c,screenW-166,screenH-105,27,"КОПАТЬ");
+        drawRoundButton(c,screenW-76,screenH-190,27,"СТАВИТЬ");
+        drawRoundButton(c,screenW-166,screenH-182,26,"ИСП.");
+        drawRoundButton(c,screenW-246,screenH-112,23,"УДАР");
         if(paused)drawPauseHud(c);
     }
 
     private void drawJoystick(Canvas c) {
-        float bx=joystickPointer<0?76:joyBaseX,by=joystickPointer<0?screenH-89:joyBaseY;
+        float bx=screenW*.12f,by=screenH*.78f;
         p.setColor(0x66323d4b);c.drawCircle(bx,by,51,p);
         p.setColor(0x8affffff);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);c.drawCircle(bx,by,51,p);p.setStyle(Paint.Style.FILL);
         p.setColor(0xdde8eef4);c.drawCircle(bx+joyX*31,by+joyY*31,20,p);
@@ -960,9 +962,10 @@ public final class GameView extends View {
     }
 
     private void drawButton(Canvas c,float x,float y,float w,float h,String label,int color) {
-        p.setColor(color);c.drawRoundRect(x,y,x+w,y+h,6,6,p);
-        p.setColor(0xffc8d0d7);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.3f);
-        c.drawRoundRect(x,y,x+w,y+h,6,6,p);p.setStyle(Paint.Style.FILL);
+        p.setColor(0xff161b22);c.drawRect(x-2,y-2,x+w+2,y+h+2,p);
+        p.setColor(color);c.drawRect(x,y,x+w,y+h,p);
+        p.setColor(0xffd5d9de);c.drawRect(x,y,x+w,y+2,p);c.drawRect(x,y,x+2,y+h,p);
+        p.setColor(0xff252b33);c.drawRect(x+2,y+h-3,x+w,y+h,p);c.drawRect(x+w-3,y+2,x+w,y+h,p);
         drawText(c,label,x+w/2,y+h/2+5,Math.min(13,h*.36f),Color.WHITE,Paint.Align.CENTER);
     }
 
@@ -980,9 +983,10 @@ public final class GameView extends View {
     }
 
     private void drawPanelBox(Canvas c,float x,float y,float w,float h,int color) {
-        p.setColor(color);c.drawRoundRect(x,y,x+w,y+h,10,10,p);
-        p.setColor(0xffd2d7de);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);
-        c.drawRoundRect(x,y,x+w,y+h,10,10,p);p.setStyle(Paint.Style.FILL);
+        p.setColor(0xff161b22);c.drawRect(x-3,y-3,x+w+3,y+h+3,p);
+        p.setColor(color);c.drawRect(x,y,x+w,y+h,p);
+        p.setColor(0xffd5d9de);c.drawRect(x,y,x+w,y+3,p);c.drawRect(x,y,x+3,y+h,p);
+        p.setColor(0xff11151b);c.drawRect(x+3,y+h-3,x+w,y+h,p);c.drawRect(x+w-3,y+3,x+w,y+h,p);
     }
 
     private void drawPanel(Canvas c) {
@@ -1062,7 +1066,8 @@ public final class GameView extends View {
 
     private void drawSlot(Canvas c,float x,float y,float w,float h) {
         p.setColor(0xff5b626b);c.drawRect(x,y,x+w,y+h,p);
-        p.setColor(0xff9ca6af);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.2f);c.drawRect(x,y,x+w,y+h,p);p.setStyle(Paint.Style.FILL);
+        p.setColor(0xffd7dce2);c.drawRect(x,y,x+w,y+2,p);c.drawRect(x,y,x+2,y+h,p);
+        p.setColor(0xff313942);c.drawRect(x+2,y+h-2,x+w,y+h,p);c.drawRect(x+w-2,y+2,x+w,y+h,p);
     }
 
     private void togglePanel(int requested) {
@@ -1129,13 +1134,14 @@ public final class GameView extends View {
             int index=(int)((x-start)/slot);
             if(index>=0&&index<9){selectedSlot=index;return;}
         }
-        if(distance(x,y,screenW-72,screenH-97)<38){jumpRequested=true;return;}
-        if(distance(x,y,screenW-160,screenH-98)<32){breakPointer=id;breakHeld=true;mineBlock();return;}
-        if(distance(x,y,screenW-72,screenH-174)<32){placeBlock();return;}
-        if(distance(x,y,screenW-160,screenH-174)<31){interact();return;}
-        if(distance(x,y,screenW-244,screenH-98)<27){attackPulse();return;}
-        if(x<screenW*.26f&&y>screenH*.55f&&joystickPointer<0) {
-            joystickPointer=id;joyBaseX=x;joyBaseY=y;setJoystick(x,y);return;
+        if(distance(x,y,screenW-76,screenH-112)<38){jumpRequested=true;return;}
+        if(distance(x,y,screenW-166,screenH-105)<32){breakPointer=id;breakHeld=true;mineBlock();return;}
+        if(distance(x,y,screenW-76,screenH-190)<32){placeBlock();return;}
+        if(distance(x,y,screenW-166,screenH-182)<31){interact();return;}
+        if(distance(x,y,screenW-246,screenH-112)<27){attackPulse();return;}
+        if(x<screenW*.34f&&y>screenH*.52f&&joystickPointer<0) {
+            joystickPointer=id;joyBaseX=screenW*.12f;joyBaseY=screenH*.78f;
+            setJoystick(x,y);return;
         }
     }
 
@@ -1157,7 +1163,11 @@ public final class GameView extends View {
             }
             return true;
         }
-        if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP||action==MotionEvent.ACTION_CANCEL) {
+        if(action==MotionEvent.ACTION_CANCEL) {
+            joystickPointer=-1;breakPointer=-1;joyX=joyY=0;breakHeld=false;
+            return true;
+        }
+        if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_POINTER_UP) {
             int id=event.getPointerId(index);
             if(id==joystickPointer){joystickPointer=-1;joyX=joyY=0;}
             if(id==breakPointer){breakPointer=-1;breakHeld=false;}
