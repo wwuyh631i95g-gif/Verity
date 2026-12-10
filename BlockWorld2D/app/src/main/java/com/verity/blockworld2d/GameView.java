@@ -533,7 +533,8 @@ public final class GameView extends View {
             float ny=m.y+m.vy*dt;
             if(isSolid(blockAt((int)m.x,(int)ny))) {m.y=(float)Math.floor(ny);m.vy=0;m.grounded=true;}
             else {m.y=ny;m.grounded=false;}
-            if(m.type==7||m.type==10){m.y=groundHeight((int)m.x)-1.4f+(float)Math.sin(m.age*3.2f)*.65f;m.vy=0;}\n            if(m.y>WORLD_H-2)m.hp=0;
+            if(m.type==7||m.type==10){m.y=groundHeight((int)m.x)-1.4f+(float)Math.sin(m.age*3.2f)*.65f;m.vy=0;}
+            if(m.y>WORLD_H-2)m.hp=0;
             if(m.hp<=0) {
                 int item=m.type==0?WOOL:(m.type==3?FEATHER:(m.type==5?STRING:(m.type==6?SLIMEBALL:(m.type==8?BASALT:(m.type==10?CRYSTAL:(m.type==11?COAL:(m.type==7?FEATHER:RAW_FOOD)))))));
                 drops.add(new Drop(item,1,m.x,m.y-1));
