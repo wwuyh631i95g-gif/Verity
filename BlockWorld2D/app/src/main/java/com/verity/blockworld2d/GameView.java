@@ -29,11 +29,12 @@ import java.util.zip.GZIPOutputStream;
 
 /**
  * BlockWorld 2D is a standalone side-view sandbox written for Android Canvas.
- * Its pixel textures and creature sprites are original procedural artwork.
+ * Pixel art atlases are made from the user's supplied screenshot textures and existing player art.
  */
 public final class GameView extends View {
     private static final int WORLD_W = 640;
     private static final int WORLD_H = 88;
+    private static final int MOB_COUNT = 40;
     private static final int SAVE_VERSION = 3;
 
     private static final int AIR=0, GRASS=1, DIRT=2, STONE=3, BEDROCK=4,
@@ -206,7 +207,23 @@ public final class GameView extends View {
             "Локальное сохранение мира",
             "Автосохранение",
             "Пауза и продолжение игры",
-            "Создание нового мира"
+            "Создание нового мира",
+            "40 видов существ на основе загруженных скриншотов",
+            "Четырёхкадровая анимация каждого существа",
+            "Пассивные, торговые и враждебные группы мобов",
+            "Появление животных днём",
+            "Появление враждебных мобов ночью",
+            "Разный набор мобов по биомам",
+            "Летающее поведение пчёл, летучих мышей, фантомов и духов",
+            "Плавающее поведение водных существ",
+            "Прыжки слизней, магмовых кубов и хоглинов",
+            "Разные типы здоровья существ",
+            "Отдельные таблицы добычи для 40 видов существ",
+            "Торговля с жителями и странствующими торговцами",
+            "Разведение животных кормлением",
+            "Пиксельный спрайт игрока с увеличенным размером пикселя",
+            "Усиленная пикселизация всех 68 текстурных ячеек",
+            "Скриншотные текстуры граней земли, бедрока, обсидиана, магмы, кирпича и лазурита"
     };
 
     private static final class Recipe {
@@ -278,7 +295,8 @@ public final class GameView extends View {
         boolean grounded;
         Mob(int type,float x,float y,float dir) {
             this.type=type;this.x=x;this.y=y;this.dir=dir;
-            this.hp=type==8?12:(type==10?5:(type==11?4:(type==7?6:3)));
+            this.hp=(type==31||type==38)?14f:(type==13||type==16||type==39)?7f:
+                    (type==12||type==28||type==36||type==37)?5f:3.5f;
         }
     }
     private static final class Drop {
@@ -415,9 +433,96 @@ public final class GameView extends View {
     }
 
     private void addMob(int type,float x) {
-        if(mobs.size()>25)return;
+        if(mobs.size()>=32)return;
+        type=Math.max(0,Math.min(MOB_COUNT-1,type));
         x=Math.max(2,Math.min(WORLD_W-3,x));
-        mobs.add(new Mob(type,x,groundHeight((int)x),hash((int)x,type)>.5f?1:-1));
+        float y=groundHeight((int)x);
+        if(isFlyingMob(type))y-=2.0f;
+        else if(isAquaticMob(type))y-=1.0f;
+        mobs.add(new Mob(type,x,y,hash((int)x,type)>.5f?1:-1));
+    }
+
+    private boolean isMerchantMob(int type) {
+        return type==9||type==26;
+    }
+
+    private boolean isHostileMob(int type) {
+        switch(type) {
+            case 10: case 11: case 12: case 13: case 14: case 15: case 16:
+            case 17: case 18: case 27: case 28: case 29: case 30: case 31:
+            case 32: case 34: case 36: case 37: case 38: case 39:
+                return true;
+            default:return false;
+        }
+    }
+
+    private boolean isFlyingMob(int type) {
+        return type==15||type==16||type==19||type==20||type==29||type==39;
+    }
+
+    private boolean isAquaticMob(int type) {
+        return type==21||type==22||type==23||type==31||type==32||type==33||type==34||type==38;
+    }
+
+    private boolean canBreedMob(int type) {
+        return type==0||type==1||type==2||type==3||type==4||type==7||
+                type==8||type==19||type==21||type==22||type==23||type==35;
+    }
+
+    private int mobDrop(int type) {
+        switch(type) {
+            case 0: case 8: case 20: return FEATHER;
+            case 1: case 2: case 4: case 5: case 7: case 30: return RAW_FOOD;
+            case 3: return WOOL;
+            case 6: case 10: case 11: case 28: case 32: return BONE;
+            case 9: case 26: case 36: return BOOK;
+            case 12: return REDSTONE;
+            case 13: return GLOW_ORB;
+            case 14: case 37: return GOLD_INGOT;
+            case 15: return TORCH;
+            case 16: case 29: case 39: return FEATHER;
+            case 17: return BASALT;
+            case 18: return SLIMEBALL;
+            case 19: return APPLE;
+            case 21: case 22: case 33: case 34: return FISH;
+            case 23: case 35: return STRING;
+            case 24: return IRON_INGOT;
+            case 25: return SNOW;
+            case 27: return POTION;
+            case 31: case 38: return CRYSTAL;
+            default: return RAW_FOOD;
+        }
+    }
+
+    private int chooseDayMob(int x) {
+        int biome=biomeAt(x);
+        int roll=(int)(hash(x+(int)(gameTime*7),53)*100);
+        if(biome==2) {
+            int[] water={21,22,23,33,34};
+            return water[roll%water.length];
+        }
+        if(biome==3&&roll<18)return 25;
+        if(roll<5)return 9;
+        if(roll<9)return 26;
+        if(roll<16)return 19;
+        if(roll<21)return 20;
+        int[] land={0,1,2,3,4,5,6,7,8,35};
+        return land[roll%land.length];
+    }
+
+    private int chooseNightMob(int x) {
+        int biome=biomeAt(x);
+        int roll=(int)(hash(x+(int)(gameTime*11),71)*100);
+        if(biome==2&&roll<35) {
+            int[] waterHostiles={32,34,38,31};
+            return waterHostiles[roll%waterHostiles.length];
+        }
+        if(biome==3&&roll<35) {
+            int[] coldHostiles={11,13,27,39};
+            return coldHostiles[roll%coldHostiles.length];
+        }
+        int[] night={10,11,12,13,14,15,16,17,18,27,28,29,30,31,32,34,36,37,38,39};
+        return night[roll%night.length];
     }
 
     private Bitmap makeTexture(int id) {
@@ -574,7 +679,11 @@ public final class GameView extends View {
         if(treeTimer>16){treeTimer=0;growSaplings();}
         if(fluidTimer>1.8f){fluidTimer=0;flowFluids();}
         boolean night=dayTime>.72f||dayTime<.18f;
-        if(spawnTimer>8&&night&&mobs.size()<20){spawnTimer=0;int x=(int)playerX+(hash((int)gameTime,4)>.5f?12:-12);if(x>2&&x<WORLD_W-2)addMob(hash(x,7)>.52f?7:(hash(x,19)>.5f?10:(hash(x,21)>.5f?11:6)),x);}
+        if(spawnTimer>(night?8.0f:13.0f)&&mobs.size()<28) {
+            spawnTimer=0;
+            int x=(int)playerX+(hash((int)(gameTime*3),4)>.5f?12:-12);
+            if(x>2&&x<WORLD_W-2)addMob(night?chooseNightMob(x):chooseDayMob(x),x);
+        }
         if(SystemClock.uptimeMillis()-saveTimer>20000){saveNow();saveTimer=SystemClock.uptimeMillis();}
         if(playerX<1)playerX=1;
     }
@@ -590,37 +699,50 @@ public final class GameView extends View {
 
     private void updateMobs(float dt) {
         for(int i=mobs.size()-1;i>=0;i--) {
-            Mob m=mobs.get(i);m.age+=dt;m.cooldown=Math.max(0,m.cooldown-dt);
-            boolean hostile=m.type==6||m.type==7||m.type==8||m.type==10||m.type==11;
+            Mob m=mobs.get(i);
+            m.age+=dt;
+            m.cooldown=Math.max(0,m.cooldown-dt);
+            boolean hostile=isHostileMob(m.type);
             if(hostile) {
                 float dx=playerX-m.x;
-                if(Math.abs(dx)<9)m.dir=dx>0?1:-1;
-                m.vx=m.dir*(m.type==8?.62f:(m.type==11?1.55f:(m.type==6?1.35f:1.0f)));
-                if(Math.abs(dx)<.85f&&Math.abs(playerY-m.y)<1.9f&&m.cooldown<=0&&!creative) {
-                    damage(1);m.cooldown=1.3f;
+                if(Math.abs(dx)<10)m.dir=dx>0?1:-1;
+                float speed=m.type==12?.72f:(m.type==13?1.65f:(m.type==39?1.35f:(m.type==16?.8f:1.0f)));
+                m.vx=m.dir*speed;
+                if(Math.abs(dx)<.9f&&Math.abs(playerY-m.y)<2.0f&&m.cooldown<=0&&!creative) {
+                    damage(m.type==31||m.type==38?1.5f:1f);
+                    m.cooldown=m.type==12?1.8f:1.25f;
                 }
             } else {
-                if(hash((int)(m.age*2),(int)(m.x*3))>.986f)m.dir*=-1;
-                m.vx=m.dir*.5f;
-                if((m.type==0||m.type==1||m.type==2)&&Math.abs(playerX-m.x)<2.0f
-                        &&inventory[WHEAT]>0&&m.cooldown<=0) {
-                    // Tapping interact feeds nearby farm animals; offspring spawn nearby.
-                }
+                if(hash((int)(m.age*2),(int)(m.x*3))>.982f)m.dir*=-1;
+                m.vx=m.dir*(isMerchantMob(m.type)?.35f:.55f);
             }
+
+            // Slimes and magma cubes use a short hop instead of a flat walk.
+            if((m.type==17||m.type==18||m.type==30)&&m.grounded&&hash((int)(m.age*4),(int)m.x)>.965f)
+                m.vy=-3.6f;
+
             float nx=m.x+m.vx*dt;
-            if(!isSolid(blockAt((int)(nx+m.dir*.4f),(int)(m.y-.12f)))&&!isSolid(blockAt((int)(nx+m.dir*.4f),(int)(m.y-1.0f))))
-                m.x=nx;
-            else m.dir*=-1;
-            m.vy=Math.min(12,m.vy+17*dt);
-            float ny=m.y+m.vy*dt;
-            if(isSolid(blockAt((int)m.x,(int)ny))) {m.y=(float)Math.floor(ny);m.vy=0;m.grounded=true;}
-            else {m.y=ny;m.grounded=false;}
-            if(m.type==7||m.type==10){m.y=groundHeight((int)m.x)-1.4f+(float)Math.sin(m.age*3.2f)*.65f;m.vy=0;}
+            if(isFlyingMob(m.type)||isAquaticMob(m.type)) {
+                m.x=Math.max(1,Math.min(WORLD_W-2,nx));
+                float lift=isAquaticMob(m.type)?1.05f:2.1f;
+                m.y=groundHeight((int)m.x)-lift+(float)Math.sin(m.age*(m.type==20?4.8f:3.1f))*.55f;
+                m.vy=0;m.grounded=false;
+            } else {
+                if(!isSolid(blockAt((int)(nx+m.dir*.4f),(int)(m.y-.12f)))&&
+                        !isSolid(blockAt((int)(nx+m.dir*.4f),(int)(m.y-1.0f))))m.x=nx;
+                else m.dir*=-1;
+                m.vy=Math.min(12,m.vy+17*dt);
+                float ny=m.y+m.vy*dt;
+                if(isSolid(blockAt((int)m.x,(int)ny))) {
+                    m.y=(float)Math.floor(ny);m.vy=0;m.grounded=true;
+                } else {m.y=ny;m.grounded=false;}
+            }
+
             if(m.y>WORLD_H-2)m.hp=0;
             if(m.hp<=0) {
-                int item=m.type==0?WOOL:(m.type==3?FEATHER:(m.type==5?STRING:(m.type==6?SLIMEBALL:(m.type==8?BASALT:(m.type==10?CRYSTAL:(m.type==11?COAL:(m.type==7?FEATHER:RAW_FOOD)))))));
-                drops.add(new Drop(item,1,m.x,m.y-1));
-                experience+=1;mobs.remove(i);
+                drops.add(new Drop(mobDrop(m.type),1,m.x,m.y-1));
+                experience+=1;
+                mobs.remove(i);
             }
         }
     }
@@ -818,11 +940,13 @@ public final class GameView extends View {
         if(id==FARMLAND&&selectedItem()==SEEDS){if(spendItem(SEEDS,1)){putBlock(x,y-1,CROP);cropGrowth[idx(x,y-1)]=0;showToast("Семена посажены");}return;}
         Mob nearby=null;
         for(Mob m:mobs)if(Math.abs(m.x-playerX)<1.2f&&Math.abs(m.y-playerY)<1.5f){nearby=m;break;}
-        if(nearby!=null&&nearby.type==9&&inventory[APPLE]>=3) {
-            spendItem(APPLE,3);addItem(IRON_INGOT,1);showToast("Странник обменял яблоки на слиток");return;
+        if(nearby!=null&&isMerchantMob(nearby.type)&&inventory[APPLE]>=3) {
+            spendItem(APPLE,3);addItem(nearby.type==26?GLOW_ORB:IRON_INGOT,1);
+            showToast("Торговец обменял яблоки");return;
         }
-        if(nearby!=null&&(nearby.type==0||nearby.type==1||nearby.type==2||nearby.type==4)&&inventory[WHEAT]>0) {
-            spendItem(WHEAT,1);addMob(nearby.type,nearby.x+1);showToast("Животное накормлено");return;
+        if(nearby!=null&&canBreedMob(nearby.type)&&inventory[WHEAT]>0) {
+            spendItem(WHEAT,1);addMob(nearby.type,nearby.x+1);
+            showToast("Животное накормлено — появилось потомство");return;
         }
         if(selectedItem()==BOAT)showToast("Лодка готова к воде");
         else showToast("Нечего использовать");
@@ -1016,12 +1140,13 @@ public final class GameView extends View {
     private void drawMobs(Canvas c) {
         for(Mob m:mobs) {
             if(mobAtlas==null)continue;
-            int type=Math.max(0,Math.min(11,m.type));
-            boolean moving=Math.abs(m.vx)>.12f||type==5||type==6||type==7;
-            int frame=moving?((int)(m.age*(type==7?10:6))%4):0;
+            int type=Math.max(0,Math.min(MOB_COUNT-1,m.type));
+            boolean moving=Math.abs(m.vx)>.12f||isFlyingMob(type)||isAquaticMob(type);
+            int frame=((int)(m.age*(moving?8.0f:2.2f)))%4;
             spriteSource.set(frame*32,type*32,(frame+1)*32,(type+1)*32);
-            float bob=(float)Math.sin(m.age*7)*tile*.025f;
-            float w=tile*1.22f,h=tile*1.18f;
+            float bob=(float)Math.sin(m.age*(moving?7.0f:3.4f))*tile*.035f;
+            float scale=(type==31||type==38)?1.38f:1.22f;
+            float w=tile*scale,h=tile*(type==16?1.26f:scale*.98f);
             float x=worldToScreenX(m.x)-w*.5f,y=worldToScreenY(m.y)-h+bob;
             if(m.dir<0) {
                 c.save();c.scale(-1,1,x+w*.5f,y+h*.5f);
