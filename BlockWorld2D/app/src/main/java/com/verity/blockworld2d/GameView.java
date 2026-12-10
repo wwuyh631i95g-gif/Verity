@@ -748,7 +748,9 @@ public final class GameView extends View {
 
     public void release() {
         released=true;
-        for(Bitmap b:textures)if(b!=null&&!b.isRecycled())b.recycle();
+        if(tileAtlas!=null&&!tileAtlas.isRecycled())tileAtlas.recycle();
+        if(mobAtlas!=null&&!mobAtlas.isRecycled())mobAtlas.recycle();
+        if(playerAtlas!=null&&!playerAtlas.isRecycled())playerAtlas.recycle();
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -813,73 +815,71 @@ public final class GameView extends View {
     private float worldToScreenY(float y){return (y-cameraY)*tile+screenH*.58f;}
 
     private void drawBlock(Canvas c,int id,float x,float y,float size,int wx,int wy) {
+        if(id==GLASS) {
+            p.setAlpha(155);drawAtlasTile(c,id,x,y,size);p.setAlpha(255);
+            p.setColor(0x99eaffff);c.drawRect(x+size*.12f,y+size*.1f,x+size*.22f,y+size*.66f,p);
+            return;
+        }
+        drawAtlasTile(c,id,x,y,size);
         if(id==WATER) {
-            p.setColor(0xaa3e9bd1);c.drawRect(x,y,x+size,y+size,p);
-            p.setColor(0x88c4edff);c.drawRect(x+size*.12f,y+size*.18f,x+size*.42f,y+size*.23f,p);
-            return;
-        }
-        if(id==LAVA) {
-            p.setColor(0xffe66d25);c.drawRect(x,y,x+size,y+size,p);
-            p.setColor(0xffffd04b);c.drawRect(x+size*.12f,y+size*.3f,x+size*.42f,y+size*.4f,p);
-            return;
-        }
-        if(id==TORCH) {
-            p.setColor(0xff8b5a34);c.drawRect(x+size*.46f,y+size*.28f,x+size*.55f,y+size*.95f,p);
-            p.setColor(0xffffe274);c.drawRect(x+size*.36f,y+size*.08f,x+size*.66f,y+size*.34f,p);
-            return;
-        }
-        if(id==LADDER) {
-            p.setColor(0xffc6a579);p.setStrokeWidth(Math.max(2,size*.08f));
-            c.drawLine(x+size*.25f,y,x+size*.25f,y+size,p);
-            c.drawLine(x+size*.75f,y,x+size*.75f,y+size,p);
-            for(int i=1;i<4;i++)c.drawLine(x+size*.25f,y+i*size*.25f,x+size*.75f,y+i*size*.25f,p);
-            return;
-        }
-        if(id==FLOWER||id==MUSHROOM||id==CROP||id==WHEAT||id==REED||id==SAPLING) {
-            Bitmap b=textures[id];if(b!=null)c.drawBitmap(b,null,new RectF(x,y,x+size,y+size),p);
-            return;
-        }
-        Bitmap b=id<textures.length?textures[id]:null;
-        if(b!=null)c.drawBitmap(b,null,new RectF(x,y,x+size,y+size),p);
-        if(id==LAMP) {
-            p.setColor(0x66ffe27a);c.drawCircle(x+size/2,y+size/2,size*.9f,p);
-        }
-        if(id==DOOR) {
-            p.setColor(0xff68472d);c.drawRect(x+size*.15f,y+size*.04f,x+size*.86f,y+size,p);
-            p.setColor(0xffd3aa5e);c.drawCircle(x+size*.72f,y+size*.55f,size*.045f,p);
+            p.setColor(0x66c7efff);
+            float wave=(float)Math.sin(gameTime*3+wx*.7f)*size*.04f;
+            c.drawRect(x+size*.12f,y+size*.2f+wave,x+size*.48f,y+size*.25f+wave,p);
+        } else if(id==LAVA) {
+            p.setColor(0x99ffe26a);
+            float flicker=(float)Math.sin(gameTime*7+wx+wy)*size*.12f;
+            c.drawRect(x+size*.18f,y+size*.32f+flicker,x+size*.53f,y+size*.4f+flicker,p);
+        } else if(id==TORCH) {
+            p.setColor(0xffffef9a);
+            float flicker=(float)Math.sin(gameTime*11+wx)*size*.07f;
+            c.drawRect(x+size*.39f,y+size*.05f+flicker,x+size*.62f,y+size*.2f+flicker,p);
+        } else if(id==LAMP) {
+            p.setColor(0x44ffe28a);c.drawCircle(x+size*.5f,y+size*.5f,size*.58f,p);
+        } else if(id==FARMLAND) {
+            p.setColor(0x5577a64b);c.drawRect(x,y+size*.04f,x+size,y+size*.2f,p);
         }
     }
-    
 
     private void drawMobs(Canvas c) {
         for(Mob m:mobs) {
-            int type=Math.max(0,Math.min(SPRITES.length-1,m.type));
-            float bob=(float)Math.sin(m.age*8)*tile*.025f;
-            float x=worldToScreenX(m.x)-tile*.58f,y=worldToScreenY(m.y)-tile*1.02f+bob;
-            drawSprite(c,SPRITES[type],x,y,tile*1.16f,tile, m.dir<0);
+            if(mobAtlas==null)continue;
+            int type=Math.max(0,Math.min(7,m.type));
+            boolean moving=Math.abs(m.vx)>.12f||type==5||type==6||type==7;
+            int frame=moving?((int)(m.age*(type==7?10:6))%4):0;
+            spriteSource.set(frame*32,type*32,(frame+1)*32,(type+1)*32);
+            float bob=(float)Math.sin(m.age*7)*tile*.025f;
+            float w=tile*1.22f,h=tile*1.18f;
+            float x=worldToScreenX(m.x)-w*.5f,y=worldToScreenY(m.y)-h+bob;
+            if(m.dir<0) {
+                c.save();c.scale(-1,1,x+w*.5f,y+h*.5f);
+                c.drawBitmap(mobAtlas,spriteSource,new RectF(x,y,x+w,y+h),p);c.restore();
+            } else c.drawBitmap(mobAtlas,spriteSource,new RectF(x,y,x+w,y+h),p);
         }
     }
 
     private void drawDrops(Canvas c) {
         for(Drop d:drops) {
             float x=worldToScreenX(d.x),y=worldToScreenY(d.y);
-            int id=Math.max(1,Math.min(textures.length-1,d.item));
-            Bitmap b=textures[id];
-            if(b!=null)c.drawBitmap(b,null,new RectF(x-tile*.16f,y-tile*.16f,x+tile*.16f,y+tile*.16f),p);
+            float bob=(float)Math.sin(gameTime*5+d.x)*tile*.08f;
+            drawItemIcon(c,d.item,x-tile*.18f,y-tile*.42f+bob,tile*.36f);
         }
     }
 
     private void drawPlayer(Canvas c) {
-        String[] body={
-                "....DDDD....","...DSSSSD...","..DSSSSSSD..","..DSSSSSSD..","...DDDDDD...",
-                "....TTTT....","...TTTTTT...","..TTTTTTTT..","..TTTTTTTT..","...TTTTTT...",
-                "....TTTT....","....TTTT....","...PP..PP...","...PP..PP...","..PP....PP..",
-                "..PP....PP..","..PP....PP..","..DD....DD..","..DD....DD..","..DD....DD.."
-        };
-        float x=worldToScreenX(playerX)-tile*.6f;
-        float y=worldToScreenY(playerY)-tile*1.98f;
-        if(invulnerable>0&&((int)(gameTime*12)%2==0))p.setAlpha(100);else p.setAlpha(255);
-        drawSprite(c,body,x,y,tile*1.2f,tile*2.0f,facing<0);
+        if(playerAtlas==null)return;
+        int frame=0;
+        if(playerActionTimer>0)frame=playerActionFrame;
+        else if(playerVY<-.55f)frame=3;
+        else if(Math.abs(playerVX)>.35f)frame=1+((int)(animationTime*9)%2);
+        spriteSource.set(frame*32,0,(frame+1)*32,48);
+        float w=tile*1.02f,h=tile*1.52f;
+        float x=worldToScreenX(playerX)-w*.5f;
+        float y=worldToScreenY(playerY)-h;
+        if(invulnerable>0&&((int)(gameTime*12)%2==0))p.setAlpha(115);else p.setAlpha(255);
+        if(facing<0) {
+            c.save();c.scale(-1,1,x+w*.5f,y+h*.5f);
+            c.drawBitmap(playerAtlas,spriteSource,new RectF(x,y,x+w,y+h),p);c.restore();
+        } else c.drawBitmap(playerAtlas,spriteSource,new RectF(x,y,x+w,y+h),p);
         p.setAlpha(255);
     }
 
@@ -971,11 +971,12 @@ public final class GameView extends View {
     }
 
     private void drawItemIcon(Canvas c,int id,float x,float y,float size) {
-        Bitmap b=id<textures.length?textures[id]:null;
-        if(b!=null)c.drawBitmap(b,null,new RectF(x,y,x+size,y+size),p);
-        else {
-            p.setColor(0xffb4a47f);c.drawRect(x,y,x+size,y+size,p);
+        if(tileAtlas==null||id<=0||id>68) {
+            p.setColor(0xffb4a47f);c.drawRect(x,y,x+size,y+size,p);return;
         }
+        int cell=id-1;
+        spriteSource.set((cell%8)*16,(cell/8)*16,(cell%8+1)*16,(cell/8+1)*16);
+        c.drawBitmap(tileAtlas,spriteSource,new RectF(x,y,x+size,y+size),p);
     }
 
     private void drawPanelBox(Canvas c,float x,float y,float w,float h,int color) {
