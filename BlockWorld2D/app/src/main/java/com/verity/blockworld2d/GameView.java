@@ -20,6 +20,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Random;
@@ -234,7 +235,8 @@ public final class GameView extends View {
             new Recipe("Хлеб",new int[]{WHEAT},new int[]{3},BREAD,1),
             new Recipe("Стекло",new int[]{SAND,COAL},new int[]{1,1},GLASS,1),
             new Recipe("Лампа",new int[]{GLASS,REDSTONE},new int[]{1,1},LAMP,1),
-            new Recipe("Лодка",new int[]{PLANKS},new int[]{5},BOAT(),1)
+            new Recipe("Лодка",new int[]{PLANKS},new int[]{5},BOAT(),1),
+            new Recipe("Клинок",new int[]{PLANKS,STICK},new int[]{2,1},SWORD,1)
     };
 
     private static int COBBLESTONE(){ return STONE; }
@@ -304,12 +306,14 @@ public final class GameView extends View {
     }
 
     private void loadArt() {
-        try {
+        try (InputStream tileStream=getContext().getAssets().open("tiles.png");
+             InputStream mobStream=getContext().getAssets().open("mobs.png");
+             InputStream playerStream=getContext().getAssets().open("player.png")) {
             BitmapFactory.Options options=new BitmapFactory.Options();
             options.inScaled=false;
-            tileAtlas=BitmapFactory.decodeStream(getContext().getAssets().open("tiles.png"),null,options);
-            mobAtlas=BitmapFactory.decodeStream(getContext().getAssets().open("mobs.png"),null,options);
-            playerAtlas=BitmapFactory.decodeStream(getContext().getAssets().open("player.png"),null,options);
+            tileAtlas=BitmapFactory.decodeStream(tileStream,null,options);
+            mobAtlas=BitmapFactory.decodeStream(mobStream,null,options);
+            playerAtlas=BitmapFactory.decodeStream(playerStream,null,options);
             if(tileAtlas==null||mobAtlas==null||playerAtlas==null)showToast("Не удалось загрузить пиксельные спрайты");
         } catch(IOException ex) {
             showToast("Ошибка загрузки игровых текстур");
@@ -1110,7 +1114,7 @@ public final class GameView extends View {
     private void drawPanel(Canvas c) {
         float x=screenW*.06f,y=screenH*.09f,w=screenW*.88f,h=screenH*.8f;
         drawPanelBox(c,x,y,w,h,0xf02c333c);
-        String title=panel==1?"ИНВЕНТАРЬ":panel==2?"СОЗДАНИЕ":panel==3?"100 СИСТЕМ":panel==4?"СУНДУК":"ПАУЗА";
+        String title=panel==1?"ИНВЕНТАРЬ":panel==2?"СОЗДАНИЕ":panel==3?"МЕХАНИКИ":panel==4?"СУНДУК":"ПАУЗА";
         drawText(c,title,screenW*.5f,y+30,22,Color.WHITE,Paint.Align.CENTER);
         drawButton(c,screenW-75,y+8,48,32,"×",0xff76585a);
         if(panel==1)drawInventoryPanel(c,x,y,w,h);
@@ -1120,27 +1124,38 @@ public final class GameView extends View {
         else drawPausePanel(c,x,y,w,h);
     }
 
-    private void drawInventoryPanel(Canvas c,float x,float y,float w,float h) {
-        int cols=8;float cell=Math.min(49,(w-32)/cols),left=(screenW-cell*cols)/2,top=y+54;
+    private int countVisibleInventoryItems() {
         int count=0;
+        for(int id=1;id<ITEM_NAMES.length;id++)if(inventory[id]>0||creative)count++;
+        return count;
+    }
+
+    private void drawInventoryPanel(Canvas c,float x,float y,float w,float h) {
+        int cols=8,pageSize=32;
+        float cell=Math.min(49,(w-32)/cols),left=(screenW-cell*cols)/2,top=y+54;
+        int start=inventoryPage*pageSize,visible=0,skipped=0;
         for(int id=1;id<ITEM_NAMES.length;id++) {
             if(inventory[id]<=0&&!creative)continue;
-            int col=count%cols,row=count/cols;
-            if(row>=4)break;
+            if(skipped<start){skipped++;continue;}
+            if(visible>=pageSize)break;
+            int col=visible%cols,row=visible/cols;
             float sx=left+col*cell,sy=top+row*cell;
             drawSlot(c,sx,sy,cell-4,cell-4);
             drawItemIcon(c,id,sx+cell*.17f,sy+cell*.12f,cell*.55f);
             drawText(c,creative?"∞":""+inventory[id],sx+cell-7,sy+cell-8,10,Color.WHITE,Paint.Align.RIGHT);
             drawText(c,ITEM_NAMES[id],sx+cell*.5f,sy+cell+5,8,0xffe7eaf0,Paint.Align.CENTER);
-            count++;
+            visible++;
         }
-        drawText(c,"Нажми на предмет, чтобы поставить его в выбранный слот",screenW*.5f,y+h-18,11,0xffd9dfe8,Paint.Align.CENTER);
+        int pages=Math.max(1,(countVisibleInventoryItems()+pageSize-1)/pageSize);
+        drawButton(c,x+18,y+h-48,80,30,"◀",0xff5b6470);
+        drawButton(c,x+w-98,y+h-48,80,30,"▶",0xff5b6470);
+        drawText(c,(inventoryPage+1)+" / "+pages,screenW*.5f,y+h-29,11,Color.WHITE,Paint.Align.CENTER);
     }
 
     private void drawCraftPanel(Canvas c,float x,float y,float w,float h) {
         float cw=Math.min(250,(w-36)/2),left=screenW*.5f-cw-6;
         for(int i=0;i<RECIPES.length;i++) {
-            int row=i/2,col=i%2;float sx=left+col*(cw+12),sy=y+55+row*35;
+            int row=i/2,col=i%2;float sx=left+col*(cw+12),sy=y+55+row*32;
             if(sy+31>y+h-30)break;
             drawButton(c,sx,sy,cw,31,(i+1)+". "+RECIPES[i].title,0xff566b53);
         }
@@ -1204,11 +1219,19 @@ public final class GameView extends View {
         float px=screenW*.06f,py=screenH*.09f,pw=screenW*.88f,ph=screenH*.8f;
         if(x>screenW-82&&y<py+47){panel=0;return;}
         if(panel==1) {
+            if(y>py+ph-52) {
+                int pages=Math.max(1,(countVisibleInventoryItems()+31)/32);
+                if(x<screenW*.5f)inventoryPage=Math.max(0,inventoryPage-1);
+                else inventoryPage=Math.min(pages-1,inventoryPage+1);
+                return;
+            }
             int cols=8;float cell=Math.min(49,(pw-32)/cols),left=(screenW-cell*cols)/2,top=py+54;
-            int count=0;
+            int count=0,skipped=0;
             for(int id=1;id<ITEM_NAMES.length;id++) {
                 if(inventory[id]<=0&&!creative)continue;
-                int col=count%cols,row=count/cols;if(row>=4)break;
+                if(skipped<inventoryPage*32){skipped++;continue;}
+                if(count>=32)break;
+                int col=count%cols,row=count/cols;
                 float sx=left+col*cell,sy=top+row*cell;
                 if(x>=sx&&x<=sx+cell-4&&y>=sy&&y<=sy+cell-4) {
                     inventorySelectedItem=id;hotbar[selectedSlot]=id;panel=0;showToast("Выбрано: "+ITEM_NAMES[id]);return;
@@ -1218,7 +1241,7 @@ public final class GameView extends View {
         } else if(panel==2) {
             float cw=Math.min(250,(pw-36)/2),left=screenW*.5f-cw-6;
             for(int i=0;i<RECIPES.length;i++) {
-                int row=i/2,col=i%2;float sx=left+col*(cw+12),sy=py+55+row*35;
+                int row=i/2,col=i%2;float sx=left+col*(cw+12),sy=py+55+row*32;
                 if(x>=sx&&x<=sx+cw&&y>=sy&&y<=sy+31){craft(i);return;}
             }
         } else if(panel==3) {
