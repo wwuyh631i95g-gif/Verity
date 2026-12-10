@@ -3,6 +3,8 @@ package com.verity.blockworld2d;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Rect;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -163,7 +165,8 @@ public final class GameView extends View {
 
     private final Paint p = new Paint();
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Bitmap[] textures = new Bitmap[80];
+    private Bitmap tileAtlas, mobAtlas, playerAtlas;
+    private final Rect spriteSource = new Rect();
     private final byte[] blocks = new byte[WORLD_W * WORLD_H];
     private final byte[] cropGrowth = new byte[WORLD_W * WORLD_H];
     private final int[] inventory = new int[80];
@@ -176,7 +179,8 @@ public final class GameView extends View {
     private float playerX=12f, playerY=25f, playerVX, playerVY, facing=1f;
     private float health=20f, hunger=20f, air=10f, experience=0;
     private float dayTime=.28f, gameTime, saveTimer, spawnTimer, cropTimer, treeTimer, fluidTimer, weatherTimer;
-    private float invulnerable, mineTimer, attackTimer, animationTime, fallSpeed;
+    private float invulnerable, mineTimer, attackTimer, animationTime, fallSpeed, playerActionTimer;
+    private int playerActionFrame;
     private int selectedSlot, playerMode=0, currentBiome, worldSeed;
     private boolean grounded, paused, creative, rain, snow, gameOver, released;
     private int panel=0, featurePage=0, inventoryPage=0, craftPage=0;
@@ -211,7 +215,7 @@ public final class GameView extends View {
         textPaint.setTypeface(Typeface.create("sans-serif-condensed",Typeface.BOLD));
         textPaint.setTextAlign(Paint.Align.LEFT);
         setLayerType(View.LAYER_TYPE_HARDWARE,null);
-        for(int i=1;i<textures.length;i++)textures[i]=makeTexture(i);
+        loadArt();
         if(!loadWorld()) {
             worldSeed=(int)System.currentTimeMillis();
             generateWorld();
@@ -220,6 +224,29 @@ public final class GameView extends View {
             addMob(0,playerX+5);addMob(1,playerX+8);addMob(2,playerX+11);addMob(3,playerX+14);addMob(4,playerX+17);addMob(5,playerX+20);
         }
         setFocusable(true);
+    }
+
+    private void loadArt() {
+        try {
+            BitmapFactory.Options options=new BitmapFactory.Options();
+            options.inScaled=false;
+            tileAtlas=BitmapFactory.decodeStream(getContext().getAssets().open("tiles.png"),null,options);
+            mobAtlas=BitmapFactory.decodeStream(getContext().getAssets().open("mobs.png"),null,options);
+            playerAtlas=BitmapFactory.decodeStream(getContext().getAssets().open("player.png"),null,options);
+            if(tileAtlas==null||mobAtlas==null||playerAtlas==null)showToast("Не удалось загрузить пиксельные спрайты");
+        } catch(IOException ex) {
+            showToast("Ошибка загрузки игровых текстур");
+        }
+    }
+
+    private void drawAtlasTile(Canvas c,int id,float x,float y,float size) {
+        if(tileAtlas==null||id<=0||id>68) {
+            p.setColor(0xff777777);c.drawRect(x,y,x+size,y+size,p);return;
+        }
+        int cell=id-1;
+        spriteSource.set((cell%8)*16,(cell/8)*16,(cell%8+1)*16,(cell/8+1)*16);
+        p.setAlpha(255);
+        c.drawBitmap(tileAtlas,spriteSource,new RectF(x,y,x+size,y+size),p);
     }
 
     private int idx(int x,int y){return x*WORLD_H+y;}
