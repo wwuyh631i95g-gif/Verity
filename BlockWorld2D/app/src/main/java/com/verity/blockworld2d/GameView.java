@@ -124,6 +124,7 @@ public final class GameView extends View {
             "Пиксельный атлас 16×16",
             "Текстуры блоков с оттенками и деталями",
             "Дерево из отдельных блоков ствола",
+            "Срубание всего связанного дерева одним действием",
             "Крона дерева из листвы",
             "Саженец как предмет",
             "Посадка саженца",
@@ -686,6 +687,51 @@ public final class GameView extends View {
         return Math.max(1,Math.min(WORLD_H-2,upper));
     }
 
+    /** Removes the connected trunk and canopy as one tree-harvesting action. */
+    private void fellTree(int startX,int startY) {
+        final int maxCells=512;
+        int[] queue=new int[maxCells];
+        boolean[] visited=new boolean[blocks.length];
+        int head=0,tail=0;
+        int start=idx(startX,startY);
+        queue[tail++]=start;
+        visited[start]=true;
+
+        while(head<tail) {
+            int cell=queue[head++];
+            int x=cell/WORLD_H,y=cell%WORLD_H;
+            for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++) {
+                if(dx==0&&dy==0)continue;
+                int nx=x+dx,ny=y+dy;
+                if(!inWorld(nx,ny))continue;
+                int next=idx(nx,ny);
+                if(visited[next])continue;
+                int block=blockAt(nx,ny);
+                if(block!=LOG&&block!=LEAVES)continue;
+                if(tail<queue.length) {
+                    visited[next]=true;
+                    queue[tail++]=next;
+                }
+            }
+        }
+
+        int logs=0;
+        for(int i=0;i<tail;i++) {
+            int cell=queue[i],x=cell/WORLD_H,y=cell%WORLD_H;
+            int block=blockAt(x,y);
+            putBlock(x,y,AIR);
+            if(block==LOG) {
+                logs++;
+                drops.add(new Drop(LOG,1,x+.5f,y+.5f));
+            } else {
+                float chance=hash(x,y);
+                if(chance<.075f)drops.add(new Drop(SAPLING,1,x+.5f,y+.5f));
+                else if(chance<.095f)drops.add(new Drop(APPLE,1,x+.5f,y+.5f));
+            }
+        }
+        showToast("Дерево срублено целиком · брёвен: "+logs);
+    }
+
     private void mineBlock() {
         if(mineTimer>0)return;
         int x=targetX(),y=targetY(),id=blockAt(x,y);
@@ -696,6 +742,10 @@ public final class GameView extends View {
         if(tool==AXE&&(id==LOG||id==PLANKS||id==CHEST))hardness*=.35f;
         if(tool==SHOVEL&&(id==DIRT||id==SAND||id==SNOW||id==CLAY))hardness*=.35f;
         mineTimer=Math.max(.12f,hardness);playerActionFrame=4;playerActionTimer=.28f;
+        if(id==LOG) {
+            fellTree(x,y);
+            return;
+        }
         putBlock(x,y,AIR);
         int drop=id;
         if(id==GRASS)drop=DIRT;
