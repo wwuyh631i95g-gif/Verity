@@ -293,6 +293,7 @@ public final class GameView extends View {
                     else if(r<.023f && y>surface+16)id=GOLD;
                     else if(r<.0245f && y>surface+22)id=CRYSTAL;
                     else if(r>.997f)id=CLAY;
+                    if(y>surface+24&&caveNoise(x,y)&&hash(x+101,y+71)<.20f)id=LAVA;
                 }
                 if(y==WORLD_H-1)id=BEDROCK;
                 putBlock(x,y,id);
@@ -687,7 +688,10 @@ public final class GameView extends View {
         if(id==FARMLAND&&selectedItem()==SEEDS){if(spendItem(SEEDS,1)){putBlock(x,y-1,CROP);cropGrowth[idx(x,y-1)]=0;showToast("Семена посажены");}return;}
         Mob nearby=null;
         for(Mob m:mobs)if(Math.abs(m.x-playerX)<1.2f&&Math.abs(m.y-playerY)<1.5f){nearby=m;break;}
-        if(nearby!=null&&(nearby.type==0||nearby.type==1||nearby.type==2)&&inventory[WHEAT]>0) {
+        if(nearby!=null&&nearby.type==9&&inventory[APPLE]>=3) {
+            spendItem(APPLE,3);addItem(IRON_INGOT,1);showToast("Странник обменял яблоки на слиток");return;
+        }
+        if(nearby!=null&&(nearby.type==0||nearby.type==1||nearby.type==2||nearby.type==4)&&inventory[WHEAT]>0) {
             spendItem(WHEAT,1);addMob(nearby.type,nearby.x+1);showToast("Животное накормлено");return;
         }
         if(selectedItem()==BOAT)showToast("Лодка готова к воде");
@@ -780,15 +784,25 @@ public final class GameView extends View {
 
     private void drawWorld(Canvas c) {
         boolean night=dayTime>.72f||dayTime<.18f;
-        int sky=night?0xff17243e:0xff8fc8e3;
+        int sky=night?0xff17233d:0xff91cbe5;
         c.drawColor(sky);
+        if(night) {
+            for(int i=0;i<46;i++) {
+                float sx=hash(i,17)*screenW;
+                float sy=hash(i,31)*screenH*.43f;
+                p.setColor((i%5==0)?0xfffff2c5:0xffdbe5f2);
+                c.drawRect(sx,sy,sx+2,sy+2,p);
+            }
+        }
         float sunX=(float)(screenW*((dayTime+.12f)%1));
         p.setColor(night?0xffd8deee:0xffffe28b);
         c.drawCircle(sunX,screenH*.15f,tile*.48f,p);
+        drawParallaxHills(c,.12f,screenH*.52f,night?0xff25354c:0xff77a9a0,screenH*.13f);
+        drawParallaxHills(c,.27f,screenH*.66f,night?0xff1e2c40:0xff638e76,screenH*.10f);
         for(int i=0;i<8;i++) {
             float x=(i*163f-(gameTime*4f)%(screenW+80)+screenW+80)%(screenW+80)-40;
             float y=screenH*(.12f+(i%3)*.07f);
-            p.setColor(night?0xff39465e:0xffeef4f1);
+            p.setColor(night?0xff3d4a62:0xffeef4f1);
             c.drawRect(x,y,x+42,y+9,p);c.drawRect(x+8,y-7,x+32,y+12,p);
         }
         int left=Math.max(0,(int)(cameraX-screenW/(2*tile))-2);
@@ -801,16 +815,42 @@ public final class GameView extends View {
             drawBlock(c,id,sx,sy,tile,x,y);
         }
         if(night) {
-            p.setColor(0x44202a45);
-            c.drawRect(0,screenH*.36f,screenW,screenH,p);
+            p.setColor(0x4c142033);
+            c.drawRect(0,screenH*.35f,screenW,screenH,p);
+            for(int x=left;x<right;x++)for(int y=top;y<bottom;y++) {
+                int id=blockAt(x,y);
+                if(id==TORCH||id==LAMP) {
+                    float lx=worldToScreenX(x)+tile*.5f,ly=worldToScreenY(y)+tile*.5f;
+                    p.setColor(id==LAMP?0x55ffe28a:0x44ffd37b);
+                    c.drawCircle(lx,ly,tile*(id==LAMP?1.8f:1.25f),p);
+                    p.setColor(0x22ffe7a0);c.drawCircle(lx,ly,tile*.7f,p);
+                }
+            }
         }
         if(rain||snow) {
             p.setColor(snow?0xbdeff6ff:0x8dbfe2f5);
-            for(int i=0;i<48;i++) {
+            for(int i=0;i<56;i++) {
                 float x=(hash(i,(int)(gameTime*5))*screenW);
                 float y=(hash(i+91,(int)(gameTime*4))*screenH);
-                c.drawLine(x,y,x-2,y+(snow?4:10),p);
+                if(snow)c.drawRect(x,y,x+2,y+3,p);else c.drawLine(x,y,x-3,y+10,p);
             }
+        }
+    }
+
+    private void drawParallaxHills(Canvas c,float rate,float baseY,int color,float amplitude) {
+        float step=tile*2.2f;
+        float offset=(cameraX*tile*rate)%(step);
+        int columns=(int)(screenW/step)+4;
+        for(int i=-2;i<columns;i++) {
+            float x=i*step-offset;
+            float sample=(i*step+cameraX*tile*rate);
+            float wave=(float)(Math.sin(sample*.0065)+.55*Math.sin(sample*.014))*amplitude;
+            float top=baseY-wave;
+            float cap=tile*.18f;
+            p.setColor(color);
+            c.drawRect(x,top,x+step+2,screenH,p);
+            p.setColor(color==0xff77a9a0||color==0xff25354c?0x55ffffff:0x330d2419);
+            c.drawRect(x,top,x+step+2,top+cap,p);
         }
     }
 
