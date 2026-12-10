@@ -332,10 +332,21 @@ public final class GameView extends View {
             tileAtlas=BitmapFactory.decodeStream(tileStream,null,options);
             mobAtlas=BitmapFactory.decodeStream(mobStream,null,options);
             playerAtlas=BitmapFactory.decodeStream(playerStream,null,options);
+            if(playerAtlas!=null)playerAtlas=pixelatePlayerAtlas(playerAtlas);
             if(tileAtlas==null||mobAtlas==null||playerAtlas==null)showToast("Не удалось загрузить пиксельные спрайты");
         } catch(IOException ex) {
             showToast("Ошибка загрузки игровых текстур");
         }
+    }
+
+    /** Downsample then upscale with nearest-neighbour filtering so Steve uses the same coarse pixel grid. */
+    private Bitmap pixelatePlayerAtlas(Bitmap source) {
+        int width=source.getWidth(),height=source.getHeight();
+        Bitmap small=Bitmap.createScaledBitmap(source,Math.max(1,width/2),Math.max(1,height/2),false);
+        Bitmap enlarged=Bitmap.createScaledBitmap(small,width,height,false);
+        if(small!=source)small.recycle();
+        source.recycle();
+        return enlarged;
     }
 
     private void drawAtlasTile(Canvas c,int id,float x,float y,float size) {
@@ -1143,7 +1154,7 @@ public final class GameView extends View {
             int type=Math.max(0,Math.min(MOB_COUNT-1,m.type));
             boolean moving=Math.abs(m.vx)>.12f||isFlyingMob(type)||isAquaticMob(type);
             int frame=((int)(m.age*(moving?8.0f:2.2f)))%4;
-            spriteSource.set(frame*32,type*32,(frame+1)*32,(type+1)*32);
+            spriteSource.set(frame*24,type*24,(frame+1)*24,(type+1)*24);
             float bob=(float)Math.sin(m.age*(moving?7.0f:3.4f))*tile*.035f;
             float scale=(type==31||type==38)?1.38f:1.22f;
             float w=tile*scale,h=tile*(type==16?1.26f:scale*.98f);

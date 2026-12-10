@@ -45,7 +45,7 @@ jobs:
           APK="BlockWorld2D/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           unzip -t "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.verity.blockworld2d' versionCode='4' versionName='1.2'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.verity.blockworld2d' versionCode='5' versionName='1.2'"
           mkdir -p BlockWorld2D/build-report
           stat -c "APK bytes: %s" "$APK" > BlockWorld2D/build-report/apk-size.txt
           sha256sum "$APK" >> BlockWorld2D/build-report/apk-size.txt
