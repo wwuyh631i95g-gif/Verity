@@ -47,7 +47,7 @@ public final class GameView extends View {
             COOKED_FOOD=46, STICK=47, PICKAXE=48, AXE=49, SHOVEL=50,
             HOE=51, FISH=52, BUCKET=53, BOAT=54, BONE=55, STRING=56,
             FEATHER=57, EGG=58, SLIMEBALL=59, IRON_INGOT=60, GOLD_INGOT=61,
-            LAPIS=62, BOOK=63, MAP=64, SWORD=65, ARMOR=66, POTION=67, SAPLING=68;
+            LAPIS=62, BOOK=63, MAP=64, GLOW_ORB=65, ARMOR=66, POTION=67, SAPLING=68;
 
     private static final String[] ITEM_NAMES = {
             "Воздух","Трава","Земля","Камень","Бедрок","Бревно","Листва","Песок","Вода",
@@ -57,7 +57,7 @@ public final class GameView extends View {
             "Тростник","Шерсть","Глина","Базальт","Лава","Обсидиан","Красный камень","Рычаг",
             "Нажимная плита","Яблоко","Хлеб","Сырое мясо","Приготовленная еда","Палка","Кирка",
             "Топор","Лопата","Мотыга","Рыба","Ведро","Лодка","Кость","Нить","Перо","Яйцо",
-            "Слизь","Железный слиток","Золотой слиток","Лазурит","Книга","Карта","Клинок",
+            "Слизь","Железный слиток","Золотой слиток","Лазурит","Книга","Карта","Светящийся кристалл",
             "Защитная одежда","Зелье","Саженец"
     };
 
@@ -170,7 +170,7 @@ public final class GameView extends View {
             "Верстак",
             "Создание досок и палок",
             "Создание кирки, топора и лопаты",
-            "Создание клинка",
+            "Создание и использование декоративных предметов",
             "Печь и топливо",
             "Переплавка железа и золота",
             "Приготовление еды",
@@ -235,8 +235,7 @@ public final class GameView extends View {
             new Recipe("Хлеб",new int[]{WHEAT},new int[]{3},BREAD,1),
             new Recipe("Стекло",new int[]{SAND,COAL},new int[]{1,1},GLASS,1),
             new Recipe("Лампа",new int[]{GLASS,REDSTONE},new int[]{1,1},LAMP,1),
-            new Recipe("Лодка",new int[]{PLANKS},new int[]{5},BOAT(),1),
-            new Recipe("Клинок",new int[]{PLANKS,STICK},new int[]{2,1},SWORD,1)
+            new Recipe("Лодка",new int[]{PLANKS},new int[]{5},BOAT(),1)
     };
 
     private static int COBBLESTONE(){ return STONE; }
@@ -713,7 +712,7 @@ public final class GameView extends View {
         int id=selectedItem();
         if(id<=0)return;
         if(id==APPLE||id==BREAD||id==COOKED_FOOD||id==RAW_FOOD||id==FISH){eat(id);return;}
-        if(id==SWORD||id==ARMOR||id==PICKAXE||id==AXE||id==SHOVEL||id==HOE||id==STICK||id==IRON_INGOT||id==GOLD_INGOT||id==BOOK||id==MAP||id==POTION||id==FEATHER||id==EGG||id==SLIMEBALL||id==BONE||id==STRING||id==LAPIS) {
+        if(id==GLOW_ORB||id==ARMOR||id==PICKAXE||id==AXE||id==SHOVEL||id==HOE||id==STICK||id==IRON_INGOT||id==GOLD_INGOT||id==BOOK||id==MAP||id==POTION||id==FEATHER||id==EGG||id==SLIMEBALL||id==BONE||id==STRING||id==LAPIS) {
             showToast("Этот предмет используется через инвентарь");return;
         }
         int x=targetX();
@@ -740,7 +739,7 @@ public final class GameView extends View {
         boolean hit=false;
         for(Mob m:mobs) {
             if(Math.abs(m.x-playerX)<1.65f&&Math.abs(m.y-playerY)<1.55f) {
-                m.hp-=selectedItem()==SWORD?4:2;m.x+=facing*.75f;m.vy=-1.2f;hit=true;
+                m.hp-=2;m.x+=facing*.75f;m.vy=-1.2f;hit=true;
             }
         }
         if(hit){experience+=1;showToast("Импульс оттолкнул существо");}
@@ -1096,6 +1095,12 @@ public final class GameView extends View {
     }
 
     private void drawItemIcon(Canvas c,int id,float x,float y,float size) {
+        if(id==GLOW_ORB) {
+            p.setColor(0xff233a54);c.drawCircle(x+size*.5f,y+size*.5f,size*.48f,p);
+            p.setColor(0xff66dce9);c.drawCircle(x+size*.5f,y+size*.5f,size*.34f,p);
+            p.setColor(0xffe6ffff);c.drawCircle(x+size*.37f,y+size*.34f,size*.10f,p);
+            return;
+        }
         if(tileAtlas==null||id<=0||id>68) {
             p.setColor(0xffb4a47f);c.drawRect(x,y,x+size,y+size,p);return;
         }
