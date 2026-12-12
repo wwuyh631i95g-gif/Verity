@@ -20,6 +20,7 @@ import android.os.Bundle;
 import android.os.Process;
 import android.provider.Settings;
 import android.speech.RecognizerIntent;
+import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
