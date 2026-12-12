@@ -1,0 +1,78 @@
+package com.verity.fishfriend;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.view.MotionEvent;
+import android.view.View;
+
+final class AquariumView extends View {
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final long started = System.currentTimeMillis();
+    private long happyUntil = 0L;
+    private int food = 0;
+
+    AquariumView(Context context) {
+        super(context);
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+    }
+
+    void feed() {
+        food++;
+        happyUntil = System.currentTimeMillis() + 4200L;
+        invalidate();
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        float w = getWidth();
+        float h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        long now = System.currentTimeMillis();
+        long elapsed = now - started;
+        FishArt.drawTankBackground(canvas, paint, w, h, elapsed, false);
+        FishArt.drawBubbles(canvas, paint, w, h, elapsed, false);
+
+        int mood;
+        if (now < happyUntil) mood = 2;
+        else {
+            int cycle = (int) ((elapsed / 11500L) % 7L);
+            mood = cycle;
+        }
+
+        float range = Math.max(30f, w - 100f);
+        float x1 = 56f + (float) ((elapsed * 0.025f) % range);
+        float x2 = 86f + (float) ((elapsed * 0.018f + range * 0.58f) % range);
+        float y1 = h * 0.48f + (float) Math.sin(elapsed * 0.0022) * 8f;
+        float y2 = h * 0.67f + (float) Math.sin(elapsed * 0.0017 + 1.6) * 6f;
+        boolean right1 = ((elapsed / 5500L) % 2L) == 1L;
+        boolean right2 = !right1;
+        FishArt.drawFish(canvas, paint, x1, y1, Math.min(1f, w / 350f), 0xFF25DDF1, mood, elapsed * 0.001f, right1);
+        FishArt.drawFish(canvas, paint, x2, y2, Math.min(0.78f, w / 440f), 0xFFFF914B, mood == 2 ? 2 : (mood + 2) % 7, elapsed * 0.0012f, right2);
+
+        paint.setColor(0xFFB5F8FF);
+        paint.setTextSize(10f);
+        paint.setFakeBoldText(true);
+        paint.setTextAlign(Paint.Align.LEFT);
+        canvas.drawText("FISH FRIEND  •  " + food + " кормлений", 16, 22, paint);
+        paint.setFakeBoldText(false);
+        paint.setColor(0xBFFFFFFF);
+        paint.setTextSize(10f);
+        canvas.drawText(now < happyUntil ? "Рыбки довольны! ✦" : "Коснись аквариума, чтобы покормить", 16, h - 20, paint);
+        postInvalidateDelayed(34L);
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        if (event.getAction() == MotionEvent.ACTION_UP) {
+            feed();
+            performClick();
+            return true;
+        }
+        return true;
+    }
+
+    @Override public boolean performClick() {
+        super.performClick();
+        return true;
+    }
+}
