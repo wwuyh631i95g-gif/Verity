@@ -47,8 +47,16 @@ final class AquariumView extends View {
         float y2 = h * 0.67f + (float) Math.sin(elapsed * 0.0017 + 1.6) * 6f;
         boolean right1 = ((elapsed / 5500L) % 2L) == 1L;
         boolean right2 = !right1;
-        FishArt.drawFish(canvas, paint, x1, y1, Math.min(1f, w / 350f), 0xFF25DDF1, mood, elapsed * 0.001f, right1);
-        FishArt.drawFish(canvas, paint, x2, y2, Math.min(0.78f, w / 440f), 0xFFFF914B, mood == 2 ? 2 : (mood + 2) % 7, elapsed * 0.0012f, right2);
+        int extraToken = getContext().getSharedPreferences("fishfriend", Context.MODE_PRIVATE).getInt("extra_token", 0);
+        float pairScale = extraToken == 0 ? 1f : 0.72f;
+        FishArt.drawFish(canvas, paint, x1, y1, Math.min(1f, w / 350f) * pairScale, 0xFF25DDF1, mood, elapsed * 0.001f, right1);
+        FishArt.drawFish(canvas, paint, x2, y2, Math.min(0.78f, w / 440f) * pairScale, 0xFFFF914B, mood == 2 ? 2 : (mood + 2) % 7, elapsed * 0.0012f, right2);
+        if (extraToken != 0) {
+            float x3 = w * 0.76f + (float) Math.sin(elapsed * 0.0014f) * 20f;
+            float x4 = w * 0.87f + (float) Math.sin(elapsed * 0.0011f + 1.4f) * 14f;
+            FishArt.drawFish(canvas, paint, x3, h * 0.39f, 0.42f, 0xFF25DDF1, (mood + 2) % 7, elapsed * 0.0018f, !right1);
+            FishArt.drawFish(canvas, paint, x4, h * 0.65f, 0.33f, 0xFFFF914B, mood, elapsed * 0.0014f, right1);
+        }
 
         paint.setColor(0xFFB5F8FF);
         paint.setTextSize(10f);
