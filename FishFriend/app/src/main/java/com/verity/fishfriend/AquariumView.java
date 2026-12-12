@@ -40,7 +40,7 @@ final class AquariumView extends View {
             mood = cycle;
         }
 
-        float range = Math.max(30f, w - 100f);
+        float range = Math.max(30f, w - 190f);
         float x1 = 56f + (float) ((elapsed * 0.025f) % range);
         float x2 = 86f + (float) ((elapsed * 0.018f + range * 0.58f) % range);
         float y1 = h * 0.48f + (float) Math.sin(elapsed * 0.0022) * 8f;
