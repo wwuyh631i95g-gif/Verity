@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <queries>
+        <package android:name="com.virtual.ios18.simulator" />
+        <package android:name="app.verity.iosgamehub" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
