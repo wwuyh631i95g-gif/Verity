@@ -30,26 +30,29 @@ android {
     }
 }
 
-// The original atlas is kept byte-for-byte in two Git blobs because the
-// GitHub text-content API cannot upload raw binary PNGs. Reassemble before
-// Android packages assets.
+// Reassemble the supplied sprite atlas from lossless WebP Git blobs.
 def artDir = layout.projectDirectory.dir("craft-art-source").asFile
 def assetDir = layout.projectDirectory.dir("src/main/assets").asFile
 
 tasks.register("assembleCraftAtlases") {
     inputs.dir(artDir)
     outputs.files(
-        new File(assetDir, "mobs.png"),
+        new File(assetDir, "mobs.webp"),
         new File(assetDir, "blocks_advanced.png"),
         new File(assetDir, "blocks_simple.png")
     )
     doLast {
         assetDir.mkdirs()
 
-        def mobFile = new File(assetDir, "mobs.png")
+        def mobFile = new File(assetDir, "mobs.webp")
         mobFile.withOutputStream { out ->
-            new File(artDir, "mobs.part").withInputStream { input -> input.transferTo(out) }
-            new File(artDir, "mobs.tail").withInputStream { input -> input.transferTo(out) }
+            ["mobs.part", "mobs.mid1", "mobs.mid2", "mobs.tail"].each { name ->
+                def part = new File(artDir, name)
+                if (!part.isFile()) {
+                    throw new GradleException("Missing mob atlas segment: " + part)
+                }
+                part.withInputStream { input -> input.transferTo(out) }
+            }
         }
 
         ["blocks_advanced.png", "blocks_simple.png"].each { name ->
@@ -62,8 +65,8 @@ tasks.register("assembleCraftAtlases") {
             }
         }
 
-        if (!mobFile.isFile() || mobFile.length() < 1000) {
-            throw new GradleException("Mob sprite atlas was not assembled")
+        if (!mobFile.isFile() || mobFile.length() != 12538) {
+            throw new GradleException("Lossless mob atlas has an unexpected byte size: " + mobFile.length())
         }
     }
 }
