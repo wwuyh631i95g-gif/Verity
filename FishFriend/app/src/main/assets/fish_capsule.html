@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#061522">
+<title>Fish Friend — твоя рыбка</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#061522;color:#e8fbff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+body{display:grid;place-items:center;padding:18px;background:radial-gradient(ellipse at 50% 0%,#12465a,#061522 72%)}
+main{width:min(100%,520px);padding:18px;border:1px solid #28788a;border-radius:24px;background:#0b2232;box-shadow:0 16px 54px #0008}
+small{color:#69ddeb;font-weight:800;letter-spacing:.16em}
+h1{font-size:30px;margin:6px 0}
+p{color:#b6cbd8;line-height:1.5}
+canvas{display:block;width:100%;height:auto;aspect-ratio:1.56;border-radius:18px;border:1px solid #42c8d6;background:#061b29;touch-action:manipulation}
+button{display:block;width:100%;padding:14px 12px;border:1px solid #59d5e0;border-radius:13px;background:#127f8d;color:white;font-size:15px;font-weight:750;margin-top:10px}
+button.alt{background:#183c50;border-color:#376779}
+#status{min-height:24px;font-size:12px;color:#83d9e5}
+.note{font-size:11px;color:#809bad}
+#pipVideo{position:fixed;left:-10px;top:-10px;width:2px;height:2px;opacity:.01;pointer-events:none}
+</style>
+</head>
+<body>
+<main>
+<small>FISH FRIEND  /  PORTABLE FISH</small>
+<h1>Тебе передали рыбку!</h1>
+<p>Это автономная рыбка: приложение Fish Friend на этом телефоне устанавливать не нужно. Нажми на воду, чтобы бросить корм.</p>
+<canvas id="tank" width="780" height="500" aria-label="Две быстро плавающие неоновые рыбки"></canvas>
+<video id="pipVideo" muted playsinline></video>
+<button id="float">Плавать поверх приложений</button>
+<button id="feed" class="alt">Покормить рыбок</button>
+<p id="status">Рыбка готова к плаванию.</p>
+<p class="note">Кнопка плавающего окна использует Picture-in-Picture браузера, если он поддерживает видео PiP. На некоторых телефонах или в некоторых браузерах эта функция может быть недоступна. Плавающее окно можно закрыть обычной кнопкой системы.</p>
+<p class="note">Это переносимая копия аквариума, а не системное приложение: она работает в браузере или в его PiP-окне и не может принудительно блокировать закрытие на чужом телефоне.</p>
+</main>
+<script>
+(() => {
+  const canvas=document.getElementById('tank');
+  const ctx=canvas.getContext('2d');
+  const status=document.getElementById('status');
+  const video=document.getElementById('pipVideo');
+  const food=[];
+  let start=performance.now(), feeding=0;
+  let previous=0;
+
+  function glyphFish(x,y,scale,color,phase,mood,flip){
+    ctx.save();
+    ctx.translate(x,y+Math.sin(phase*2.2)*5);
+    ctx.scale(flip?-scale:scale,scale);
+    const heads=['<o','<o','<^','<-','<;','<O','<?'];
+    const glyph=(heads[mood]||'<o')+')))><';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='bold 54px monospace';
+    ctx.shadowColor=color;ctx.shadowBlur=23;ctx.fillStyle=color;
+    ctx.fillText(glyph,0,0);
+    ctx.shadowBlur=5;ctx.fillText(glyph,0,0);
+    ctx.shadowBlur=0;ctx.font='bold 24px system-ui';
+    if(mood===2){ctx.fillStyle='#ff82b4';ctx.fillText('♥',18,-45)}
+    if(mood===3){ctx.fillStyle='#a8eaff';ctx.fillText('zZ',17,-45)}
+    if(mood===5){ctx.fillStyle='#ffe78f';ctx.fillText('!',17,-45)}
+    if(mood===6){ctx.fillStyle='#b4efff';ctx.fillText('?',17,-45)}
+    ctx.restore();
+  }
+
+  function drawPlants(t){
+    for(let i=0;i<5;i++){
+      const x=22+i*180, base=canvas.height-12, height=62+(i%3)*22;
+      const sway=Math.sin(t*1.7+i)*12;
+      ctx.strokeStyle=i%2?'#4ce6a0':'#34cf91';ctx.lineWidth=7;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(x,base);ctx.quadraticCurveTo(x-sway,base-height*.5,x+sway*.5,base-height);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x+sway*.2,base-height*.52);ctx.quadraticCurveTo(x+25,base-height*.72,x+30,base-height*.48);ctx.stroke();
+    }
+  }
+
+  function draw(now){
+    const t=(now-start)/1000,w=canvas.width,h=canvas.height;
+    const grad=ctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#092f43');grad.addColorStop(1,'#061824');
+    ctx.fillStyle=grad;ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#10394a';ctx.fillRect(0,142,w,h-142);
+    ctx.strokeStyle='#4bcedd77';ctx.lineWidth=2;ctx.beginPath();
+    ctx.moveTo(20,142);ctx.quadraticCurveTo(170,134+Math.sin(t)*5,310,142);
+    ctx.quadraticCurveTo(480,150+Math.cos(t*1.1)*5,610,142);ctx.quadraticCurveTo(700,137,w-20,142);ctx.stroke();
+
+    for(let i=0;i<22;i++){
+      const x=18+(i*47)%(w-36), y=h-25-((t*42+i*39)%(h*.69));
+      ctx.strokeStyle='#6be9ee88';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,4+(i%3)*2,0,Math.PI*2);ctx.stroke();
+    }
+    drawPlants(t);
+
+    const span=w-210;
+    const a=(t*190)%(span*2), b=(t*235+span*.71)%(span*2);
+    const ax=105+(a<span?a:span*2-a), bx=100+(b<span?b:span*2-b);
+    const mood=Math.floor(t/8)%7;
+    glyphFish(ax,270,1.05,'#25def2',t,mood,a>=span);
+    glyphFish(bx,365,.84,'#ff914b',t*1.2,(mood+2)%7,b>=span);
+
+    for(let i=food.length-1;i>=0;i--){
+      const f=food[i];f.y+=f.vy*.016;f.life-=16;
+      ctx.fillStyle='#ffe78f';ctx.font='bold 26px monospace';ctx.shadowColor='#ffd45b';ctx.shadowBlur=10;
+      ctx.fillText(f.symbol,f.x,f.y);ctx.shadowBlur=0;
+      if(f.life<=0||f.y>h){food.splice(i,1);continue;}
+    }
+    requestAnimationFrame(draw);
+  }
+  function drop(x,y){
+    for(let i=0;i<7;i++)food.push({x:x+(Math.random()-.5)*38,y:y+(Math.random()-.5)*20,vy:24+Math.random()*65,life:2800,symbol:['·','*','⁕'][i%3]});
+    feeding++;
+    status.textContent='Корм высыпался! Рыбки плывут за ним. Кормлений: '+feeding;
+  }
+  canvas.addEventListener('pointerdown',e=>{
+    const r=canvas.getBoundingClientRect();
+    drop((e.clientX-r.left)/r.width*canvas.width,(e.clientY-r.top)/r.height*canvas.height);
+  });
+  document.getElementById('feed').addEventListener('click',()=>drop(canvas.width*.5,canvas.height*.36));
+  document.getElementById('float').addEventListener('click',async()=>{
+    try{
+      if(!canvas.captureStream||!document.pictureInPictureEnabled||!video.requestPictureInPicture){
+        status.textContent='Этот браузер не поддерживает плавающее окно PiP. Аквариум остаётся открытым на странице.';
+        return;
+      }
+      if(!video.srcObject)video.srcObject=canvas.captureStream(30);
+      video.muted=true;
+      await video.play();
+      await video.requestPictureInPicture();
+      status.textContent='Рыбка плавает в системном окне поверх приложений.';
+    }catch(e){
+      status.textContent='Браузер не открыл PiP. Проверь поддержку плавающего видео и нажми кнопку ещё раз.';
+    }
+  });
+  if(!('captureStream' in HTMLCanvasElement.prototype))document.getElementById('float').disabled=true;
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
