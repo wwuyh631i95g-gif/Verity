@@ -247,7 +247,9 @@ public final class MainActivity extends Activity {
         card.setOnClickListener(v -> action.run());
         card.setClickable(true);
         card.setForeground(getDrawable(android.R.drawable.list_selector_background));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(103), 1);
+        LinearLayout.LayoutParams p = parent.getOrientation() == LinearLayout.HORIZONTAL
+                ? new LinearLayout.LayoutParams(0, dp(103), 1)
+                : new LinearLayout.LayoutParams(-1, dp(103));
         p.setMargins(dp(4), dp(4), dp(4), dp(4));
         parent.addView(card, p);
     }
@@ -986,22 +988,6 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void showFirmwarePagePlaceholder() { showFirmwarePage(); }
-
-    private void showFirmwarePage() {
-        homeVisible = false;
-        FrameLayout root = newRoot();
-        LinearLayout page = newPage(root, "iOS / прошивка", "Импорт файла IPSW");
-        LinearLayout body = verticalBody(addScroll(page));
-        addCard(body, "⬇", "Инструкции Apple", "Официальная справка по обновлению iPhone", () ->
-                openUrl("https://support.apple.com/guide/iphone/update-ios-iph3e504502/ios"));
-        addCard(body, "＋", "Выбрать IPSW", "Добавить файл через системный проводник", this::pickIpsw);
-        String name = prefs.getString("ipsw_name", "");
-        addLabel(body, name.isEmpty() ? "Файл прошивки не выбран." : "Выбран файл: " + name, 11, false);
-        addLabel(body, "Файл можно выбрать и сохранить как запись, но он не превращает Android в iOS: IPSW не является запускаемым модулем для Android. На обычном Honor лаунчер не может загрузить ядро iOS или настоящий App Store.", 11, false);
-        setContentViewAnimated(root);
-    }
-
     private void pickIpsw() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -1019,11 +1005,18 @@ public final class MainActivity extends Activity {
             toast("Выбери файл с расширением .ipa.");
             return;
         }
-        JSONArray list = getIpaItems();
-        list.put(new JSONObject().put("name", name).put("uri", uri.toString()));
-        prefs.edit().putString("ipa_items", list.toString()).apply();
-        toast("IPA добавлен в iOS-библиотеку.");
-        showIosLibrary();
+        try {
+            JSONArray list = getIpaItems();
+            JSONObject item = new JSONObject();
+            item.put("name", name);
+            item.put("uri", uri.toString());
+            list.put(item);
+            prefs.edit().putString("ipa_items", list.toString()).apply();
+            toast("IPA добавлен в iOS-библиотеку.");
+            showIosLibrary();
+        } catch (Exception e) {
+            toast("Не удалось добавить IPA в библиотеку.");
+        }
     }
 
     private void pickIpswResult(Uri uri) {
@@ -1048,11 +1041,6 @@ public final class MainActivity extends Activity {
         }
         String last = uri.getLastPathSegment();
         return last == null ? "" : last;
-    }
-
-    private void openUrl(String address) {
-        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address))); }
-        catch (Exception e) { toast("Не удалось открыть страницу."); }
     }
 
     private void toast(String message) {
