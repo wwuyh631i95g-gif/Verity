@@ -86,135 +86,62 @@ final class FishArt {
     static void drawFish(Canvas c, Paint p, float x, float y, float scale, int neon,
                          int mood, float phase, boolean faceRight) {
         c.save();
-        c.translate(x, y);
-        c.scale((faceRight ? -1f : 1f) * scale, scale);
+        float bob = (float) Math.sin(phase * 2.4f) * 2.1f;
+        c.translate(x, y + bob);
+        c.scale(scale, scale);
 
-        float wag = (float) Math.sin(phase * 2.5f) * 5.2f;
-        int line = neon;
-        int body = (neon == 0xFFFF914B) ? 0xCC48200E : 0xCC07323D;
-
-        Path tail = new Path();
-        tail.moveTo(23, 0);
-        tail.lineTo(48 + wag, -17);
-        tail.quadTo(43 + wag, 0, 48 + wag, 17);
-        tail.close();
-
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(body);
-        p.setShadowLayer(11f, 0, 0, line);
-        c.drawPath(tail, p);
-        p.clearShadowLayer();
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(2.8f);
-        p.setStrokeJoin(Paint.Join.ROUND);
-        p.setColor(line);
-        c.drawPath(tail, p);
-
-        Path bodyPath = new Path();
-        bodyPath.moveTo(-39, 0);
-        bodyPath.quadTo(-24, -18, 5, -15);
-        bodyPath.quadTo(29, -14, 36, 0);
-        bodyPath.quadTo(24, 15, 3, 14);
-        bodyPath.quadTo(-24, 16, -39, 0);
-        bodyPath.close();
-
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(body);
-        p.setShadowLayer(12f, 0, 0, line);
-        c.drawPath(bodyPath, p);
-        p.clearShadowLayer();
-
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(3.1f);
-        p.setColor(line);
-        c.drawPath(bodyPath, p);
-
-        Path dorsal = new Path();
-        dorsal.moveTo(-2, -13);
-        dorsal.quadTo(8, -29, 21, -16);
-        p.setStrokeWidth(2.1f);
-        c.drawPath(dorsal, p);
-
-        Path lowerFin = new Path();
-        lowerFin.moveTo(0, 13);
-        lowerFin.quadTo(11, 28, 20, 13);
-        c.drawPath(lowerFin, p);
-
-        p.setStrokeWidth(1.7f);
-        p.setColor((neon == 0xFFFF914B) ? 0xFFFFB27F : 0xFF91F8FF);
-        for (int i = 0; i < 3; i++) {
-            float gx = 4 + i * 7;
-            Path gill = new Path();
-            gill.moveTo(gx, -7);
-            gill.quadTo(gx + 5, 0, gx, 7);
-            c.drawPath(gill, p);
-        }
-
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(0xFFFFFFFF);
-        c.drawCircle(-26, -3, 3.1f, p);
-        p.setColor(0xFF08222C);
-        c.drawCircle(-26.5f, -3, 1.45f, p);
-        p.setColor(0xFFFFFFFF);
-        c.drawCircle(-27.2f, -4.1f, 0.7f, p);
-
-        if (mood == 4) {
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(1.7f);
-            p.setColor(line);
-            c.drawArc(-31, 2, -19, 11, 20, 140, false, p);
-        } else if (mood == 2) {
-            p.setColor(0xFFFF86B6);
-            c.drawCircle(-19, 7, 2.4f, p);
-        }
-
-        p.setStyle(Paint.Style.FILL);
-        drawMood(c, p, mood, line, phase);
-        c.restore();
-        p.clearShadowLayer();
-        p.setStyle(Paint.Style.FILL);
-    }
-
-    private static void drawMood(Canvas c, Paint p, int mood, int line, float phase) {
-        float bob = (float) Math.sin(phase * 3f) * 2f;
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setTextSize(13f);
-        p.setFakeBoldText(true);
+        boolean orange = neon == 0xFFFF914B;
+        String face;
         switch (mood) {
-            case 1:
-                p.setColor(0xFFFFE6A6);
-                c.drawCircle(0, -26 + bob, 2.1f, p);
-                c.drawCircle(8, -31 + bob, 1.5f, p);
-                c.drawCircle(15, -26 + bob, 1.2f, p);
-                break;
-            case 2:
-                p.setColor(0xFFFF6B9E);
-                c.drawText("♥", 4, -26 + bob, p);
-                break;
-            case 3:
-                p.setColor(0xFFA6E8FF);
-                c.drawText("z", 4, -25 + bob, p);
-                c.drawText("Z", 13, -33 + bob, p);
-                break;
-            case 4:
-                p.setColor(0xFF75DFFF);
-                c.drawCircle(-7, -25 + bob, 2.2f, p);
-                c.drawCircle(1, -30 + bob, 1.5f, p);
-                break;
-            case 5:
-                p.setColor(0xFFFFE78F);
-                c.drawText("!", 6, -26 + bob, p);
-                break;
-            case 6:
-                p.setColor(0xFFB4EFFF);
-                c.drawText("?", 7, -25 + bob, p);
-                break;
-            default:
-                p.setColor(line);
-                c.drawCircle(3, -25 + bob, 1.3f, p);
-                break;
+            case 1: face = "<o"; break;
+            case 2: face = "<^"; break;
+            case 3: face = "<-"; break;
+            case 4: face = "<;"; break;
+            case 5: face = "<O"; break;
+            case 6: face = "<?"; break;
+            default: face = orange ? "<^" : "<o"; break;
         }
+        String glyph = face + ")))><";
+
+        p.setTypeface(android.graphics.Typeface.create("monospace", android.graphics.Typeface.BOLD));
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTextSize(39f);
+        p.setStyle(Paint.Style.FILL);
+        p.setFakeBoldText(true);
+        p.setColor(neon);
+        p.setShadowLayer(16f, 0f, 0f, neon);
+        c.drawText(glyph, 0f, 12f, p);
+        p.setShadowLayer(3.2f, 0f, 0f, neon);
+        c.drawText(glyph, 0f, 12f, p);
+        p.clearShadowLayer();
         p.setFakeBoldText(false);
+
+        p.setTextSize(14f);
+        p.setTextAlign(Paint.Align.CENTER);
+        if (mood == 1) {
+            p.setColor(0xFFFFE6A6);
+            c.drawText("·  ·  ·", -3f, -23f, p);
+        } else if (mood == 2) {
+            p.setColor(0xFFFF78AE);
+            c.drawText("♥", 9f, -24f, p);
+        } else if (mood == 3) {
+            p.setColor(0xFFA8EAFF);
+            c.drawText("zZ", 11f, -24f, p);
+        } else if (mood == 4) {
+            p.setColor(0xFF75DFFF);
+            c.drawText("°", -2f, -25f, p);
+        } else if (mood == 5) {
+            p.setColor(0xFFFFE78F);
+            c.drawText("!", 12f, -24f, p);
+        } else if (mood == 6) {
+            p.setColor(0xFFB4EFFF);
+            c.drawText("?", 12f, -24f, p);
+        }
+
+        p.setTextAlign(Paint.Align.LEFT);
+        p.setTypeface(android.graphics.Typeface.DEFAULT);
+        p.setStyle(Paint.Style.FILL);
+        c.restore();
     }
 
     static void drawBubbles(Canvas c, Paint p, float w, float h, long time, boolean compact) {
