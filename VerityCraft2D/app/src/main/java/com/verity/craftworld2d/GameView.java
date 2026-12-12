@@ -522,7 +522,10 @@ public final class GameView extends View {
         Mob nearest=null;float best=74;
         for(Mob m:mobs){float d=(float)Math.hypot(m.x-playerX,m.y-playerY);if(m.alive&&d<best){best=d;nearest=m;}}
         if(nearest==null)return;nearest.hp--;nearest.vx=(nearest.x<playerX?-1:1)*190;nearest.vy=-135;
-        if(mobRole(nearest.id)==MobRole.DRAGON){dragonHealth=Math.max(0,dragonHealth-5);nearest.hp=(int)Math.max(1,dragonHealth/3);}
+        if(mobRole(nearest.id)==MobRole.DRAGON){
+            dragonHealth=Math.max(0,dragonHealth-5);
+            nearest.hp=dragonHealth<=0?0:(int)Math.ceil(dragonHealth/3f);
+        }
         if(nearest.hp<=0){nearest.alive=false;exp+=.5f;toast(nearest.id==19?"Дракон Края побеждён!":"Моб побеждён. Получен опыт.");}
         spawnSparkles(nearest.x+16,nearest.y+16,0xffffd66b);
     }
