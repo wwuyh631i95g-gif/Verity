@@ -94,7 +94,7 @@ public final class MainActivity extends Activity {
         show.setOnClickListener(v -> showOverlay());
         overlayCard.addView(show, top(12));
         Button hide = actionButton("Скрыть плавающую панель", 0xFF253E50);
-        hide.setOnClickListener(v -> sendServiceAction(FishOverlayService.ACTION_STOP));
+        hide.setOnClickListener(v -> { stopService(new Intent(this, FishOverlayService.class)); setStatus("Плавающая панель скрыта."); });
         overlayCard.addView(hide, top(8));
         Button feed = actionButton("Покормить рыбок", 0xFF235E61);
         feed.setOnClickListener(v -> {
@@ -102,7 +102,7 @@ public final class MainActivity extends Activity {
             prefs.edit().putInt("feed_count", n).putInt("hunger", 0)
                     .putLong("last_fed", System.currentTimeMillis()).apply();
             aquariumView.feed();
-            sendServiceAction(FishOverlayService.ACTION_FEED);
+            if (prefs.getBoolean("overlay_active", false) || prefs.getBoolean("nearby_active", false)) sendServiceAction(FishOverlayService.ACTION_FEED);
             setStatus("Ням! Рыбки поели.");
         });
         overlayCard.addView(feed, top(8));
@@ -159,7 +159,9 @@ public final class MainActivity extends Activity {
                 } else if (FishOverlayService.ACTION_OFFER_FOUND.equals(intent.getAction())) {
                     int token = intent.getIntExtra(FishOverlayService.EXTRA_TOKEN, 0);
                     int species = intent.getIntExtra(FishOverlayService.EXTRA_SPECIES, 0);
-                    if (token != 0 && token != pendingOfferToken && !prefs.getBoolean("fish_alive", true)) {
+                    int ownToken = prefs.getInt("fish_token", 0);
+                    int extraToken = prefs.getInt("extra_token", 0);
+                    if (token != 0 && token != pendingOfferToken && token != ownToken && token != extraToken) {
                         pendingOfferToken = token;
                         pendingOfferSpecies = species;
                         showOfferDialog(token, species);
@@ -188,8 +190,6 @@ public final class MainActivity extends Activity {
                     i.putExtra(FishOverlayService.EXTRA_TOKEN, token);
                     i.putExtra(FishOverlayService.EXTRA_SPECIES, species);
                     startForegroundServiceCompat(i);
-                    prefs.edit().putBoolean("fish_alive", true).putInt("fish_token", token)
-                            .putInt("fish_species", species).apply();
                     pendingOfferToken = 0;
                     setStatus("Рыбки переплывают к тебе. Подтверждение отправителю уже отправляется.");
                 })
@@ -247,8 +247,9 @@ public final class MainActivity extends Activity {
                 .setMessage("Рыбки исчезнут только из твоего Fish Friend. Аквариум на другом телефоне это не выключит.")
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Убрать", (d, w) -> {
-                    prefs.edit().putBoolean("fish_alive", false).apply();
-                    sendServiceAction(FishOverlayService.ACTION_RELEASE);
+                    boolean serviceActive = prefs.getBoolean("overlay_active", false) || prefs.getBoolean("nearby_active", false);
+                    prefs.edit().putBoolean("fish_alive", false).putInt("extra_token", 0).apply();
+                    if (serviceActive) sendServiceAction(FishOverlayService.ACTION_RELEASE);
                     aquariumView.invalidate();
                     setStatus("Рыбки убраны с этого телефона.");
                 })
@@ -256,7 +257,7 @@ public final class MainActivity extends Activity {
     }
 
     private void shareWebAquarium() {
-        int token = prefs.getInt("fish_token", 0);
+        int token = prefs.getBoolean("fish_alive", true) ? prefs.getInt("fish_token", 0) : prefs.getInt("extra_token", 0);
         int species = prefs.getInt("fish_species", 0);
         String payload = token + "|" + species + "|fish-friend";
         String encoded = Base64.encodeToString(payload.getBytes(StandardCharsets.UTF_8),
@@ -277,8 +278,13 @@ public final class MainActivity extends Activity {
         int token = safeInt(uri.getQueryParameter("token"), 0);
         int species = safeInt(uri.getQueryParameter("species"), 0);
         if (token != 0) {
-            prefs.edit().putBoolean("fish_alive", true).putInt("fish_token", token)
-                    .putInt("fish_species", species).apply();
+            if (prefs.getBoolean("fish_alive", true) && prefs.getInt("fish_token", 0) != token) {
+                prefs.edit().putInt("extra_token", token).putInt("fish_species", species).apply();
+            } else {
+                prefs.edit().putBoolean("fish_alive", true).putInt("fish_token", token)
+                        .putInt("fish_species", species).apply();
+            }
+            if (aquariumView != null) aquariumView.invalidate();
             setStatus("Рыбки открыты по ссылке и добавлены в приложение.");
         }
     }
