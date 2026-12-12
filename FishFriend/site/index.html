@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07131f">
+<title>Fish Friend — твой аквариум</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#07131f;color:#eafaff}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 0%,#123b4c 0,#07131f 60%)}
+main{width:min(100%,520px);border:1px solid #23697a;background:#0d2232;border-radius:26px;padding:20px;box-shadow:0 20px 70px #0008}
+small{letter-spacing:.16em;color:#69d7e8;font-weight:700}
+h1{font-size:clamp(28px,8vw,42px);margin:7px 0}
+p{color:#b4cad8;line-height:1.55}
+canvas{width:100%;height:auto;aspect-ratio:1.55;display:block;border-radius:18px;border:1px solid #3aa8b7;background:#061b29}
+.actions{display:grid;gap:10px;margin-top:15px}
+button{border:1px solid #4bc5d2;border-radius:13px;padding:14px 12px;color:#fff;font-size:15px;font-weight:700;background:#148998}
+button.secondary{background:#193c51;border-color:#376679}
+#note{font-size:12px;color:#7f9eae;min-height:20px}
+</style>
+</head>
+<body>
+<main>
+<small>VERITY  /  AQUARIUM PROJECT</small>
+<h1>Fish Friend</h1>
+<p>Две светящиеся рыбки приплыли к тебе. Нажми на аквариум, чтобы покормить их, а затем сохрани их в этом браузере.</p>
+<canvas id="tank" width="900" height="580" aria-label="Анимированный аквариум Fish Friend"></canvas>
+<div class="actions">
+<button id="save">Сохранить рыбок в этом браузере</button>
+<button class="secondary" id="app">Открыть в приложении Fish Friend</button>
+<button class="secondary" id="share">Поделиться этой рыбкой</button>
+</div>
+<p id="note">Рыбки плавают. Они будут помнить этот браузер после сохранения.</p>
+<p style="font-size:11px">В браузере аквариум работает как отдельная веб-страница. Для автоматической передачи с удалением у отправителя используйте Bluetooth-режим в приложении на обоих телефонах.</p>
+</main>
+<script>
+(() => {
+  const canvas=document.getElementById('tank'), ctx=canvas.getContext('2d');
+  const note=document.getElementById('note');
+  let mood=0, feed=0, happyUntil=0, start=performance.now();
+  let fish={token:Math.floor(Math.random()*2147483647)+1,species:0};
+  const qs=new URLSearchParams(location.search).get('fish');
+  if(qs){
+    try{
+      let s=qs.replace(/-/g,'+').replace(/_/g,'/');
+      while(s.length%4)s+='=';
+      const parts=atob(s).split('|');
+      const t=parseInt(parts[0],10), sp=parseInt(parts[1],10);
+      if(Number.isFinite(t)&&t!==0)fish={token:t,species:Number.isFinite(sp)?sp:0};
+    }catch(e){note.textContent='Не удалось разобрать ссылку, но аквариум всё равно можно посмотреть.';}
+  }else{
+    try{const saved=JSON.parse(localStorage.getItem('fishfriend_pair')||'null');if(saved&&saved.token)fish=saved;}catch(e){}
+  }
+  function roundRect(x,y,w,h,r,fill,stroke){
+    ctx.beginPath();ctx.roundRect(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.stroke()}
+  }
+  function fishDraw(x,y,scale,color,phase,m){
+    ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+    let wag=Math.sin(phase*2.5)*7;
+    ctx.shadowColor=color;ctx.shadowBlur=22;
+    ctx.fillStyle=color+'33';ctx.strokeStyle=color;ctx.lineWidth=4;ctx.lineJoin='round';
+    ctx.beginPath();ctx.moveTo(24,0);ctx.lineTo(51+wag,-19);ctx.quadraticCurveTo(45+wag,0,51+wag,19);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-41,0);ctx.quadraticCurveTo(-26,-20,5,-16);ctx.quadraticCurveTo(30,-14,38,0);ctx.quadraticCurveTo(24,16,3,15);ctx.quadraticCurveTo(-27,17,-41,0);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-2,-14);ctx.quadraticCurveTo(9,-31,22,-16);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(1,14);ctx.quadraticCurveTo(12,28,21,14);ctx.stroke();
+    ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-27,-3,3.8,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#08202a';ctx.beginPath();ctx.arc(-27,-3,1.8,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=color;ctx.lineWidth=2;
+    for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(4+i*8,0,8,-1.2,1.2);ctx.stroke()}
+    ctx.fillStyle=m===2?'#ff82b4':color;ctx.font='bold 20px system-ui';ctx.textAlign='center';
+    if(m===1)ctx.fillText('···',4,-27);
+    else if(m===2)ctx.fillText('♥',5,-29);
+    else if(m===3)ctx.fillText('Zz',8,-27);
+    else if(m===4)ctx.fillText('◦',8,-27);
+    else if(m===5)ctx.fillText('!',7,-27);
+    else if(m===6)ctx.fillText('?',7,-27);
+    ctx.restore();
+  }
+  function draw(now){
+    const t=(now-start)/1000,w=canvas.width,h=canvas.height;
+    ctx.clearRect(0,0,w,h);
+    const grad=ctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#082c40');grad.addColorStop(1,'#061a28');
+    roundRect(0,0,w,h,34,grad,'#4bd6e5');
+    ctx.fillStyle='#103a4b';ctx.fillRect(5,150,w-10,h-160);
+    ctx.strokeStyle='#4bcedd66';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(25,150);ctx.quadraticCurveTo(150,142+Math.sin(t)*5,275,150);ctx.quadraticCurveTo(400,158+Math.cos(t*1.1)*5,525,150);ctx.quadraticCurveTo(700,142+Math.sin(t*.8)*4,875,150);ctx.stroke();
+    for(let i=0;i<18;i++){
+      const x=20+(i*53)%(w-40), y=h-30-((t*32+i*31)%(h*.68));
+      ctx.strokeStyle='#6be9ee88';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,4+(i%3)*2,0,Math.PI*2);ctx.stroke();
+    }
+    for(let i=0;i<5;i++){
+      const x=55+i*180, base=h-35, ht=55+(i%3)*22, sway=Math.sin(t*1.5+i)*11;
+      ctx.strokeStyle=i%2?'#4ce6a0':'#34cf91';ctx.lineWidth=7;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(x,base);ctx.quadraticCurveTo(x-sway,base-ht*.5,x+sway*.5,base-ht);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x+sway*.2,base-ht*.5);ctx.quadraticCurveTo(x+24,base-ht*.68,x+30,base-ht*.48);ctx.stroke();
+    }
+    const m=now<happyUntil?2:Math.floor(t/10)%7;
+    fishDraw(245+(Math.sin(t*.58)*125),310+Math.sin(t*1.8)*20,2.1,'#25def2',t,m);
+    fishDraw(610+(Math.sin(t*.48+1.3)*95),395+Math.sin(t*1.5+1)*16,1.52,'#ff914b',t*1.2,(m+2)%7);
+    ctx.fillStyle='#d5fbff';ctx.font='bold 18px system-ui';ctx.textAlign='left';ctx.fillText('FISH FRIEND  •  '+feed+' feedings',28,42);
+    requestAnimationFrame(draw);
+  }
+  canvas.addEventListener('pointerdown',()=>{feed++;happyUntil=performance.now()+3500;note.textContent='Рыбки радуются! Кормлений: '+feed;});
+  document.getElementById('save').addEventListener('click',()=>{
+    try{localStorage.setItem('fishfriend_pair',JSON.stringify(fish));note.textContent='Сохранено в этом браузере.';}
+    catch(e){note.textContent='Браузер запретил локальное сохранение.';}
+  });
+  document.getElementById('app').addEventListener('click',()=>{
+    location.href='fishfriend://import?token='+encodeURIComponent(fish.token)+'&species='+encodeURIComponent(fish.species);
+  });
+  document.getElementById('share').addEventListener('click',async()=>{
+    const u=new URL(location.href);u.searchParams.set('fish',btoa(fish.token+'|'+fish.species+'|fish-friend').replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_'));
+    try{if(navigator.share)await navigator.share({title:'Fish Friend',text:'Мои рыбки приплыли к тебе!',url:u.toString()});else{await navigator.clipboard.writeText(u.toString());note.textContent='Ссылка скопирована.';}}
+    catch(e){note.textContent='Ссылку можно скопировать из адресной строки.';}
+  });
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
