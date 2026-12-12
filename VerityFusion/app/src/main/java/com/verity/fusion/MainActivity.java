@@ -311,9 +311,11 @@ public final class MainActivity extends Activity {
         addLabel(body, "Быстрый доступ", 13, true);
         addCardRow(body, "▦", "Приложения", "Все Android-приложения", () -> showAppDrawer(""),
                 "◉", "iOS-библиотека", "Импорт IPA и поддерживаемые игры", this::showIosLibrary);
-        addCardRow(body, "", "App Store · веб", "Официальная страница Apple", this::openAppleStorePage,
+        addCardRow(body, "", "App Store", "Каталог мини-приложений виртуального iPhone", () -> openIOS18App("appstore"),
                 "⌘", "Verity Assistant", "Голос, команды и AI API", this::showAssistant);
-        addCard(body, "▣", "iOS 18 · виртуальная среда", "Открыть отдельную iOS-подобную среду Verity", this::openIOS18Simulator);
+        addCard(body, "▣", "Открыть виртуальный iPhone", "Рабочий стол iOS 18 и встроенные приложения", this::openIOS18Simulator);
+        addLabel(body, "Приложения iPhone · виртуальная среда", 13, true);
+        addIOSAppsGrid(body);
         addCardRow(body, "◌", "Пункт управления", "Сеть, звук, экран", this::showControlCenter,
                 "⚙", "Настройки Fusion", "Стиль, главный экран, ключ AI", this::showSettings);
         addCardRow(body, "▤", "Папки", "Группы приложений", this::showFolders,
@@ -592,8 +594,8 @@ public final class MainActivity extends Activity {
         LinearLayout body = verticalBody(addScroll(page));
 
         addCard(body, "＋", "Добавить IPA", "Выбрать файл .ipa через системный проводник", this::pickIpa);
-        addCard(body, "", "App Store · веб", "Сайт Apple; не устанавливает iOS-приложения на Android", this::openAppleStorePage);
-        addCard(body, "▣", "iOS 18 · виртуальная среда", "Открыть визуальную среду iOS 18", this::openIOS18Simulator);
+        addCard(body, "", "App Store · виртуальный", "Каталог мини-приложений внутри симулятора", () -> openIOS18App("appstore"));
+        addCard(body, "▣", "Виртуальный iPhone", "Открыть рабочий стол iOS 18", this::openIOS18Simulator);
         addCard(body, "▧", "iOS Game Hub", "Запустить совместимый движок touchHLE для старых IPA", this::openIosEngine);
         addLabel(body, "Мои IPA-файлы", 13, true);
         JSONArray items = getIpaItems();
@@ -659,17 +661,66 @@ public final class MainActivity extends Activity {
     }
 
     private void openIOS18Simulator() {
+        openIOS18App("home");
+    }
+
+    private void openIOS18App(String appId) {
         try {
             Intent launch = getPackageManager().getLaunchIntentForPackage(IOS18_SIMULATOR_PACKAGE);
             if (launch == null) throw new ActivityNotFoundException();
+            launch.putExtra("verity_ios_app_id", appId);
             startActivity(launch);
         } catch (Exception e) {
             new AlertDialog.Builder(this)
                     .setTitle("Нужна виртуальная среда iOS 18")
-                    .setMessage("Это отдельное приложение-симулятор интерфейса iOS, а не оригинальная прошивка Apple. Его можно собрать из Verity через GitHub Actions. В нём доступны визуальные экраны и демонстрационные функции, но не запускаются настоящие IPA и App Store.")
-                    .setPositiveButton("Открыть сборку", (d, w) -> openUrl("https://github.com/wwuyh631i95g-gif/Verity/actions/workflows/build-ios18-android14.yml"))
+                    .setMessage("Установи отдельный APK «iOS 18 Simulator» из сборки Verity. После установки значки App Store, Safari, Фото, Заметки и другие будут открывать соответствующие экраны виртуального iPhone. Это симулятор интерфейса: настоящий Apple App Store и современные IPA на Android не запускаются.")
+                    .setPositiveButton("Открыть APK-сборку", (d, w) -> openUrl("https://github.com/wwuyh631i95g-gif/Verity/actions/workflows/build-ios18-android14.yml"))
                     .setNegativeButton("Закрыть", null)
                     .show();
+        }
+    }
+
+    private void addIOSAppsGrid(LinearLayout parent) {
+        String[][] apps = {
+                {"A", "App Store", "appstore"},
+                {"🧭", "Safari", "safari"},
+                {"🌈", "Фото", "photos"},
+                {"📝", "Заметки", "notes"},
+                {"🗺️", "Карты", "maps"},
+                {"☀️", "Погода", "weather"},
+                {"⏱️", "Часы", "clock"},
+                {"⚙️", "Настройки", "settings"},
+                {"💬", "Сообщения", "messages"},
+                {"📅", "Календарь", "calendar"},
+                {"🧮", "Калькулятор", "calculator"},
+                {"🎮", "Game Center", "gamecenter"}
+        };
+        for (int start = 0; start < apps.length; start += 4) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.TOP);
+            for (int i = start; i < Math.min(start + 4, apps.length); i++) {
+                final String appId = apps[i][2];
+                LinearLayout tile = new LinearLayout(this);
+                tile.setGravity(Gravity.CENTER);
+                tile.setOrientation(LinearLayout.VERTICAL);
+                tile.setPadding(dp(2), dp(6), dp(2), dp(5));
+                TextView glyph = text(apps[i][0], 24, TEXT, true);
+                glyph.setGravity(Gravity.CENTER);
+                glyph.setBackground(glass(17, 160));
+                tile.addView(glyph, new LinearLayout.LayoutParams(dp(54), dp(54)));
+                TextView caption = text(apps[i][1], 9, TEXT, true);
+                caption.setGravity(Gravity.CENTER);
+                caption.setMaxLines(1);
+                caption.setEllipsize(TextUtils.TruncateAt.END);
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, dp(23));
+                cp.topMargin = dp(3);
+                tile.addView(caption, cp);
+                tile.setOnClickListener(v -> openIOS18App(appId));
+                row.addView(tile, new LinearLayout.LayoutParams(0, dp(89), 1f));
+            }
+            int blanks = 4 - Math.min(4, apps.length - start);
+            for (int i = 0; i < blanks; i++) row.addView(new View(this), new LinearLayout.LayoutParams(0, dp(89), 1f));
+            parent.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
     }
 
@@ -691,7 +742,7 @@ public final class MainActivity extends Activity {
     }
 
     private void openAppleStorePage() {
-        openUrl("https://www.apple.com/app-store/");
+        openIOS18App("appstore");
     }
 
     private void showFirmwarePage() {
