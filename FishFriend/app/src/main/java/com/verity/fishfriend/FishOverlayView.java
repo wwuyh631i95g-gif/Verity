@@ -20,6 +20,8 @@ final class FishOverlayView extends View {
     private long lastFrame = 0L;
     private final float density;
     private int foodCount = 0;
+    private long replenishTransferAt = 0L;
+    private boolean pendingTransfer = false;
 
     FishOverlayView(Context context) {
         super(context);
@@ -38,6 +40,33 @@ final class FishOverlayView extends View {
         fish.add(new Fish(-dp(100), h * 0.34f, dp(245), 0.92f, 0xFF25DDF1, 0));
         fish.add(new Fish(w + dp(100), h * 0.58f, dp(305), 0.78f, 0xFFFF914B, 1));
         fish.add(new Fish(-dp(170), h * 0.76f, dp(205), 0.63f, 0xFF25DDF1, 2));
+        if (pendingTransfer) {
+            pendingTransfer = false;
+            beginTransferSwim();
+        }
+    }
+
+    void beginTransferSwim() {
+        if (fish.isEmpty()) {
+            pendingTransfer = true;
+            return;
+        }
+        Fish chosen = null;
+        for (Fish candidate : fish) {
+            if (!candidate.transfering && !candidate.departed) {
+                chosen = candidate;
+                break;
+            }
+        }
+        if (chosen == null) return;
+        food.clear();
+        chosen.transfering = true;
+        chosen.direction = 1;
+        chosen.speed = dp(640);
+        chosen.baseY = getHeight() * 0.44f;
+        chosen.y = chosen.baseY;
+        chosen.phase = 0f;
+        invalidate();
     }
 
     void dropFood(float x, float y) {
@@ -76,15 +105,31 @@ final class FishOverlayView extends View {
         for (int i = 0; i < fish.size(); i++) {
             Fish f = fish.get(i);
             updateFish(f, dt, w, h, elapsed, now);
+            if (f.departed) {
+                fish.remove(i--);
+                replenishTransferAt = now + 1300L;
+                continue;
+            }
+            if (f.transfering) drawTransferTrail(canvas, f, elapsed);
             int mood = now < f.happyUntil ? 2 : (int) ((elapsed / 7600L + f.moodOffset) % 7L);
             FishArt.drawFish(canvas, paint, f.x, f.y, f.scale, f.color,
                     mood, elapsed * 0.0016f + i, f.direction > 0);
+        }
+        if (replenishTransferAt > 0L && now >= replenishTransferAt) {
+            fish.add(new Fish(-dp(120), h * 0.44f, dp(255), 0.82f, 0xFF25DDF1, 0));
+            replenishTransferAt = 0L;
         }
         drawFood(canvas);
         postInvalidateDelayed(16L);
     }
 
     private void updateFish(Fish f, float dt, float w, float h, long elapsed, long now) {
+        if (f.transfering) {
+            f.x += dp(640) * dt;
+            f.y = f.baseY + (float) Math.sin(elapsed * 0.0040f) * dp(10);
+            if (f.x > w + dp(190)) f.departed = true;
+            return;
+        }
         Food target = nearestFood(f);
         if (target != null) {
             float dx = target.x - f.x;
@@ -111,6 +156,19 @@ final class FishOverlayView extends View {
             f.x = w + dp(160);
             f.phase += 1.2f;
         }
+    }
+
+    private void drawTransferTrail(Canvas canvas, Fish f, long elapsed) {
+        paint.setStyle(Paint.Style.STROKE);
+        for (int i = 0; i < 4; i++) {
+            float drift = (float) Math.sin(elapsed * 0.006f + i) * dp(5);
+            paint.setStrokeWidth(dp(1.7f));
+            paint.setColor(0xAA6DECF4);
+            paint.setShadowLayer(dp(8), 0f, 0f, 0xFF35DCEB);
+            canvas.drawCircle(f.x - dp(34 + i * 22), f.y + drift, dp(5 + (i % 2) * 2), paint);
+        }
+        paint.clearShadowLayer();
+        paint.setStyle(Paint.Style.FILL);
     }
 
     private Food nearestFood(Fish f) {
@@ -184,6 +242,8 @@ final class FishOverlayView extends View {
         float x, y, baseY, speed, scale, phase;
         int color, direction, moodOffset;
         long happyUntil;
+        boolean transfering;
+        boolean departed;
         Fish(float x, float y, float speed, float scale, int color, int offset) {
             this.x=x; this.y=y; this.baseY=y; this.speed=speed; this.scale=scale;
             this.color=color; this.direction=offset == 1 ? -1 : 1;
