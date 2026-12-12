@@ -169,7 +169,7 @@ final class LanFishTransfer {
 
     private void queryRemote(String name, InetAddress host, int port) {
         io.execute(() -> {
-            try (Socket socket = new Socket(host, port)) {
+            try (Socket socket = new Socket()) {
                 socket.connect(new java.net.InetSocketAddress(host, port), TIMEOUT_MS);
                 socket.setSoTimeout(TIMEOUT_MS);
                 BufferedWriter out = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
