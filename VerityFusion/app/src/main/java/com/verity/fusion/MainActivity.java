@@ -577,7 +577,7 @@ public final class MainActivity extends Activity {
         search.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { render.run(); }
-            @Override public void afterTextChanged(CharSequence s) {}
+            @Override public void afterTextChanged(Editable s) {}
         });
         render.run();
         setContentViewAnimated(root);
