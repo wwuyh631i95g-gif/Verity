@@ -471,8 +471,14 @@ public final class GameView extends View {
     }
     private void teleportMob(Mob m) {
         Random r=new Random(m.mood*31L+m.id*113L+seed);float oldX=m.x,oldY=m.y;
-        for(int n=0;n<8;n++){int x=Math.max(2,Math.min(WORLD_W-3,(int)(playerX/TS)+r.nextInt(15)-7));int y=surface[x]*TS-38;
-            if(y>0&&blockAtWorld(x*TS,y+42)==AIR){m.x=x*TS;m.y=y;break;}}
+        for(int n=0;n<12;n++) {
+            int x=Math.max(2,Math.min(WORLD_W-3,(int)(playerX/TS)+r.nextInt(19)-9));
+            if(dimension==DIM_END&&surface[x]>=WORLD_H-3)continue;
+            int y=surface[x]*TS-48;
+            boolean bodyClear=blockAtWorld(x*TS+12,y+18)==AIR&&blockAtWorld(x*TS+12,y+43)==AIR;
+            boolean floorBelow=blockAtWorld(x*TS+12,y+48)!=AIR;
+            if(y>0&&bodyClear&&floorBelow){m.x=x*TS;m.y=y;break;}
+        }
         m.teleported=true;spawnSparkles(oldX,oldY,0xffbd83ff);spawnSparkles(m.x,m.y,0xffbd83ff);
     }
     private void fireAtPlayer(Mob m,int type,float speed,int damage) {
