@@ -22,7 +22,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Toast;
 
-public final class FishOverlayService extends Service implements LanFishTransfer.Listener {
+public final class FishOverlayService extends Service {
     public static final String ACTION_SHOW = "com.verity.fishfriend.SHOW";
     public static final String ACTION_STOP = "com.verity.fishfriend.STOP";
     public static final String ACTION_FEED_MODE = "com.verity.fishfriend.FEED_MODE";
@@ -38,15 +38,11 @@ public final class FishOverlayService extends Service implements LanFishTransfer
     private WindowManager.LayoutParams fishParams;
     private WindowManager.LayoutParams controlParams;
     private WindowManager.LayoutParams captureParams;
-    private WindowManager.LayoutParams offerParams;
 
     private FishOverlayView fishView;
     private ControlPillView controlView;
     private FoodTouchView foodTouchView;
-    private OfferPillView offerView;
 
-    private LanFishTransfer lanTransfer;
-    private LanFishTransfer.Offer pendingOffer;
     private boolean feedingMode = false;
     private boolean started = false;
     private int density;
@@ -87,7 +83,6 @@ public final class FishOverlayService extends Service implements LanFishTransfer
             started = true;
             addFishOverlay();
             addControlPill();
-            startLanDiscovery();
         }
         return START_STICKY;
     }
@@ -179,30 +174,6 @@ public final class FishOverlayService extends Service implements LanFishTransfer
         bringControlsToFront();
     }
 
-    private void addOfferPill() {
-        if (offerView != null || pendingOffer == null || !canDraw()) return;
-        offerView = new OfferPillView();
-        offerParams = new WindowManager.LayoutParams(
-                dp(164), dp(48),
-                Build.VERSION.SDK_INT >= 26
-                        ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                        : WindowManager.LayoutParams.TYPE_PHONE,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                android.graphics.PixelFormat.TRANSLUCENT);
-        offerParams.gravity = Gravity.BOTTOM | Gravity.START;
-        offerParams.x = dp(15);
-        offerParams.y = dp(30);
-        addViewSafe(offerView, offerParams);
-        bringControlsToFront();
-    }
-
-    private void removeOfferPill() {
-        removeViewSafe(offerView);
-        offerView = null;
-    }
-
     private void addFoodTouchWindow() {
         if (foodTouchView != null || !canDraw()) return;
         foodTouchView = new FoodTouchView();
@@ -248,10 +219,6 @@ public final class FishOverlayService extends Service implements LanFishTransfer
             removeViewSafe(controlView);
             addViewSafe(controlView, controlParams);
         }
-        if (offerView != null && offerParams != null) {
-            removeViewSafe(offerView);
-            addViewSafe(offerView, offerParams);
-        }
     }
 
     private void dropFood(float x, float y) {
@@ -274,73 +241,6 @@ public final class FishOverlayService extends Service implements LanFishTransfer
         }
     }
 
-    private void startLanDiscovery() {
-        if (lanTransfer != null) return;
-        lanTransfer = new LanFishTransfer(this, this);
-        lanTransfer.start();
-    }
-
-    @Override public int getOwnedFishToken() {
-        if (prefs().getBoolean("fish_alive", true)) return prefs().getInt("fish_token", 0);
-        return prefs().getInt("extra_token", 0);
-    }
-
-    @Override public int getFishSpecies() {
-        return prefs().getInt("fish_species", 0);
-    }
-
-    @Override public void onOffer(LanFishTransfer.Offer offer) {
-        if (offer == null) return;
-        int primary = prefs().getInt("fish_token", 0);
-        int extra = prefs().getInt("extra_token", 0);
-        if (offer.token == primary || offer.token == extra || offer.token == 0) return;
-        if (pendingOffer != null && pendingOffer.token == offer.token) return;
-        pendingOffer = offer;
-        addOfferPill();
-        broadcastStatus("В этой Wi-Fi-сети найдены рыбки соседа. Нажми «Забрать» на экране, чтобы принять.");
-    }
-
-    @Override public void onFishSent(int token) {
-        SharedPreferences.Editor edit = prefs().edit();
-        if (prefs().getBoolean("fish_alive", true) && prefs().getInt("fish_token", 0) == token) {
-            edit.putBoolean("fish_alive", false);
-        } else if (prefs().getInt("extra_token", 0) == token) {
-            edit.putInt("extra_token", 0);
-        }
-        edit.apply();
-        if (fishView != null) fishView.invalidate();
-        broadcastStatus("Рыбки переплыли на соседний телефон по Wi-Fi.");
-    }
-
-    @Override public void onStatus(String message) {
-        broadcastStatus(message);
-    }
-
-    private void acceptPendingOffer() {
-        if (pendingOffer == null || lanTransfer == null) return;
-        LanFishTransfer.Offer offer = pendingOffer;
-        if (offerView != null) offerView.setBusy(true);
-        lanTransfer.accept(offer, success -> {
-            if (success) {
-                if (prefs().getBoolean("fish_alive", true)) {
-                    prefs().edit().putInt("extra_token", offer.token)
-                            .putInt("fish_species", offer.species).apply();
-                } else {
-                    prefs().edit().putBoolean("fish_alive", true)
-                            .putInt("fish_token", offer.token)
-                            .putInt("fish_species", offer.species).apply();
-                }
-                pendingOffer = null;
-                removeOfferPill();
-                if (fishView != null) fishView.addTransferredFish();
-                broadcastStatus("Новые рыбки приплыли в твой аквариум!");
-            } else {
-                if (offerView != null) offerView.setBusy(false);
-                broadcastStatus("Передача не завершилась. Телефоны должны быть в одной Wi-Fi-сети.");
-            }
-        });
-    }
-
     private void broadcastStatus(String message) {
         Intent status = new Intent(ACTION_STATUS);
         status.setPackage(getPackageName());
@@ -351,16 +251,11 @@ public final class FishOverlayService extends Service implements LanFishTransfer
     @Override public void onDestroy() {
         feedingMode = false;
         removeFoodTouchWindow();
-        removeOfferPill();
         removeViewSafe(controlView);
         controlView = null;
         removeViewSafe(fishView);
         fishView = null;
         prefs().edit().putBoolean("overlay_active", false).apply();
-        if (lanTransfer != null) {
-            lanTransfer.stop();
-            lanTransfer = null;
-        }
         super.onDestroy();
     }
 
@@ -403,46 +298,6 @@ public final class FishOverlayService extends Service implements LanFishTransfer
                 } else {
                     toggleFeedingMode();
                 }
-                performClick();
-                return true;
-            }
-            return true;
-        }
-
-        @Override public boolean performClick() {
-            super.performClick();
-            return true;
-        }
-    }
-
-    private final class OfferPillView extends View {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private boolean busy = false;
-        OfferPillView() { super(FishOverlayService.this); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
-        void setBusy(boolean value) { busy = value; invalidate(); }
-
-        @Override protected void onDraw(Canvas canvas) {
-            float w = getWidth(), h = getHeight();
-            p.setStyle(Paint.Style.FILL);
-            p.setColor(0xF0237D63);
-            p.setShadowLayer(dp(9), 0, dp(3), 0x99000000);
-            canvas.drawRoundRect(new RectF(1, 1, w - 1, h - 1), h / 2f, h / 2f, p);
-            p.clearShadowLayer();
-            p.setColor(0xFFBDFBE1);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(dp(1));
-            canvas.drawRoundRect(new RectF(1, 1, w - 1, h - 1), h / 2f, h / 2f, p);
-            p.setStyle(Paint.Style.FILL);
-            p.setTextAlign(Paint.Align.CENTER);
-            p.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-            p.setTextSize(dp(13));
-            p.setColor(Color.WHITE);
-            canvas.drawText(busy ? "Переплывают…" : "Забрать рыбок", w / 2f, h * 0.62f, p);
-        }
-
-        @Override public boolean onTouchEvent(MotionEvent event) {
-            if (event.getAction() == MotionEvent.ACTION_UP && !busy) {
-                acceptPendingOffer();
                 performClick();
                 return true;
             }
