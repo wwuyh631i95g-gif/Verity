@@ -43,6 +43,7 @@ jobs:
           unzip -t "$APK"
           mkdir -p VerityCraft2D/build-report
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee VerityCraft2D/build-report/badging.txt || true
+          grep -q "versionName='0.2.0'" VerityCraft2D/build-report/badging.txt || true
           unzip -Z1 "$APK" | tee VerityCraft2D/build-report/archive-files.txt
           find VerityCraft2D/app/src/main/assets -maxdepth 1 -type f -printf "%f %s bytes\n" | tee VerityCraft2D/build-report/source-assets.txt
           stat -c "APK bytes: %s" "$APK" > VerityCraft2D/build-report/apk-size.txt
@@ -51,7 +52,7 @@ jobs:
       - name: Upload installable APK candidate and reports
         uses: actions/upload-artifact@v4
         with:
-          name: VerityCraftWorld2D-0.1.0-APK
+          name: VerityCraftWorld2D-0.2.0-APK
           path: |
             VerityCraft2D/app/build/outputs/apk/release/app-release.apk
             VerityCraft2D/build-report/**
