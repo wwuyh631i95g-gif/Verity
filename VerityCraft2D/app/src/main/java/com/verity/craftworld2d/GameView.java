@@ -96,7 +96,7 @@ public final class GameView extends View {
     }
 
     private void loadArt() {
-        try (InputStream a=getContext().getAssets().open("mobs.png");
+        try (InputStream a=getContext().getAssets().open("mobs.webp");
              InputStream b=getContext().getAssets().open("blocks_simple.png");
              InputStream d=getContext().getAssets().open("blocks_advanced.png")) {
             BitmapFactory.Options o=new BitmapFactory.Options(); o.inScaled=false;
