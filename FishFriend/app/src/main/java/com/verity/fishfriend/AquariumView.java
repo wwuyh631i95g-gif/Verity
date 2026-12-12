@@ -41,12 +41,14 @@ final class AquariumView extends View {
         }
 
         float range = Math.max(30f, w - 190f);
-        float x1 = 56f + (float) ((elapsed * 0.025f) % range);
-        float x2 = 86f + (float) ((elapsed * 0.018f + range * 0.58f) % range);
-        float y1 = h * 0.48f + (float) Math.sin(elapsed * 0.0022) * 8f;
-        float y2 = h * 0.67f + (float) Math.sin(elapsed * 0.0017 + 1.6) * 6f;
-        boolean right1 = ((elapsed / 5500L) % 2L) == 1L;
-        boolean right2 = !right1;
+        float p1 = (float) ((elapsed * 0.20f) % (range * 2f));
+        float p2 = (float) ((elapsed * 0.26f + range * 0.73f) % (range * 2f));
+        boolean right1 = p1 < range;
+        boolean right2 = p2 < range;
+        float x1 = 56f + (right1 ? p1 : range * 2f - p1);
+        float x2 = 70f + (right2 ? p2 : range * 2f - p2);
+        float y1 = h * 0.48f + (float) Math.sin(elapsed * 0.0032) * 8f;
+        float y2 = h * 0.67f + (float) Math.sin(elapsed * 0.0028 + 1.6) * 6f;
         int extraToken = getContext().getSharedPreferences("fishfriend", Context.MODE_PRIVATE).getInt("extra_token", 0);
         float pairScale = extraToken == 0 ? 1f : 0.72f;
         FishArt.drawFish(canvas, paint, x1, y1, Math.min(1f, w / 350f) * pairScale, 0xFF25DDF1, mood, elapsed * 0.001f, right1);
