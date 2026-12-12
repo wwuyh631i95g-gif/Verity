@@ -73,6 +73,7 @@ public final class FishOverlayService extends Service {
     private AdvertiseCallback advertiseCallback;
     private boolean nearbyEnabled = false;
     private boolean ackMode = false;
+    private int ackToken = 0;
     private long ackExpiresAt = 0L;
     private int lastOfferToken = 0;
     private int offerHits = 0;
@@ -94,7 +95,7 @@ public final class FishOverlayService extends Service {
             return START_NOT_STICKY;
         }
         if (ACTION_RELEASE.equals(action)) {
-            getPrefs().edit().putBoolean("fish_alive", false).apply();
+            getPrefs().edit().putBoolean("fish_alive", false).putInt("extra_token", 0).apply();
             ackMode = false;
             stopAdvertising();
             refreshTank();
@@ -110,6 +111,7 @@ public final class FishOverlayService extends Service {
         }
         if (ACTION_NEARBY.equals(action)) {
             nearbyEnabled = true;
+            getPrefs().edit().putBoolean("nearby_active", true).apply();
             startAsForeground(true);
             startNearbyTransfer();
         }
@@ -165,6 +167,7 @@ public final class FishOverlayService extends Service {
             }
             return;
         }
+        getPrefs().edit().putBoolean("overlay_active", true).apply();
         tankView = new MiniTankView(this);
         tankParams = new WindowManager.LayoutParams(
                 dp(202), dp(128),
@@ -190,6 +193,7 @@ public final class FishOverlayService extends Service {
         if (tankView != null) {
             try { windowManager.removeView(tankView); } catch (Exception ignored) { }
             tankView = null;
+            getPrefs().edit().putBoolean("overlay_active", false).apply();
         }
     }
 
@@ -210,14 +214,18 @@ public final class FishOverlayService extends Service {
 
     private void acceptFish(int token, int species) {
         if (token == 0) return;
-        getPrefs().edit()
-                .putBoolean("fish_alive", true)
-                .putInt("fish_token", token)
-                .putInt("fish_species", Math.max(0, species))
-                .putInt("hunger", 8)
-                .putLong("last_received", System.currentTimeMillis())
-                .apply();
+        boolean alreadyHasFish = getPrefs().getBoolean("fish_alive", true);
+        int ownToken = getPrefs().getInt("fish_token", 0);
+        android.content.SharedPreferences.Editor edit = getPrefs().edit();
+        if (alreadyHasFish && ownToken != token) {
+            edit.putInt("extra_token", token);
+        } else {
+            edit.putBoolean("fish_alive", true).putInt("fish_token", token)
+                    .putInt("fish_species", Math.max(0, species));
+        }
+        edit.putInt("hunger", 8).putLong("last_received", System.currentTimeMillis()).apply();
 
+        ackToken = token;
         ackMode = true;
         ackExpiresAt = System.currentTimeMillis() + 26000L;
         startAdvertising();
@@ -314,19 +322,32 @@ public final class FishOverlayService extends Service {
         if (token == 0) return;
 
         if (mode == 2) {
+            boolean removed = false;
             boolean mine = getPrefs().getBoolean("fish_alive", true);
             int myToken = getPrefs().getInt("fish_token", 0);
+            int extraToken = getPrefs().getInt("extra_token", 0);
+            android.content.SharedPreferences.Editor edit = getPrefs().edit();
             if (mine && myToken == token) {
-                getPrefs().edit().putBoolean("fish_alive", false).apply();
+                edit.putBoolean("fish_alive", false);
+                removed = true;
+            } else if (extraToken != 0 && extraToken == token) {
+                edit.putInt("extra_token", 0);
+                removed = true;
+            }
+            if (removed) {
+                edit.apply();
                 ackMode = false;
                 stopAdvertising();
                 refreshTank();
-                broadcastStatus("Передача завершена: соседний телефон принял рыбок.");
+                broadcastStatus("Передача завершена: соседний телефон подтвердил приём рыбок.");
             }
             return;
         }
 
-        if (mode != 1 || getPrefs().getBoolean("fish_alive", true)) return;
+        if (mode != 1) return;
+        int localToken = getPrefs().getInt("fish_token", 0);
+        int extraToken = getPrefs().getInt("extra_token", 0);
+        if ((getPrefs().getBoolean("fish_alive", true) && localToken == token) || extraToken == token) return;
         long now = System.currentTimeMillis();
         if (lastOfferToken != token || now - lastOfferAt > 3200L) {
             lastOfferToken = token;
@@ -352,16 +373,16 @@ public final class FishOverlayService extends Service {
         byte[] packet = null;
         if (ackMode && System.currentTimeMillis() < ackExpiresAt) {
             packet = ByteBuffer.allocate(5).put((byte) 2)
-                    .putInt(getPrefs().getInt("fish_token", 0)).array();
-        } else if (getPrefs().getBoolean("fish_alive", true)) {
-            int token = getPrefs().getInt("fish_token", 0);
-            if (token == 0) {
-                token = new java.util.Random().nextInt();
-                getPrefs().edit().putInt("fish_token", token).apply();
+                    .putInt(ackToken).array();
+        } else {
+            int token = getPrefs().getBoolean("fish_alive", true)
+                    ? getPrefs().getInt("fish_token", 0)
+                    : getPrefs().getInt("extra_token", 0);
+            if (token != 0) {
+                packet = ByteBuffer.allocate(7).put((byte) 1).putInt(token)
+                        .put((byte) getPrefs().getInt("fish_species", 0))
+                        .put((byte) 0).array();
             }
-            packet = ByteBuffer.allocate(7).put((byte) 1).putInt(token)
-                    .put((byte) getPrefs().getInt("fish_species", 0))
-                    .put((byte) 0).array();
         }
         if (packet == null) {
             stopAdvertising();
@@ -429,6 +450,7 @@ public final class FishOverlayService extends Service {
         stopScanning();
         stopAdvertising();
         nearbyEnabled = false;
+        getPrefs().edit().putBoolean("nearby_active", false).putBoolean("overlay_active", false).apply();
         super.onDestroy();
     }
 
@@ -466,8 +488,14 @@ public final class FishOverlayService extends Service {
             if (getPrefs().getBoolean("fish_alive", true)) {
                 int mood = System.currentTimeMillis() < happyUntil ? 2 : (int) ((time / 9000L) % 7L);
                 float y = h * 0.53f + (float) Math.sin(time * 0.0024) * 4f;
-                FishArt.drawFish(canvas, p, w * 0.46f, y, 0.58f, 0xFF25DDF1, mood, time * 0.0016f, false);
-                FishArt.drawFish(canvas, p, w * 0.72f, y + 19f, 0.43f, 0xFFFF914B, (mood + 2) % 7, time * 0.0019f, true);
+                int extra = getPrefs().getInt("extra_token", 0);
+                float pairScale = extra == 0 ? 1f : 0.74f;
+                FishArt.drawFish(canvas, p, w * (extra == 0 ? 0.46f : 0.34f), y - (extra == 0 ? 0 : 7f), 0.58f * pairScale, 0xFF25DDF1, mood, time * 0.0016f, false);
+                FishArt.drawFish(canvas, p, w * (extra == 0 ? 0.72f : 0.49f), y + 19f, 0.43f * pairScale, 0xFFFF914B, (mood + 2) % 7, time * 0.0019f, true);
+                if (extra != 0) {
+                    FishArt.drawFish(canvas, p, w * 0.73f, y - 2f, 0.34f, 0xFF25DDF1, (mood + 2) % 7, time * 0.0012f, true);
+                    FishArt.drawFish(canvas, p, w * 0.88f, y + 23f, 0.25f, 0xFFFF914B, mood, time * 0.0018f, false);
+                }
             } else {
                 p.setTextAlign(Paint.Align.CENTER);
                 p.setTextSize(10f);
