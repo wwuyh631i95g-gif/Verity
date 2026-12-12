@@ -33,32 +33,39 @@ jobs:
           gradle-version: "8.9"
       - name: Build release APK
         run: gradle -p VerityCraft2D --no-daemon --stacktrace clean assembleRelease
-      - name: Verify installable APK
+      - name: Record APK and art inventory
         shell: bash
         run: |
           set -euo pipefail
           APK="VerityCraft2D/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           unzip -t "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee VerityCraft2D/build-report-badging.txt
-          grep -q "com.verity.craftworld2d" VerityCraft2D/build-report-badging.txt
-          find VerityCraft2D/app/src/main/assets -type f -maxdepth 1 -printf "%f %s bytes\n" || true
-          unzip -l "$APK" | tee VerityCraft2D/build-report-archive.txt
           mkdir -p VerityCraft2D/build-report
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" > VerityCraft2D/build-report/badging.txt
+          grep -q "com.verity.craftworld2d" VerityCraft2D/build-report/badging.txt
+          unzip -Z1 "$APK" > VerityCraft2D/build-report/archive-files.txt
+          find VerityCraft2D/app/src/main/assets -type f -maxdepth 1 -printf "%f %s bytes\n" > VerityCraft2D/build-report/source-assets.txt
           stat -c "APK bytes: %s" "$APK" > VerityCraft2D/build-report/apk-size.txt
           sha256sum "$APK" >> VerityCraft2D/build-report/apk-size.txt
           cat VerityCraft2D/build-report/apk-size.txt
-      - name: Upload installable APK
+          cat VerityCraft2D/build-report/source-assets.txt
+          cat VerityCraft2D/build-report/archive-files.txt
+      - name: Upload installable APK candidate and reports
         uses: actions/upload-artifact@v4
         with:
           name: VerityCraftWorld2D-0.1.0-APK
           path: |
             VerityCraft2D/app/build/outputs/apk/release/app-release.apk
-            VerityCraft2D/build-report/apk-size.txt
-            VerityCraft2D/build-report-badging.txt
-            VerityCraft2D/build-report-archive.txt
+            VerityCraft2D/build-report/**
           if-no-files-found: error
           retention-days: 30
+      - name: Check packaged user artwork
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -E '^assets/mobs\.webp$' VerityCraft2D/build-report/archive-files.txt
+          grep -E '^assets/blocks_simple\.png$' VerityCraft2D/build-report/archive-files.txt
+          grep -E '^assets/blocks_advanced\.png$' VerityCraft2D/build-report/archive-files.txt
       - name: Android 14 install and launch test
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
