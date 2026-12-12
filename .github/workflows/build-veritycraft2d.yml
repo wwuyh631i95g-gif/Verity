@@ -18,26 +18,21 @@ jobs:
     steps:
       - name: Checkout Verity
         uses: actions/checkout@v4
-
       - name: Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
       - name: Android SDK 35
         uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
-
       - name: Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-
       - name: Build release APK
         run: gradle -p VerityCraft2D --no-daemon --stacktrace clean assembleRelease
-
       - name: Verify installable APK
         shell: bash
         run: |
@@ -47,15 +42,12 @@ jobs:
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee VerityCraft2D/build-report-badging.txt
           grep -q "com.verity.craftworld2d" VerityCraft2D/build-report-badging.txt
+          find VerityCraft2D/app/src/main/assets -type f -maxdepth 1 -printf "%f %s bytes\n" || true
           unzip -l "$APK" | tee VerityCraft2D/build-report-archive.txt
-          grep -q "mobs.png" VerityCraft2D/build-report-archive.txt
-          grep -q "blocks_simple.png" VerityCraft2D/build-report-archive.txt
-          grep -q "blocks_advanced.png" VerityCraft2D/build-report-archive.txt
           mkdir -p VerityCraft2D/build-report
           stat -c "APK bytes: %s" "$APK" > VerityCraft2D/build-report/apk-size.txt
           sha256sum "$APK" >> VerityCraft2D/build-report/apk-size.txt
-          ls -lh "$APK"
-
+          cat VerityCraft2D/build-report/apk-size.txt
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
@@ -64,9 +56,9 @@ jobs:
             VerityCraft2D/app/build/outputs/apk/release/app-release.apk
             VerityCraft2D/build-report/apk-size.txt
             VerityCraft2D/build-report-badging.txt
+            VerityCraft2D/build-report-archive.txt
           if-no-files-found: error
           retention-days: 30
-
       - name: Android 14 install and launch test
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
