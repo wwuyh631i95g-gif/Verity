@@ -27,6 +27,7 @@ public final class FishOverlayService extends Service {
     public static final String ACTION_STOP = "com.verity.fishfriend.STOP";
     public static final String ACTION_FEED_MODE = "com.verity.fishfriend.FEED_MODE";
     public static final String ACTION_FEED = "com.verity.fishfriend.FEED";
+    public static final String ACTION_TRANSFER = "com.verity.fishfriend.TRANSFER";
     public static final String ACTION_STATUS = "com.verity.fishfriend.STATUS";
     public static final String EXTRA_STATUS = "status";
 
@@ -75,6 +76,21 @@ public final class FishOverlayService extends Service {
         if (ACTION_FEED.equals(action)) {
             dropFood(getResources().getDisplayMetrics().widthPixels * 0.5f,
                     getResources().getDisplayMetrics().heightPixels * 0.55f);
+            return START_STICKY;
+        }
+        if (ACTION_TRANSFER.equals(action)) {
+            startAsForeground();
+            if (!started) {
+                started = true;
+                addFishOverlay();
+                addControlPill();
+            }
+            if (fishView != null) {
+                fishView.beginTransferSwim();
+                broadcastStatus("Одна рыбка уплывает к другу. Остальные продолжают плавать.");
+            } else {
+                broadcastStatus("Не удалось запустить анимацию передачи: проверь разрешение поверх окон.");
+            }
             return START_STICKY;
         }
 
