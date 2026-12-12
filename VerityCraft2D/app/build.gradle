@@ -25,6 +25,7 @@ android {
             versionNameSuffix "-debug"
         }
         release {
+            signingConfig signingConfigs.debug
             minifyEnabled false
         }
     }
