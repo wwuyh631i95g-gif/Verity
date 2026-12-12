@@ -34,6 +34,7 @@ jobs:
       - name: Build release APK
         run: gradle -p VerityCraft2D --no-daemon --stacktrace clean assembleRelease
       - name: Record APK and art inventory
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
