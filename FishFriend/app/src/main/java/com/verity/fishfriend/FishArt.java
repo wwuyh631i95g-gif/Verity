@@ -88,7 +88,7 @@ final class FishArt {
         c.save();
         float bob = (float) Math.sin(phase * 2.4f) * 2.1f;
         c.translate(x, y + bob);
-        c.scale(scale, scale);
+        c.scale(faceRight ? -scale : scale, scale);
 
         boolean orange = neon == 0xFFFF914B;
         String face;
