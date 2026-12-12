@@ -27,13 +27,17 @@ import java.util.Random;
  * No code or art is copied from the repository's older Minecraft projects.
  */
 public final class GameView extends View {
-    private static final int WORLD_W = 320, WORLD_H = 52, TS = 32;
+    private static final int WORLD_W = 320, WORLD_H = 52, TS = 32, MOB_TOTAL = 84;
+    private static final int DIM_OVERWORLD=0, DIM_NETHER=1, DIM_END=2;
     private static final int AIR=0, GRASS=1, DIRT=2, STONE=3, DEEP=4, SAND=5,
-            WATER=6, WOOD=7, LEAVES=8, BRICK=9, LAVA=10, ORE=11, ICE=12;
-    private static final int[] TILE_FOR_BLOCK = {0,0,0,2,3,1,4,7,0,5,6,2,4};
-    private static final int MOB_TOTAL = 84;
+            WATER=6, WOOD=7, LEAVES=8, BRICK=9, LAVA=10, ORE=11, ICE=12,
+            NETHERRACK=13, SOUL_SAND=14, END_STONE=15, OBSIDIAN=16, PORTAL=17, BEDROCK=18;
+    private static final int[] HOTBAR={GRASS,DIRT,STONE,SAND,WOOD,BRICK};
+    private static final String[] BLOCK_NAMES={"Воздух","Трава","Земля","Камень","Скала","Песок",
+            "Вода","Дерево","Листва","Кирпич","Лава","Руда","Лёд","Незерак","Песок душ",
+            "Камень Края","Обсидиан","Портал","Бедрок"};
 
-    private final Paint p = new Paint();
+    private final Paint p = new Paint();    private final Paint p = new Paint();
     private final Paint ui = new Paint();
     private final Paint art = new Paint();
     private final SharedPreferences prefs;
@@ -42,6 +46,7 @@ public final class GameView extends View {
     private final int[] biome = new int[WORLD_W];
     private final ArrayList<Mob> mobs = new ArrayList<>();
     private final ArrayList<Particle> particles = new ArrayList<>();
+    private final ArrayList<Projectile> projectiles = new ArrayList<>();
     private Bitmap mobAtlas, simpleAtlas, advancedAtlas;
     private final Rect src = new Rect();
     private final Rect dst = new Rect();
@@ -49,36 +54,53 @@ public final class GameView extends View {
     private float playerX, playerY, vx, vy, cameraX, cameraY;
     private float health=20, hunger=20, exp=0;
     private boolean grounded, facingRight=true;
-    private boolean leftHeld, rightHeld, jumpHeld, digHeld, placeHeld, hitHeld;
-    private boolean settingsOpen, inventoryOpen, advanced=true, paused=false;
+    private boolean leftHeld, rightHeld, jumpHeld, jumpWasDown, digHeld, placeHeld, hitHeld;
+    private boolean settingsOpen, inventoryOpen, worldMenuOpen, helpOpen, advanced=true, paused=false;
+    private int dimension=DIM_OVERWORLD;
     private int selected=1, dayTick=0, mineClock=0, hitClock=0, saveClock=0;
-    private int[] counts = new int[13];
+    private int[] counts = new int[19];
     private long lastFrame=0, elapsed=0, seed=928374L;
-    private float joyX=0, joyY=0;
     private int worldChanges=0;
     private String toast="";
     private long toastUntil=0;
+    private float swing=0, playerWalk=0, portalPulse=0;
+    private float dragonHealth=100;
 
-    private final RectF jumpRect=new RectF(), digRect=new RectF(), placeRect=new RectF(),
-            hitRect=new RectF(), settingsRect=new RectF(), invRect=new RectF();
+    private final RectF leftRect=new RectF(), rightRect=new RectF(), jumpRect=new RectF(),
+            digRect=new RectF(), placeRect=new RectF(), hitRect=new RectF(),
+            settingsRect=new RectF(), invRect=new RectF(), worldRect=new RectF(), helpRect=new RectF();
     private float vw=1, vh=1;
 
+    private enum MobRole {
+        BLAZE, GHAST, PIGLIN, HOGLIN, MAGMA_CUBE, ENDERMAN, CREEPER, SKELETON,
+        SPIDER, SLIME, SHULKER, WARDEN, DRAGON, PHANTOM, RAVAGER, GUARDIAN,
+        WITCH, ZOMBIE, DROWNED, SILVERFISH, GOLEM, SNOW_GOLEM, VILLAGER,
+        ALLAY, GOAT, BEE, BAT, FROG, PUFFERFISH, SQUID, FISH, DOLPHIN,
+        TURTLE, HORSE, COW, PIG, SHEEP, CHICKEN, WOLF, CAT, FOX, CAMEL,
+        LLAMA, PARROT, POLAR_BEAR, RABBIT, AXOLOTL, PASSIVE
+    }
     private static final class Mob {
         int id;
         float x,y,vx,vy;
-        int direction=1, mood;
-        float phase;
-        boolean onGround;
+        int direction=1, mood, hp=3;
+        float phase, animTime, attackTimer, charge;
+        boolean onGround, alive=true, teleported;
         Mob(int id,float x,float y,Random r) {
             this.id=id; this.x=x; this.y=y; phase=r.nextFloat()*6.28f; mood=r.nextInt(240);
-            direction=r.nextBoolean()?1:-1;
         }
     }
     private static final class Particle {
         float x,y,vx,vy,life;
-        int color;
+        int color, size=3;
         Particle(float x,float y,float vx,float vy,int c) {
             this.x=x;this.y=y;this.vx=vx;this.vy=vy;life=1;color=c;
+        }
+    }
+    private static final class Projectile {
+        float x,y,vx,vy,life=3,phase;
+        int type,damage;
+        Projectile(float x,float y,float vx,float vy,int type,int damage) {
+            this.x=x;this.y=y;this.vx=vx;this.vy=vy;this.type=type;this.damage=damage;
         }
     }
 
