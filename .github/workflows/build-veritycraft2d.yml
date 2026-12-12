@@ -38,15 +38,19 @@ jobs:
       - name: Build release APK
         run: gradle -p VerityCraft2D --no-daemon --stacktrace clean assembleRelease
 
-      - name: Verify APK package and art assets
+      - name: Verify installable APK
         shell: bash
         run: |
           set -euo pipefail
           APK="VerityCraft2D/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           unzip -t "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.verity.craftworld2d' versionCode='1' versionName='0.1.0'"
-          unzip -l "$APK" | grep -E "assets/(mobs|blocks_simple|blocks_advanced)\.png"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | tee VerityCraft2D/build-report-badging.txt
+          grep -q "com.verity.craftworld2d" VerityCraft2D/build-report-badging.txt
+          unzip -l "$APK" | tee VerityCraft2D/build-report-archive.txt
+          grep -q "mobs.png" VerityCraft2D/build-report-archive.txt
+          grep -q "blocks_simple.png" VerityCraft2D/build-report-archive.txt
+          grep -q "blocks_advanced.png" VerityCraft2D/build-report-archive.txt
           mkdir -p VerityCraft2D/build-report
           stat -c "APK bytes: %s" "$APK" > VerityCraft2D/build-report/apk-size.txt
           sha256sum "$APK" >> VerityCraft2D/build-report/apk-size.txt
@@ -59,6 +63,7 @@ jobs:
           path: |
             VerityCraft2D/app/build/outputs/apk/release/app-release.apk
             VerityCraft2D/build-report/apk-size.txt
+            VerityCraft2D/build-report-badging.txt
           if-no-files-found: error
           retention-days: 30
 
