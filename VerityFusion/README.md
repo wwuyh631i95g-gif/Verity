@@ -14,6 +14,7 @@ Verity Fusion is a glass-style Android home launcher for Android 8.0+ (minSdk 26
 - iOS library for importing and cataloguing IPA document references through Android's file picker.
 - IPA hand-off to the existing separate Verity iOS Game Hub package (app.verity.iosgamehub), when installed.
 - App Store tile opens Apple's public App Store web page only.
+- A dedicated iOS 18 virtual-environment entry can launch the separate `com.virtual.ios18.simulator` app built by the repository workflow, or link to its build when it is not installed.
 - IPSW file selection and a note of the selected file. IPSW does not boot iOS on Android.
 - Control-center-style panel that hands Wi-Fi, Bluetooth, sound, display and notification settings to Android. A media-volume slider changes the media stream volume.
 - Verity Assistant with voice-to-text via the installed Android speech-recognition service, local commands and optional OpenRouter chat.
@@ -23,7 +24,7 @@ Verity Fusion is a glass-style Android home launcher for Android 8.0+ (minSdk 26
 
 ## iOS compatibility boundary
 
-This project does **not** contain Apple's iOS firmware, a running iOS kernel, Apple's App Store app or the iOS app-signing services. A normal Android launcher cannot install or boot an IPSW image. The iOS bridge relies on the separate Verity iOS Game Hub / touchHLE build already present in this repository. touchHLE only supports a subset of early 32-bit iPhone OS 2.x–4.0.x applications, and imported IPA files must be decrypted. Modern App Store applications, current iOS games and 64-bit IPA files are not supported. The bridge opens compatible IPA references in the Game Hub if that companion is installed; otherwise the app links to the repository's Game Hub build workflow.
+This project does **not** contain Apple's iOS firmware, a running iOS kernel, Apple's App Store app or the iOS app-signing services. The companion iOS 18 project in this repository is a visual/interaction simulator written for Android; it is not a virtual machine running Apple code and does not provide genuine iOS system services. A normal Android launcher cannot install or boot an IPSW image. The iOS bridge relies on the separate Verity iOS Game Hub / touchHLE build already present in this repository. touchHLE only supports a subset of early 32-bit iPhone OS 2.x–4.0.x applications, and imported IPA files must be decrypted. Modern App Store applications, current iOS games and 64-bit IPA files are not supported. The bridge opens compatible IPA references in the Game Hub if that companion is installed; otherwise the app links to the repository's Game Hub build workflow.
 
 ## Permissions and privacy
 
