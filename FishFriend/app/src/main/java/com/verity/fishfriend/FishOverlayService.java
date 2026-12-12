@@ -266,6 +266,8 @@ public final class FishOverlayService extends Service {
                 broadcastStatus("На этом устройстве Bluetooth LE не поддерживает передачу.");
                 return;
             }
+            nearbyEnabled = true;
+            getPrefs().edit().putBoolean("nearby_active", true).apply();
             startScanning();
             startAdvertising();
             broadcastStatus("Поиск соседнего аквариума включён. Поднеси телефоны близко друг к другу.");
