@@ -74,7 +74,7 @@ public final class MainActivity extends Activity {
         TextView title = text("Fish Friend", 32, Color.WHITE, true);
         title.setPadding(0, dp(5), 0, dp(2));
         root.addView(title);
-        root.addView(text("Твои светящиеся рыбки теперь плавают прямо поверх телефона.", 14, 0xFFB8CADB, false));
+        root.addView(text("Твои светящиеся рыбки плавают поверх телефона и могут отправляться друзьям.", 14, 0xFFB8CADB, false));
 
         LinearLayout previewCard = card();
         addText(previewCard, "АКВАРИУМ", 10, 0xFF85DCE8, true);
@@ -82,13 +82,13 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams aquariumLp = new LinearLayout.LayoutParams(-1, dp(218));
         aquariumLp.topMargin = dp(10);
         previewCard.addView(aquariumView, aquariumLp);
-        addText(previewCard, "В окошке предпросмотра рыбки плавают быстрее, меняют направление, реагируют на корм. Их символический неоновый стиль и водоросли сохранены.", 12, 0xFFB5C9DA, false);
+        addText(previewCard, "Рыбки быстро плавают, меняют настроение, реагируют на корм. Неоновый символьный стиль, пузырьки и водоросли сохранены.", 12, 0xFFB5C9DA, false);
         root.addView(previewCard, top(17));
 
         LinearLayout overlayCard = card();
         addText(overlayCard, "01  /  РЫБКИ ПОВЕРХ ВСЕХ ПРИЛОЖЕНИЙ", 10, 0xFF85DCE8, true);
         addText(overlayCard, "Рыбки свободно проплывают через весь экран. В обычном режиме их окно не забирает нажатия: можно пользоваться любым приложением, нажимать кнопки и печатать.", 13, 0xFFB8CADB, false);
-        addText(overlayCard, "В углу появляется маленькая кнопка «Кормить». Только она принимает нажатия.", 12, 0xFF9DB9C8, false);
+        addText(overlayCard, "Разрешение Android на показ поверх окон понадобится только для этого режима.", 12, 0xFF9DB9C8, false);
         Button show = actionButton("Показать рыбок поверх приложений", 0xFF19AFC0);
         show.setOnClickListener(v -> showOverlay());
         overlayCard.addView(show, top(12));
@@ -102,30 +102,30 @@ public final class MainActivity extends Activity {
 
         LinearLayout feedCard = card();
         addText(feedCard, "02  /  РЕЖИМ КОРМЛЕНИЯ", 10, 0xFF85DCE8, true);
-        addText(feedCard, "Нажми «Кормить» на плавающей кнопке — режим включится. Теперь каждое касание экрана бросает корм из символов ·  *  ⁕. Рыбки быстро подплывают к нему. Нажатия в приложениях временно не проходят, чтобы корм не нажимал на кнопки под ним.", 13, 0xFFB8CADB, false);
-        addText(feedCard, "Нажми ту же кнопку ещё раз — надпись изменится на «Не кормить», режим выключится, и касания снова будут проходить в приложения.", 12, 0xFF9DB9C8, false);
+        addText(feedCard, "Нажми «Кормить» на плавающей кнопке — касания экрана будут бросать корм из символов ·  *  ⁕. Рыбки быстро подплывают к нему. Нажми «Не кормить», чтобы вернуть касания приложениям.", 13, 0xFFB8CADB, false);
         root.addView(feedCard, top(12));
 
         LinearLayout transferCard = card();
-        addText(transferCard, "03  /  ОТПРАВИТЬ РЫБКУ НА ЛЮБОЙ ТЕЛЕФОН", 10, 0xFF85DCE8, true);
-        addText(transferCard, "Создаётся один автономный HTML-файл с анимированными рыбками. Его можно передать через системное меню Android — например, через Quick Share, если этот способ доступен на обоих устройствах. На телефоне получателя приложение Fish Friend не требуется.", 13, 0xFFB8CADB, false);
-        Button shareFish = actionButton("Передать рыбок на другой телефон", 0xFF168B73);
+        addText(transferCard, "03  /  ПЕРЕДАЧА ДРУГУ — ДАЖЕ ЧЕРЕЗ МОБИЛЬНЫЙ ИНТЕРНЕТ", 10, 0xFF85DCE8, true);
+        addText(transferCard, "Нажми кнопку отправки и выбери мессенджер, почту или Quick Share. Через Telegram, WhatsApp и другие интернет-приложения файл можно отправить через мобильную сеть — телефоны не обязаны быть в одной Wi-Fi-сети. Для передачи рядом можно выбрать Quick Share, если он доступен.", 13, 0xFFB8CADB, false);
+        Button shareFish = actionButton("Отправить рыбку другу", 0xFF168B73);
         shareFish.setOnClickListener(v -> shareFishCapsule());
         transferCard.addView(shareFish, top(12));
-        addText(transferCard, "Получателю нужно принять файл и открыть Fish-Friend.html в браузере. Внутри страницы можно включить плавающее окно PiP, если браузер его поддерживает. Это самое близкое к «рыбка переплыла на обычный телефон» без установки нашего приложения.", 12, 0xFF9DB9C8, false);
-        addText(transferCard, "Ограничение: без приложения на втором телефоне нельзя создать настоящий системный оверлей, управлять его касаниями или запретить владельцу закрыть окно. Это контролирует Android и сам пользователь телефона. Передаётся переносимая копия рыбки; исходная рыбка остаётся в Fish Friend на первом телефоне.", 11, 0xFFFFD18B, false);
+        addText(transferCard, "Во время отправки плавающий аквариум на твоём телефоне не останавливается. Одна рыбка эффектно уплывает за край, а остальные продолжают плавать. На телефоне друга рыбка начинает с красивого появления из-за края экрана.", 12, 0xFF9DB9C8, false);
+        addText(transferCard, "На телефоне друга нужно принять/открыть файл и нажать «Плавать поверх приложений» в браузере, если тот поддерживает PiP. Получатель может закрыть рыбку в любой момент. Fish Friend ему устанавливать не нужно.", 12, 0xFF9DB9C8, false);
+        addText(transferCard, "Полностью автоматическое появление без принятия файла и без нажатия на втором телефоне Android не разрешает. Для мобильного интернета дополнительные разрешения Fish Friend не нужны: сеть использует выбранный мессенджер.", 11, 0xFFFFD18B, false);
         root.addView(transferCard, top(12));
 
         LinearLayout ownerCard = card();
-        addText(ownerCard, "04  /  ТВОЙ ТЕЛЕФОН — ТВОИ РЫБКИ", 10, 0xFF85DCE8, true);
-        addText(ownerCard, "Выключить плавающих рыбок можно в любой момент кнопкой выше или крестиком рядом с «Кормить». На телефоне друга приложение и его владелец сохраняют собственный контроль.", 12, 0xFFB8CADB, false);
+        addText(ownerCard, "04  /  КОНТРОЛЬ ОСТАЁТСЯ У ВЛАДЕЛЬЦА", 10, 0xFF85DCE8, true);
+        addText(ownerCard, "Ты можешь выключить свои рыбки в любой момент. Друг тоже может закрыть свою рыбку или передать HTML-файл следующему человеку.", 12, 0xFFB8CADB, false);
         root.addView(ownerCard, top(12));
 
         statusView = text("Рыбки готовы к плаванию.", 12, 0xFF8EDFEA, false);
         statusView.setPadding(dp(5), dp(16), dp(5), dp(5));
         root.addView(statusView);
 
-        TextView footer = text("Fish Friend 1.2  •  Android 8+  •  Verity", 10, 0xFF648092, false);
+        TextView footer = text("Fish Friend 1.3  •  Android 8+  •  Verity", 10, 0xFF648092, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(14), 0, 0);
         root.addView(footer);
@@ -160,15 +160,29 @@ public final class MainActivity extends Activity {
             while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
             output.flush();
 
+            boolean overlayWasActive = prefs.getBoolean("overlay_active", false);
+            if (overlayWasActive) {
+                try {
+                    Intent departure = new Intent(this, FishOverlayService.class);
+                    departure.setAction(FishOverlayService.ACTION_TRANSFER);
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(departure);
+                    else startService(departure);
+                } catch (RuntimeException ignored) {
+                    // File sharing must still work if the overlay service cannot animate the departure.
+                }
+            }
+
             Uri uri = Uri.parse("content://" + getPackageName() + ".share/fish-friend.html");
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType("text/html");
             send.putExtra(Intent.EXTRA_STREAM, uri);
-            send.putExtra(Intent.EXTRA_SUBJECT, "Тебе передали рыбок Fish Friend");
+            send.putExtra(Intent.EXTRA_SUBJECT, "Тебе передали рыбку Fish Friend");
             send.setClipData(ClipData.newUri(getContentResolver(), "Fish Friend", uri));
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(send, "Передать рыбок на другой телефон"));
-            setStatus("Выбери Quick Share или другой способ отправки. Получателю приложение не нужно.");
+            startActivity(Intent.createChooser(send, "Отправить рыбку другу"));
+            setStatus(overlayWasActive
+                    ? "Рыбка уплывает! Выбери мессенджер для отправки через интернет или Quick Share рядом."
+                    : "Файл рыбки готов. Выбери мессенджер или Quick Share для передачи.");
         } catch (IOException | RuntimeException e) {
             setStatus("Не получилось создать или отправить файл рыбки: " + e.getMessage());
         }
