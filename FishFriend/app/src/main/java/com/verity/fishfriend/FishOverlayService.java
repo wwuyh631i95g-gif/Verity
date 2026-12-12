@@ -28,7 +28,6 @@ public final class FishOverlayService extends Service {
     public static final String ACTION_FEED_MODE = "com.verity.fishfriend.FEED_MODE";
     public static final String ACTION_FEED = "com.verity.fishfriend.FEED";
     public static final String ACTION_TRANSFER = "com.verity.fishfriend.TRANSFER";
-    public static final String ACTION_TRANSFER = "com.verity.fishfriend.TRANSFER";
     public static final String ACTION_STATUS = "com.verity.fishfriend.STATUS";
     public static final String EXTRA_STATUS = "status";
 
