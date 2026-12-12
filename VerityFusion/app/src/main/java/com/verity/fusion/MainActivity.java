@@ -76,6 +76,7 @@ public final class MainActivity extends Activity {
     private static final int PICK_IPSW = 7102;
     private static final int VOICE_INPUT = 7103;
     private static final String IOS_ENGINE_PACKAGE = "app.verity.iosgamehub";
+    private static final String IOS18_SIMULATOR_PACKAGE = "com.virtual.ios18.simulator";
     private static final String KEY_ALIAS = "verity_fusion_openrouter_key_v1";
     private static final int BG_A = Color.rgb(9, 17, 39);
     private static final int BG_B = Color.rgb(34, 48, 91);
@@ -312,6 +313,7 @@ public final class MainActivity extends Activity {
                 "◉", "iOS-библиотека", "Импорт IPA и поддерживаемые игры", this::showIosLibrary);
         addCardRow(body, "", "App Store · веб", "Официальная страница Apple", this::openAppleStorePage,
                 "⌘", "Verity Assistant", "Голос, команды и AI API", this::showAssistant);
+        addCard(body, "▣", "iOS 18 · виртуальная среда", "Открыть отдельную iOS-подобную среду Verity", this::openIOS18Simulator);
         addCardRow(body, "◌", "Пункт управления", "Сеть, звук, экран", this::showControlCenter,
                 "⚙", "Настройки Fusion", "Стиль, главный экран, ключ AI", this::showSettings);
         addCardRow(body, "▤", "Папки", "Группы приложений", this::showFolders,
@@ -591,7 +593,8 @@ public final class MainActivity extends Activity {
 
         addCard(body, "＋", "Добавить IPA", "Выбрать файл .ipa через системный проводник", this::pickIpa);
         addCard(body, "", "App Store · веб", "Сайт Apple; не устанавливает iOS-приложения на Android", this::openAppleStorePage);
-        addCard(body, "▧", "iOS Game Hub", "Запустить совместимый движок, если он установлен", this::openIosEngine);
+        addCard(body, "▣", "iOS 18 · виртуальная среда", "Открыть визуальную среду iOS 18", this::openIOS18Simulator);
+        addCard(body, "▧", "iOS Game Hub", "Запустить совместимый движок touchHLE для старых IPA", this::openIosEngine);
         addLabel(body, "Мои IPA-файлы", 13, true);
         JSONArray items = getIpaItems();
         if (items.length() == 0) addLabel(body, "Пока нет IPA. Добавь файл, которым ты имеешь право пользоваться.", 11, false);
@@ -652,6 +655,21 @@ public final class MainActivity extends Activity {
             showEngineInstallInfo();
         } catch (Exception e) {
             showEngineInstallInfo();
+        }
+    }
+
+    private void openIOS18Simulator() {
+        try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage(IOS18_SIMULATOR_PACKAGE);
+            if (launch == null) throw new ActivityNotFoundException();
+            startActivity(launch);
+        } catch (Exception e) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Нужна виртуальная среда iOS 18")
+                    .setMessage("Это отдельное приложение-симулятор интерфейса iOS, а не оригинальная прошивка Apple. Его можно собрать из Verity через GitHub Actions. В нём доступны визуальные экраны и демонстрационные функции, но не запускаются настоящие IPA и App Store.")
+                    .setPositiveButton("Открыть сборку", (d, w) -> openUrl("https://github.com/wwuyh631i95g-gif/Verity/actions/workflows/build-ios18-android14.yml"))
+                    .setNegativeButton("Закрыть", null)
+                    .show();
         }
     }
 
