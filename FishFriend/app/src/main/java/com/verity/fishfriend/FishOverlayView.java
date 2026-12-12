@@ -77,7 +77,7 @@ final class FishOverlayView extends View {
             Fish f = fish.get(i);
             updateFish(f, dt, w, h, elapsed, now);
             int mood = now < f.happyUntil ? 2 : (int) ((elapsed / 7600L + f.moodOffset) % 7L);
-            FishArt.drawFish(canvas, paint, f.x, f.y, f.scale * density, f.color,
+            FishArt.drawFish(canvas, paint, f.x, f.y, f.scale, f.color,
                     mood, elapsed * 0.0016f + i, f.direction > 0);
         }
         drawFood(canvas);
