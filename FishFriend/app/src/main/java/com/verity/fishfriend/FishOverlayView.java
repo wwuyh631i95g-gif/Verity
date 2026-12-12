@@ -22,8 +22,6 @@ final class FishOverlayView extends View {
     private int foodCount = 0;
     private long replenishTransferAt = 0L;
     private boolean pendingTransfer = false;
-    private long replenishTransferAt = 0L;
-    private boolean pendingTransfer = false;
 
     FishOverlayView(Context context) {
         super(context);
@@ -173,19 +171,6 @@ final class FishOverlayView extends View {
         paint.setStyle(Paint.Style.FILL);
     }
 
-    private void drawTransferTrail(Canvas canvas, Fish f, long elapsed) {
-        paint.setStyle(Paint.Style.STROKE);
-        for (int i = 0; i < 4; i++) {
-            float drift = (float) Math.sin(elapsed * 0.006f + i) * dp(5);
-            paint.setStrokeWidth(dp(1.7f));
-            paint.setColor(0xAA6DECF4);
-            paint.setShadowLayer(dp(8), 0f, 0f, 0xFF35DCEB);
-            canvas.drawCircle(f.x - dp(34 + i * 22), f.y + drift, dp(5 + (i % 2) * 2), paint);
-        }
-        paint.clearShadowLayer();
-        paint.setStyle(Paint.Style.FILL);
-    }
-
     private Food nearestFood(Fish f) {
         Food best = null;
         float bestD = Float.MAX_VALUE;
@@ -257,8 +242,6 @@ final class FishOverlayView extends View {
         float x, y, baseY, speed, scale, phase;
         int color, direction, moodOffset;
         long happyUntil;
-        boolean transfering;
-        boolean departed;
         boolean transfering;
         boolean departed;
         Fish(float x, float y, float speed, float scale, int color, int offset) {
