@@ -55,20 +55,10 @@ public class CodeLifeWallpaperService extends WallpaperService {
         public void onTouchEvent(MotionEvent event) {
             if (event.getAction() == MotionEvent.ACTION_DOWN
                     || event.getAction() == MotionEvent.ACTION_MOVE) {
-                SurfaceHolder holder = getSurfaceHolder();
-                Canvas canvas = null;
-                try {
-                    canvas = holder.lockCanvas();
-                    if (canvas != null) {
-                        renderer.setTouch(event.getX() / Math.max(1f, canvas.getWidth()),
-                                event.getY() / Math.max(1f, canvas.getHeight()), true);
-                    }
-                } catch (RuntimeException ignored) {
-                } finally {
-                    if (canvas != null) {
-                        try { holder.unlockCanvasAndPost(canvas); } catch (RuntimeException ignored) { }
-                    }
-                }
+                android.graphics.Rect frame = getSurfaceHolder().getSurfaceFrame();
+                renderer.setTouch(event.getX() / Math.max(1f, frame.width()),
+                        event.getY() / Math.max(1f, frame.height()), true);
+                if (visible) scheduleDraw();
             }
             super.onTouchEvent(event);
         }
