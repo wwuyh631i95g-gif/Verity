@@ -47,13 +47,12 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Verity-Fusion-1.0.0-Android-APK
+          name: Verity-Fusion-1.1.0-Android-APK
           path: VerityFusion/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Android 14 emulator smoke test
-        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
