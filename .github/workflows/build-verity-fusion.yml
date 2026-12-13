@@ -66,11 +66,14 @@ jobs:
             adb install -r "$APK"
             adb logcat -c
             adb shell am start -W -n com.verity.fusion/.MainActivity
-            sleep 7
+            sleep 5
             adb shell pidof com.verity.fusion >/dev/null
-            if adb logcat -d -t 3000 | grep -E "FATAL EXCEPTION|Process: com.verity.fusion"; then
-              echo "Verity Fusion crash detected"
+            adb shell am start -W -n com.verity.fusion/dev.ios18.simulator.IOS18Activity --es verity_ios_app_id appstore
+            sleep 8
+            adb shell pidof com.verity.fusion >/dev/null
+            if adb logcat -d -t 5000 | grep -E "FATAL EXCEPTION|Process: com.verity.fusion"; then
+              echo "Verity Fusion or embedded iOS simulator crash detected"
               exit 1
             fi
-            echo "Verity Fusion Android 14 launch test passed"
+            echo "Verity Fusion + embedded iOS simulator Android 14 launch test passed"
 
