@@ -76,7 +76,6 @@ public final class MainActivity extends Activity {
     private static final int PICK_IPSW = 7102;
     private static final int VOICE_INPUT = 7103;
     private static final String IOS_ENGINE_PACKAGE = "app.verity.iosgamehub";
-    private static final String IOS18_SIMULATOR_PACKAGE = "com.virtual.ios18.simulator";
     private static final String KEY_ALIAS = "verity_fusion_openrouter_key_v1";
     private static final int BG_A = Color.rgb(9, 17, 39);
     private static final int BG_B = Color.rgb(34, 48, 91);
@@ -290,7 +289,7 @@ public final class MainActivity extends Activity {
         body.addView(island, new LinearLayout.LayoutParams(-1, -2));
 
         addLabel(body, "Ваш телефон. Один стиль. Две библиотеки приложений.", 15, true);
-        addLabel(body, "Android-приложения запускаются Android. Поддерживаемые старые IPA передаются в iOS Game Hub.", 11, false);
+        addLabel(body, "Android-приложения запускаются Android. Встроенная среда iPhone работает внутри этого APK. Для отдельных старых IPA нужен touchHLE.", 11, false);
 
         EditText search = new EditText(this);
         search.setSingleLine(true);
@@ -310,7 +309,7 @@ public final class MainActivity extends Activity {
 
         addLabel(body, "Быстрый доступ", 13, true);
         addCardRow(body, "▦", "Приложения", "Все Android-приложения", () -> showAppDrawer(""),
-                "◉", "iOS-библиотека", "Импорт IPA и поддерживаемые игры", this::showIosLibrary);
+                "◉", "iOS-библиотека", "Старые совместимые IPA через touchHLE", this::showIosLibrary);
         addCardRow(body, "", "App Store", "Каталог мини-приложений виртуального iPhone", () -> openIOS18App("appstore"),
                 "⌘", "Verity Assistant", "Голос, команды и AI API", this::showAssistant);
         addCard(body, "▣", "Открыть виртуальный iPhone", "Рабочий стол iOS 18 и встроенные приложения", this::openIOS18Simulator);
@@ -665,19 +664,9 @@ public final class MainActivity extends Activity {
     }
 
     private void openIOS18App(String appId) {
-        try {
-            Intent launch = getPackageManager().getLaunchIntentForPackage(IOS18_SIMULATOR_PACKAGE);
-            if (launch == null) throw new ActivityNotFoundException();
-            launch.putExtra("verity_ios_app_id", appId);
-            startActivity(launch);
-        } catch (Exception e) {
-            new AlertDialog.Builder(this)
-                    .setTitle("Нужна виртуальная среда iOS 18")
-                    .setMessage("Установи отдельный APK «iOS 18 Simulator» из сборки Verity. После установки значки App Store, Safari, Фото, Заметки и другие будут открывать соответствующие экраны виртуального iPhone. Это симулятор интерфейса: настоящий Apple App Store и современные IPA на Android не запускаются.")
-                    .setPositiveButton("Открыть APK-сборку", (d, w) -> openUrl("https://github.com/wwuyh631i95g-gif/Verity/actions/workflows/build-ios18-android14.yml"))
-                    .setNegativeButton("Закрыть", null)
-                    .show();
-        }
+        Intent launch = new Intent(this, dev.ios18.simulator.IOS18Activity.class);
+        launch.putExtra("verity_ios_app_id", appId);
+        startActivity(launch);
     }
 
     private void addIOSAppsGrid(LinearLayout parent) {
