@@ -1,0 +1,12 @@
+{
+  "serialize_name": "VideoSkinVerity",
+  "localization_name": "VideoSkinVerity",
+  "skins": [
+    {
+      "localization_name": "FussyTulip",
+      "geometry": "geometry.humanoid.custom",
+      "texture": "fussy_tulip.png",
+      "type": "free"
+    }
+  ]
+}
