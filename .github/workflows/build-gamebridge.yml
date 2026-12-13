@@ -43,3 +43,5 @@ jobs:
           path: GameBridge/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+
+# Revalidated for GameBridge 1.0 Android build.
