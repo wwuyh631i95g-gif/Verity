@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
         window.setNavigationBarColor(Color.rgb(3, 6, 11));
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        selectedMode = getPreferences(MODE_PRIVATE).getInt("mode", CodeArtRenderer.MODE_EYE);
+        selectedMode = getSharedPreferences("CodeLifeSettings", MODE_PRIVATE).getInt("mode", CodeArtRenderer.MODE_EYE);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -151,7 +151,7 @@ public class MainActivity extends Activity {
 
     private void setMode(int mode) {
         selectedMode = Math.max(0, Math.min(MODES.length - 1, mode));
-        getPreferences(MODE_PRIVATE).edit().putInt("mode", selectedMode).apply();
+        getSharedPreferences("CodeLifeSettings", MODE_PRIVATE).edit().putInt("mode", selectedMode).apply();
         if (artView != null) artView.setMode(selectedMode);
         refreshModeButtons();
     }
