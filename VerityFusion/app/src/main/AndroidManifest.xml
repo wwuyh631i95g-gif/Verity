@@ -4,7 +4,6 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <queries>
-        <package android:name="com.virtual.ios18.simulator" />
         <package android:name="app.verity.iosgamehub" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -19,6 +18,12 @@
         android:icon="@drawable/verity_fusion_icon"
         android:supportsRtl="true"
         android:theme="@style/FusionTheme">
+        <activity
+            android:name="dev.ios18.simulator.IOS18Activity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
