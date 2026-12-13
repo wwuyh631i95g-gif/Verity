@@ -141,8 +141,12 @@ public class StickerCanvasView extends View {
 
         if (action == MotionEvent.ACTION_DOWN) {
             selected = findSticker(event.getX(), event.getY());
-            startSize = selected >= 0 ? stickers.get(selected).size : 0f;
-            startRotation = selected >= 0 ? stickers.get(selected).rotation : 0f;
+            if (selected < 0) {
+                invalidate();
+                return false;
+            }
+            startSize = stickers.get(selected).size;
+            startRotation = stickers.get(selected).rotation;
             invalidate();
             return true;
         }
