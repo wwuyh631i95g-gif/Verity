@@ -183,23 +183,25 @@ public final class MainActivity extends Activity {
     }
 
     private final CompoundButton.OnCheckedChangeListener masterListener =
-            (button, checked) -> {
-                if (checked && !Settings.canDrawOverlays(this)) {
-                    button.setOnCheckedChangeListener(null);
-                    button.setChecked(false);
-                    button.setOnCheckedChangeListener(masterListener);
-                    requestOverlayPermission();
-                    return;
-                }
-                preferences.edit().putBoolean("enabled", checked).apply();
-                if (checked) {
-                    startForegroundServiceCompat(new Intent(this, SnowOverlayService.class));
-                    Toast.makeText(this, "Снегопад включён ❄", Toast.LENGTH_SHORT).show();
-                } else {
-                    stopService(new Intent(this, SnowOverlayService.class));
-                }
-                updatePermissionStatus();
-            };
+            this::handleMasterChanged;
+
+    private void handleMasterChanged(CompoundButton button, boolean checked) {
+        if (checked && !Settings.canDrawOverlays(this)) {
+            button.setOnCheckedChangeListener(null);
+            button.setChecked(false);
+            button.setOnCheckedChangeListener(masterListener);
+            requestOverlayPermission();
+            return;
+        }
+        preferences.edit().putBoolean("enabled", checked).apply();
+        if (checked) {
+            startForegroundServiceCompat(new Intent(this, SnowOverlayService.class));
+            Toast.makeText(this, "Снегопад включён ❄", Toast.LENGTH_SHORT).show();
+        } else {
+            stopService(new Intent(this, SnowOverlayService.class));
+        }
+        updatePermissionStatus();
+    }
 
     private void addEffectSwitch(LinearLayout parent, String title, String key,
                                  boolean defaultValue, String explanation) {
@@ -313,7 +315,7 @@ public final class MainActivity extends Activity {
     private Button button(String value, boolean primary) {
         Button b = new Button(this);
         b.setText(value);
-        b.setTextAllCaps(false);
+        b.setTransformationMethod(null);
         b.setTextSize(14);
         b.setTextColor(white);
         b.setBackground(round(primary ? 0xff315c83 : 0xff303141,
