@@ -1,4 +1,4 @@
-# Verity Fusion 1.0.0
+# Verity Fusion 1.1.0
 
 Verity Fusion is a glass-style Android home launcher for Android 8.0+ (minSdk 26), with a unified visual library for Android apps and a limited bridge to the existing Verity iOS Game Hub.
 
