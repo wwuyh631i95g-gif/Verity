@@ -44,6 +44,8 @@ public final class SnowOverlayService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_STOP.equals(action)) {
+            getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE)
+                    .edit().putBoolean("enabled", false).apply();
             stopSelf();
             return START_NOT_STICKY;
         }

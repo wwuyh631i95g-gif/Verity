@@ -49,8 +49,12 @@ public final class MainActivity extends Activity {
         updatePermissionStatus();
         if (masterSwitch != null) {
             masterSwitch.setOnCheckedChangeListener(null);
-            masterSwitch.setChecked(preferences.getBoolean("enabled", false));
+            boolean shouldRun = preferences.getBoolean("enabled", false);
+            masterSwitch.setChecked(shouldRun);
             masterSwitch.setOnCheckedChangeListener(masterListener);
+            if (shouldRun && Settings.canDrawOverlays(this)) {
+                startForegroundServiceCompat(new Intent(this, SnowOverlayService.class));
+            }
         }
     }
 
