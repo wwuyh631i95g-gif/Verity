@@ -16,7 +16,7 @@ import java.util.Random;
 
 /** Offline falling-block game rendered with the face-free tile crops in tile_atlas.jpg. */
 public final class GameView extends View {
-    private static final int C = 10, R = 20, TILE = 56;
+    private static final int C = 10, ROWS = 20, TILE = 56;
     private static final int[][][] SHAPES = {
         {{1,1,1,1}}, {{1,1},{1,1}}, {{0,1,0},{1,1,1}},
         {{0,1,1},{1,1,0}}, {{1,1,0},{0,1,1}},
@@ -33,7 +33,7 @@ public final class GameView extends View {
     private final Rect source = new Rect();
     private final Random random = new Random();
     private final ToneGenerator sound = new ToneGenerator(AudioManager.STREAM_MUSIC, 35);
-    private final int[][] board = new int[R][C];
+    private final int[][] board = new int[ROWS][C];
     private final RectF[] controls = new RectF[5];
     private Bitmap atlas;
     private Piece current, next;
@@ -69,7 +69,7 @@ public final class GameView extends View {
     }
 
     private void newGame() {
-        for (int y = 0; y < R; y++) for (int x = 0; x < C; x++) board[y][x] = 0;
+        for (int y = 0; y < ROWS; y++) for (int x = 0; x < C; x++) board[y][x] = 0;
         score = 0; lines = 0; level = 1; gameOver = false;
         current = new Piece(random.nextInt(SHAPES.length));
         next = new Piece(random.nextInt(SHAPES.length));
@@ -98,9 +98,9 @@ public final class GameView extends View {
         p.setColor(0xFFB9C4DD); p.setTextSize(10);
         canvas.drawText("LINES  " + lines + "    LEVEL  " + level, 15, 91, p);
 
-        cell = Math.min((w - 34f) / C, (h - 225f) / R);
+        cell = Math.min((w - 34f) / C, (h - 225f) / ROWS);
         cell = Math.max(18f, Math.min(31f, cell));
-        boardW = cell * C; boardH = cell * R;
+        boardW = cell * C; boardH = cell * ROWS;
         boardX = (w - boardW) / 2f;
         boardY = 108f;
 
@@ -156,7 +156,7 @@ public final class GameView extends View {
         p.setStyle(Paint.Style.FILL); p.setColor(0xFF160D2C);
         canvas.drawRect(boardX, boardY, boardX + boardW, boardY + boardH, p);
 
-        for (int y = 0; y < R; y++) for (int x = 0; x < C; x++) {
+        for (int y = 0; y < ROWS; y++) for (int x = 0; x < C; x++) {
             float px = boardX + x * cell, py = boardY + y * cell;
             if (board[y][x] != 0) drawBlock(canvas, px, py, cell, board[y][x] - 1);
             else {
@@ -222,7 +222,7 @@ public final class GameView extends View {
         for (int y = 0; y < a.shape.length; y++) for (int x = 0; x < a.shape[y].length; x++)
             if (a.shape[y][x] != 0) {
                 int bx = px + x, by = py + y;
-                if (bx < 0 || bx >= C || by >= R) return false;
+                if (bx < 0 || bx >= C || by >= ROWS) return false;
                 if (by >= 0 && board[by][bx] != 0) return false;
             }
         return true;
@@ -240,11 +240,11 @@ public final class GameView extends View {
             if (current.shape[y][x] != 0) {
                 int by = current.y + y, bx = current.x + x;
                 if (by < 0) { gameOver = true; beep(ToneGenerator.TONE_CDMA_ABBR_ALERT); return; }
-                if (by < R && bx >= 0 && bx < C) board[by][bx] = current.type + 1;
+                if (by < ROWS && bx >= 0 && bx < C) board[by][bx] = current.type + 1;
             }
 
         int cleared = 0;
-        for (int y = R - 1; y >= 0; y--) {
+        for (int y = ROWS - 1; y >= 0; y--) {
             boolean full = true;
             for (int x = 0; x < C; x++) if (board[y][x] == 0) { full = false; break; }
             if (full) {
