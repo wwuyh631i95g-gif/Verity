@@ -21,7 +21,6 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.PlayerView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -342,6 +341,7 @@ public class MainActivity extends Activity {
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
         grid.setPadding(dp(12), dp(4), dp(12), dp(4));
+        AlertDialog[] dialogHolder = new AlertDialog[1];
 
         for (int row = 0; row < 2; row++) {
             LinearLayout line = new LinearLayout(this);
@@ -377,7 +377,6 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         }
 
-        AlertDialog[] dialogHolder = new AlertDialog[1];
         dialogHolder[0] = new AlertDialog.Builder(this)
                 .setTitle("Выбери оберег")
                 .setView(grid)
