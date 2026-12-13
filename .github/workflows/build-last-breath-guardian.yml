@@ -1,0 +1,38 @@
+name: Build Last Breath Guardian Bedrock Add-on
+
+on:
+  push:
+    branches:
+      - mod/last-breath-guardian
+    paths:
+      - 'MinecraftBedrock/LastBreathGuardian/**'
+      - '.github/workflows/build-last-breath-guardian.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Verity
+        uses: actions/checkout@v4
+
+      - name: Restore source bundle
+        run: |
+          cd MinecraftBedrock/LastBreathGuardian
+          cat source.tar.gz.b64.part-* | base64 --decode > source.tar.gz
+          tar -xzf source.tar.gz
+          rm source.tar.gz
+
+      - name: Build .mcaddon
+        run: python3 MinecraftBedrock/LastBreathGuardian/tools/build_mcaddon.py
+
+      - name: Upload Bedrock add-on
+        uses: actions/upload-artifact@v4
+        with:
+          name: LastBreathGuardian-Bedrock
+          path: MinecraftBedrock/LastBreathGuardian/LastBreathGuardian.mcaddon
+          if-no-files-found: error
+          compression-level: 0
