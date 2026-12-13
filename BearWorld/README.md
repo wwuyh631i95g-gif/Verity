@@ -1,22 +1,21 @@
-# Super Bear Adventure — Endless Original Maps (0.3.0)
+# BearWorld 0.2.0 — connected endless exploration
 
-Android 8.0+ endless exploration build based on the existing BearWorld project. It imports the supplied CheburekSBA ZIP pack and uses the original GLB scenes as repeating world sectors.
+Android 8.0+ 3D exploration prototype. It replaces the old narrow straight runner with a connected, open-ended grid of neighbouring terrain chunks. The player can travel north/south/east/west and the app creates nearby chunks while releasing distant ones.
 
-## Import
+## Included in 0.2.0
+- Five procedural zone styles: green valley, sand coast, snow valley, turtle village and big house.
+- Seam-overlapped terrain tiles and crossing paths so the neighbouring regions connect without boundary walls.
+- A closer follow camera with full 360-degree orbit.
+- Imported bear models are normalised to a fixed approximate height before placement.
+- Local collisions for trees, rocks, houses and imported map meshes; movement resolves X and Z separately so the character does not simply move through solid scenery.
+- GLB import still accepts the player's own model and map segments. Imported maps are fitted into the generated regions and their mesh bounds contribute simple solid collision boxes.
 
-1. Save super_bear_adventure_12.x.x_model_by_chebureksba.zip to the phone.
-2. Open SBA Endless Maps and press ИМПОРТ ZIP С КАРТАМИ.
-3. Select the ZIP. The app reads the bear GLB and loads map sectors as the player approaches them.
+## Controls
+- Left joystick: walk in every horizontal direction.
+- Drag the right side of the view: orbit camera around the bear.
+- Jump: jump.
+- Pause: stop or resume.
+- Load GLB: choose your bear and map segment files.
 
-The archive is an external import because this repository build pipeline cannot embed the chat attachment automatically. No network download is needed after the ZIP has been saved to the phone.
-
-## Included
-
-- Connected endless chunk grid. New sectors are generated around the player and distant sectors are released.
-- Original map GLBs are loaded lazily from the imported ZIP to limit memory use on mid-range phones.
-- Original bear model import and limb swing driven by the existing model node names.
-- Touch joystick, camera drag/turn, jump, pause, distance and coin counters.
-- Hub World GLB animation clips play when that location is loaded.
-- No replacement map is substituted after a successful archive import. A temporary scene is shown only before import.
-
-The supplied models are map/scene assets, not a complete original Super Bear Adventure game project. Most GLBs contain static geometry; only the Hub World file declares embedded animation clips. Player movement, jumping, sector streaming and collectible behavior are implemented in this app shell.
+## Important asset note
+The repository currently contains the procedural generator and GLB import path, but not the user's original Snow Valley / Turtle Village / Big House map GLB files. The five procedural regions are newly generated placeholders, not exact copies of those maps. Import the original map GLBs to use those exact locations in the connected chunk system. The app does not contain or redistribute Super Bear Adventure game files.

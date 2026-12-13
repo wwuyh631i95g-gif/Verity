@@ -1,6 +1,5 @@
 package dev.ios18.simulator
 
-import android.app.Activity
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -85,15 +84,6 @@ private val ios18Apps = listOf(
     IOS18App("appgallery", "Библиотека", "🗂️", Color(0xFF637A9A), "Утилиты"),
     IOS18App("siri", "Siri", "✨", Color(0xFF7668B9), "Утилиты"),
     IOS18App("focus", "Фокусирование", "🌙", Color(0xFF6677A6), "Утилиты")
-)
-
-private val verityStoreCatalog = listOf(
-    IOSMiniApp("verity_store_focus", "Фокус-таймер", "⏳", "Мини-приложение для спокойной работы", "Сеанс фокуса: 25 минут. Убери отвлекающие факторы и сосредоточься на одной задаче.", "Начать сеанс"),
-    IOSMiniApp("verity_store_tasks", "Мои задачи", "✅", "Небольшой список дел", "План на день: 1) выбрать важное дело; 2) разбить его на шаги; 3) отметить результат.", "Отметить выполнено"),
-    IOSMiniApp("verity_store_weather", "Погода+", "🌤️", "Карточка погоды в стиле iOS", "Демонстрационный прогноз: ясно, +21°. Данные не запрашиваются у погодного сервиса.", "Обновить карточку"),
-    IOSMiniApp("verity_store_shopping", "Покупки", "🛍️", "Заметка для похода в магазин", "Молоко • Хлеб • Фрукты • Вода. Это локальная памятка внутри симулятора.", "Отметить пункт"),
-    IOSMiniApp("verity_store_gallery", "Мини-галерея", "🖼️", "Локальная витрина изображений", "🌅   🌊   🌿   🌌\nКоллекция декоративных карточек симулятора.", "Открыть коллекцию"),
-    IOSMiniApp("verity_store_translate", "Переводчик", "🌐", "Небольшой языковой справочник", "Hello — Привет\nThank you — Спасибо\nGood morning — Доброе утро", "Показать фразу")
 )
 
 private fun miniAppsToJson(apps: List<IOSMiniApp>): String {
@@ -219,18 +209,6 @@ fun IOS18Experience() {
         wallpaper = prefs.getInt("wallpaper", 0)
         iconTint = prefs.getInt("iconTint", 0)
         miniAppsLoaded = true
-        val requestedApp = (context as? Activity)?.intent?.getStringExtra("verity_ios_app_id")
-        if (!requestedApp.isNullOrBlank()) {
-            when (requestedApp) {
-                "home" -> page = "home"
-                "appstore" -> page = "appstore"
-                "appgallery" -> page = "appgallery"
-                else -> {
-                    currentApp = requestedApp
-                    page = "app"
-                }
-            }
-        }
     }
 
     fun persistMiniApps() {
@@ -427,17 +405,8 @@ fun IOS18Experience() {
                                     repeat((4 - row.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
-                            if (miniApps.isNotEmpty()) {
-                                Text("Установленные мини-приложения", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                                    modifier = Modifier.padding(vertical = 6.dp))
-                            }
-                            miniApps.toList().chunked(4).forEach { row ->
-                                Row(Modifier.fillMaxWidth()) {
-                                    row.forEach { mini ->
-                                        IOSMiniAppIcon(mini, Modifier.weight(1f), largeIcons, showLabels) { openApp(mini.id) }
-                                    }
-                                    repeat((4 - row.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
-                                }
+                            miniApps.forEach { mini ->
+                                IOSMiniAppTile(mini, Modifier.fillMaxWidth().padding(vertical = 3.dp), onClick = { openApp(mini.id) })
                             }
                             IOSGlassCard(Color(0xAA19243A)) {
                                 Text("Советы iOS 18", color = Color.White, fontWeight = FontWeight.Bold)
@@ -1073,31 +1042,7 @@ fun IOS18Experience() {
                             // App Store is deliberately implemented as a local virtual marketplace, not as a real Apple service.
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 5.dp)) {
                                 Text("App Store", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Bold)
-                                Text("Каталог приложений для виртуального iPhone", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
-                                IOSGlassCard(cardColor) {
-                                    Text("Подборка Verity · установить в симулятор", color = mainText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                                    Text("Это локальные мини-приложения Verity, а не загрузки из настоящего Apple App Store.", color = secondaryText, fontSize = 10.sp)
-                                    verityStoreCatalog.forEach { app ->
-                                        val installed = miniApps.any { it.id == app.id }
-                                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(app.icon, fontSize = 27.sp)
-                                            Column(Modifier.weight(1f).padding(start = 9.dp)) {
-                                                Text(app.title, color = mainText, fontWeight = FontWeight.SemiBold)
-                                                Text(app.description, color = secondaryText, fontSize = 9.sp, maxLines = 2)
-                                            }
-                                            TextButton(onClick = {
-                                                if (installed) {
-                                                    openApp(app.id)
-                                                } else {
-                                                    miniApps.removeAll { it.id == app.id }
-                                                    miniApps.add(app)
-                                                    persistMiniApps()
-                                                    appInstallNotice = "«" + app.title + "» установлено на виртуальный iPhone."
-                                                }
-                                            }) { Text(if (installed) "Открыть" else "Установить") }
-                                        }
-                                    }
-                                }
+                                Text("Твоя мастерская приложений", color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
                                 IOSGlassCard(cardColor) {
                                     Text("Создай своё приложение", color = mainText, fontWeight = FontWeight.Bold, fontSize = 19.sp)
                                     OutlinedTextField(value = miniCreateTitle, onValueChange = { miniCreateTitle = it.take(32) }, modifier = Modifier.fillMaxWidth(), label = { Text("Название приложения") }, singleLine = true)
@@ -1220,33 +1165,6 @@ private fun IOSAppIcon(
             Text(app.title, color = Color.White, fontSize = 9.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (editing && !compact) Text("↔", color = Color.White.copy(alpha = 0.8f), fontSize = 9.sp)
-    }
-}
-
-@Composable
-private fun IOSMiniAppIcon(
-    app: IOSMiniApp,
-    modifier: Modifier = Modifier,
-    large: Boolean = false,
-    showLabel: Boolean = true,
-    onClick: () -> Unit
-) {
-    val size = if (large) 64.dp else 53.dp
-    Column(
-        modifier = modifier.padding(3.dp).clickable(onClick = onClick).padding(vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            Modifier.size(size).clip(RoundedCornerShape(16.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF477EAA), Color(0xFF253C69)))),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(app.icon, fontSize = if (large) 32.sp else 27.sp)
-        }
-        if (showLabel) {
-            Text(app.title, color = Color.White, fontSize = 9.sp, textAlign = TextAlign.Center,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
     }
 }
 

@@ -1,4 +1,4 @@
-name: Build Pixel Bear Flight APK
+name: Build Pixel Bear Flight 1.1 APK
 
 on:
   push:
@@ -14,7 +14,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,67 +30,56 @@ jobs:
         with:
           packages: "platform-tools platforms;android-34 build-tools;34.0.0"
 
-      - name: Set up Node 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Bundle local Three.js
-        run: |
-          npm pack three@0.128.0
-          mkdir -p /tmp/three PixelBearFlight/app/src/main/assets/vendor
-          tar -xzf three-0.128.0.tgz -C /tmp/three
-          cp /tmp/three/package/build/three.min.js PixelBearFlight/app/src/main/assets/vendor/
-
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
 
-      - name: Build APK
+      - name: Build native APK
         run: gradle -p PixelBearFlight --no-daemon --stacktrace clean assembleDebug
 
-      - name: Verify APK
+      - name: Verify APK package and contents
+        shell: bash
         run: |
           set -euo pipefail
           APK="PixelBearFlight/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           unzip -t "$APK"
-          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep "package: name='com.verity.pixelbearflight' versionCode='1' versionName='1.0'"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep "package: name='com.verity.pixelbearflight.native' versionCode='2' versionName='1.1'"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep "launchable-activity: name='com.verity.pixelbearflight.MainActivity'"
           sha256sum "$APK"
           ls -lh "$APK"
 
-      - name: Upload APK artifact
+      - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: PixelBearFlight-1.0-APK
+          name: PixelBearFlight-1.1-Native-APK
           path: PixelBearFlight/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
-      - name: Android 14 launch smoke test
+      - name: Android 14 native launch test
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
-          profile: Nexus 6
+          profile: Pixel 2
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim
           script: |
+            set -euo pipefail
             APK="PixelBearFlight/app/build/outputs/apk/debug/app-debug.apk"
             adb install -r "$APK"
             adb logcat -c
-            adb shell am start -W -n com.verity.pixelbearflight/.MainActivity
-            sleep 8
-            if ! adb shell pidof com.verity.pixelbearflight >/dev/null; then
-              adb logcat -d -t 4000
-              echo "Pixel Bear Flight exited after launch"
+            adb shell am start -W -n com.verity.pixelbearflight.native/com.verity.pixelbearflight.MainActivity
+            sleep 7
+            adb shell pidof com.verity.pixelbearflight.native
+            adb logcat -d -t 5000 > /tmp/pixel-bear-flight-native.log
+            grep "Native OpenGL ES 2 renderer initialized" /tmp/pixel-bear-flight-native.log
+            if grep -E "FATAL EXCEPTION|Process: com.verity.pixelbearflight.native" /tmp/pixel-bear-flight-native.log; then
+              cat /tmp/pixel-bear-flight-native.log
               exit 1
             fi
-            adb logcat -d -t 4000 > /tmp/pixel-bear-flight-logcat.txt
-            if grep -E "FATAL EXCEPTION|Process: com.verity.pixelbearflight" /tmp/pixel-bear-flight-logcat.txt; then
-              cat /tmp/pixel-bear-flight-logcat.txt
-              exit 1
-            fi
-            echo "Pixel Bear Flight Android 14 launch smoke test passed"
+            echo "Native OpenGL ES renderer launched successfully on Android 14"
+
