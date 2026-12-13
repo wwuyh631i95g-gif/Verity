@@ -1,10 +1,9 @@
 # Pixel Bear Flight 1.1 — native renderer
 
-Standalone Android 3D flight room, built around native OpenGL ES 2.0 instead of WebView/WebGL.
-This avoids depending on the device's WebView WebGL implementation.
+Standalone Android 3D flight room, built with native OpenGL ES 2.0. It does not depend on WebView, browser WebGL, JavaScript downloads or network access.
 
 ## Model
-The front-view bear is reconstructed as a 24 × 41 grid of square colored voxels sampled from the supplied image. The visible front palette and pixel layout follow the reference; the back face uses a teal color as permitted in the brief. The sides are shaded to give the sprite volume.
+The front-view bear is reconstructed as a 24 × 41 grid of square colored voxels sampled from the supplied image. The visible front layout and palette follow the reference; the back face uses teal, and the exposed sides are shaded to give the sprite volume.
 
 ## Controls
 - Left virtual joystick: move horizontally and forward/back.
@@ -16,8 +15,8 @@ The front-view bear is reconstructed as a 24 × 41 grid of square colored voxels
 ## Device
 - Android 8.0+ (API 26+)
 - OpenGL ES 2.0
-- Tested by Android 14 emulator launch smoke test in GitHub Actions.
 - No network, storage or special permissions are requested.
+- Build and APK contents are verified with Android SDK 34. Direct execution on a physical Honor X8b cannot be remotely verified from this build environment.
 
 Application ID: com.verity.pixelbearflight.native
 Version: 1.1

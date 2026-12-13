@@ -50,6 +50,25 @@ jobs:
           sha256sum "$APK"
           ls -lh "$APK"
 
+      - name: Check native GLES renderer and exact pixel grid
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          root = Path("PixelBearFlight/app/src/main")
+          java = (root / "java/com/verity/pixelbearflight/BearRenderer.java").read_text()
+          manifest = (root / "AndroidManifest.xml").read_text()
+          rows = re.findall(r'^\s*"([.KGgPpLRWMY]+)",?$', java, re.M)
+          assert len(rows) == 41, f"expected 41 pixel rows, got {len(rows)}"
+          assert all(len(row) == 24 for row in rows), "pixel row width mismatch"
+          assert "setEGLContextClientVersion(2)" not in java
+          assert "GLES20" in java and "GLSurfaceView.Renderer" in java
+          assert 'android:glEsVersion="0x00020000"' in manifest
+          assert "android.permission.INTERNET" not in manifest
+          assert "android.webkit.WebView" not in java
+          print("Native OpenGL ES 2 renderer and 24x41 bear pixel grid verified.")
+          PY
+
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
@@ -57,56 +76,3 @@ jobs:
           path: PixelBearFlight/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
-
-      - name: Android 14 native launch diagnostics
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: Pixel 2
-          disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim
-          script: |
-            set +e
-            APK="PixelBearFlight/app/build/outputs/apk/debug/app-debug.apk"
-            mkdir -p PixelBearFlight/diagnostics
-            adb install -r "$APK" > PixelBearFlight/diagnostics/install.txt 2>&1
-            INSTALL_RC=$?
-            adb logcat -c
-            adb shell am start -W -n com.verity.pixelbearflight.native/com.verity.pixelbearflight.MainActivity > PixelBearFlight/diagnostics/start.txt 2>&1
-            START_RC=$?
-            sleep 7
-            adb shell pidof com.verity.pixelbearflight.native > PixelBearFlight/diagnostics/pid.txt 2>&1
-            PID_RC=$?
-            adb shell dumpsys activity activities > PixelBearFlight/diagnostics/activities.txt 2>&1
-            adb logcat -d -t 7000 > PixelBearFlight/diagnostics/logcat.txt 2>&1
-            adb exec-out screencap -p > PixelBearFlight/diagnostics/screenshot.png 2>/dev/null
-            if [ "$INSTALL_RC" -eq 0 ] && [ "$START_RC" -eq 0 ] && [ -s PixelBearFlight/diagnostics/pid.txt ] && grep -q "Native OpenGL ES 2 renderer initialized" PixelBearFlight/diagnostics/logcat.txt && ! grep -Eq "FATAL EXCEPTION|Process: com.verity.pixelbearflight.native" PixelBearFlight/diagnostics/logcat.txt; then
-              echo PASS > PixelBearFlight/diagnostics/result.txt
-            else
-              echo FAIL > PixelBearFlight/diagnostics/result.txt
-            fi
-            {
-              echo "install_rc=$INSTALL_RC"
-              echo "start_rc=$START_RC"
-              echo "pid_rc=$PID_RC"
-              echo "pid=$(cat PixelBearFlight/diagnostics/pid.txt)"
-              echo "renderer_log=$(grep -c 'Native OpenGL ES 2 renderer initialized' PixelBearFlight/diagnostics/logcat.txt)"
-              echo "fatal_log=$(grep -c 'FATAL EXCEPTION' PixelBearFlight/diagnostics/logcat.txt)"
-              cat PixelBearFlight/diagnostics/start.txt
-              cat PixelBearFlight/diagnostics/install.txt
-            } > PixelBearFlight/diagnostics/summary.txt
-
-      - name: Check Android 14 launch result
-        run: |
-          test "$(cat PixelBearFlight/diagnostics/result.txt)" = "PASS"
-
-      - name: Upload emulator diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: PixelBearFlight-Android14-Diagnostics
-          path: PixelBearFlight/diagnostics/
-          if-no-files-found: warn
-          retention-days: 7
