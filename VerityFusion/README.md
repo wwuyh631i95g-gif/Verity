@@ -14,7 +14,7 @@ Verity Fusion is a glass-style Android home launcher for Android 8.0+ (minSdk 26
 - iOS library for importing and cataloguing IPA document references through Android's file picker.
 - IPA hand-off to the existing separate Verity iOS Game Hub package (app.verity.iosgamehub), when installed.
 - The simulator includes a local Verity mini-app catalogue. Installing a catalogue item stores it in the simulator library and adds its icon to the virtual iPhone home screen; user-created and imported `.iosapp` mini-app packages work the same way.
-- A dedicated iOS 18 virtual-environment entry and a grid of iPhone-style desktop icons (App Store, Safari, Photos, Notes, Maps, Weather, Clock, Settings, Messages, Calendar, Calculator and Game Center) launch the matching screen inside the companion simulator.
+- The iOS 18-style virtual phone interface is embedded directly in the Verity Fusion APK. App Store, Safari, Photos, Notes, Maps, Weather, Clock, Settings, Messages, Calendar, Calculator and Game Center icons open the corresponding in-app simulator screens. No second simulator APK is required.
 - IPSW file selection and a note of the selected file. IPSW does not boot iOS on Android.
 - Control-center-style panel that hands Wi-Fi, Bluetooth, sound, display and notification settings to Android. A media-volume slider changes the media stream volume.
 - Verity Assistant with voice-to-text via the installed Android speech-recognition service, local commands and optional OpenRouter chat.
@@ -24,7 +24,7 @@ Verity Fusion is a glass-style Android home launcher for Android 8.0+ (minSdk 26
 
 ## iOS compatibility boundary
 
-This project does **not** contain Apple's iOS firmware, a running iOS kernel, Apple's App Store app or the iOS app-signing services. The companion iOS 18 project in this repository is a visual/interaction simulator written for Android; it is not a virtual machine running Apple code and does not provide genuine iOS system services. Its App Store is a local Verity catalogue of installable mini-apps and imported `.iosapp` packages, not Apple's production store; the icons open their corresponding simulated app screens. A normal Android launcher cannot install or boot an IPSW image. The separate Verity iOS Game Hub / touchHLE build can run only a subset of early decrypted 32-bit iPhone OS 2.x–4.0.x apps. Modern App Store apps, current iOS games and 64-bit IPA files are not supported.
+This project does **not** contain Apple's iOS firmware, a running iOS kernel, Apple's App Store app or the iOS app-signing services. The embedded iOS 18-style environment is a visual/interaction simulator written for Android; it is not a virtual machine running Apple code and does not provide genuine iOS system services. Its App Store is a local Verity catalogue of installable mini-apps and imported `.iosapp` packages, not Apple's production store; the icons open their corresponding simulated app screens. A normal Android launcher cannot install or boot an IPSW image. The separate Verity iOS Game Hub / touchHLE build can run only a subset of early decrypted 32-bit iPhone OS 2.x–4.0.x apps. Modern App Store apps, current iOS games and 64-bit IPA files are not supported. The iOS 18-style interface and its local mini-app catalogue are part of this single Fusion APK.
 
 ## Permissions and privacy
 
