@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Снег — живой снегопад</string>
+    <string name="accessibility_service_name">Снег — закрепление на значках</string>
+    <string name="accessibility_desc">Нужен только для определения положения значков и картинок на экране, чтобы снег оседал на них. Сервис не читает текст, не нажимает элементы и не отправляет данные.</string>
+</resources>
