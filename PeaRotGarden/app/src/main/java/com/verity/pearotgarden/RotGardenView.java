@@ -39,7 +39,7 @@ public final class RotGardenView extends View {
     private int sun = 150, lives = 3;
     private float bossHp = 1250f, bossX = 790f, gameTime = 0f;
     private final float bossMaxHp = 1250f;
-    private float enemyTimer = 4.5f, bossGlobTimer = 5f, parasiteTimer = 10f;
+    private float enemyTimer = 4.5f, bossGlobTimer = 5f, parasiteTimer = 10f, peaBurstTimer = 8f;
     private float slamTimer = 17f, ambientSunTimer = 6f, screenFlash = 0f, messageTimer = 0f;
     private String message = "Посади ростки и останови гнездо!";
     private String menuNotice = "";
@@ -91,10 +91,10 @@ public final class RotGardenView extends View {
         shots.clear(); foes.clear(); globs.clear(); suns.clear(); pulses.clear(); particles.clear();
         selectedPlant = PEA_SPROUT; shovelSelected = false;
         sun = 150; lives = 3; bossHp = bossMaxHp; bossX = 790f; gameTime = 0f;
-        enemyTimer = 4.5f; bossGlobTimer = 5f; parasiteTimer = 10f;
+        enemyTimer = 4.5f; bossGlobTimer = 5f; parasiteTimer = 10f; peaBurstTimer = 8f;
         slamTimer = 17f; ambientSunTimer = 6f;
         message = "Коснись карточки, затем свободной клетки";
-        messageTimer = 4f; state = PLAYING;
+        messageTimer = 4f; menuNotice = ""; state = PLAYING;
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -468,7 +468,7 @@ public final class RotGardenView extends View {
         p.setColor((a<<24)|0x00916C4B);c.drawOval(-101,-36,-82,-13,p);c.drawOval(-23,7,-4,25,p);c.drawOval(53,-44,70,-25,p);
         p.setColor((a<<24)|0x00523C30);c.drawCircle(-93,-25,4,p);c.drawCircle(-14,18,3,p);c.drawCircle(61,-35,3,p);
         // huge dark feeding hollow at the front
-        p.setColor((a<<24)|0x00151B19);c.drawOval(-156,-4,-99,52,p);p.setColor((a<<24)|0x003A171D);c.drawOval(-148,2,-109,46,p);
+        float bite=38f+7f*(0.5f+0.5f*(float)Math.sin(gameTime*4.4f));p.setColor((a<<24)|0x00151B19);c.drawOval(-156,-4,-99,bite,p);p.setColor((a<<24)|0x003A171D);c.drawOval(-148,2,-109,bite-6,p);
         p.setColor((a<<24)|0x00D5B879);for(int i=0;i<6;i++)c.drawCircle(-143+i*7,4,2.5f,p);
         p.setColor((a<<24)|0x00E47756);c.drawCircle(-124,29,5,p);
         // helmeted infected head growing from its back
@@ -564,6 +564,18 @@ public final class RotGardenView extends View {
         parasiteTimer-=dt;
         if(parasiteTimer<=0&&bossHp>0){for(int n=0;n<2;n++){int row=random.nextInt(ROWS);foes.add(new Foe(bossX-15+n*13,cellCenterY(row),row,true,62,34));addBurst(bossX-22,cellCenterY(row),0xFF83B85E,9);}
             message="Из гнезда выползли паразиты!";messageTimer=2.4f;parasiteTimer=bossHp<bossMaxHp*0.45f?8.5f:12.5f;}
+        peaBurstTimer-=dt;
+        if(peaBurstTimer<=0&&bossHp>0){
+            int row=random.nextInt(ROWS);
+            int spread=bossHp<bossMaxHp*0.5f?2:1;
+            for(int rr=Math.max(0,row-spread);rr<=Math.min(ROWS-1,row+spread);rr++){
+                globs.add(new RotGlob(bossX-73,cellCenterY(rr)-13,rr));
+                addBurst(bossX-70,cellCenterY(rr)-13,0xFFB5D46A,5);
+            }
+            message=bossHp<bossMaxHp*0.5f?"Гнездо выпускает залп заражённых горошин!":"Заражённые горошины летят по газону!";
+            messageTimer=2.2f;
+            peaBurstTimer=bossHp<bossMaxHp*0.5f?5.5f:10.5f;
+        }
         slamTimer-=dt;
         if(slamTimer<=0&&bossHp>0){int row=random.nextInt(ROWS);float y=cellCenterY(row);pulses.add(new Pulse(BOARD_X+220,y));for(int col=0;col<COLS;col++){Plant plant=plants[row][col];if(plant!=null)plant.hp-=18;}
             message="Удар корнями! Проверь растения.";messageTimer=2.2f;slamTimer=18f;}
