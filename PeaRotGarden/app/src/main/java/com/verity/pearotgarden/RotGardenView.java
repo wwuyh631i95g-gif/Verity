@@ -42,6 +42,7 @@ public final class RotGardenView extends View {
     private float enemyTimer = 4.5f, bossGlobTimer = 5f, parasiteTimer = 10f;
     private float slamTimer = 17f, ambientSunTimer = 6f, screenFlash = 0f, messageTimer = 0f;
     private String message = "Посади ростки и останови гнездо!";
+    private String menuNotice = "";
     private long lastFrameNanos = 0L;
     private float scale = 1f, offsetX = 0f, offsetY = 0f;
     private final Runnable frameTask = new Runnable() {
@@ -145,18 +146,105 @@ public final class RotGardenView extends View {
     }
 
     private void drawMenu(Canvas c) {
-        drawGardenPatch(c, 86, 212, 788, 250);
-        drawBossCreature(c, 650, 337, 1.1f, 0.6f);
-        drawMenuSprout(c, 245, 372); drawMenuSprout(c, 350, 392); drawMenuSprout(c, 440, 363);
-        drawCardPanel(c, 290, 130, 380, 72);
-        text(c, "ГНИЛОЕ ГНЕЗДО", 480, 164, 32, 0xFFF2F1CC, true, Paint.Align.CENTER);
-        text(c, "САД ОБОРОНЫ", 480, 193, 17, 0xFFB8DB91, true, Paint.Align.CENTER);
-        drawButton(c, 355, 410, 250, 64, "ИГРАТЬ", 0xFF537F45);
-        drawButton(c, 390, 482, 180, 39, "КАК ИГРАТЬ", 0xFF46536E);
-        text(c, "ФАНАТСКАЯ АВТОРСКАЯ ВЕРСИЯ • V1.0", 480, 528, 10, 0x99E3E6E0, false, Paint.Align.CENTER);
-        text(c, "Босс: 1250 HP  •  паразиты  •  плевки спор", 480, 236, 16, 0xFFE7D7B3, true, Paint.Align.CENTER);
+        p.setShader(new LinearGradient(0,0,0,VH,new int[]{0xFF63C4E4,0xFFB5E5E8,0xFF5C9B65},null,Shader.TileMode.CLAMP));
+        c.drawRect(0,0,VW,VH,p); p.setShader(null);
+        // Clouds, hills and lawn
+        p.setColor(0xFFEAF7F2);
+        c.drawCircle(175,92,28,p); c.drawCircle(205,80,38,p); c.drawCircle(237,94,25,p);
+        c.drawCircle(458,74,24,p); c.drawCircle(484,63,34,p); c.drawCircle(514,78,22,p);
+        p.setColor(0xFF5B9B68); c.drawOval(-80,250,560,550,p);
+        p.setColor(0xFF397E54); c.drawOval(330,275,1040,575,p);
+        p.setColor(0xFF2B6548); c.drawRect(0,388,VW,VH,p);
+        // Fence
+        p.setColor(0xFFE9E2C8);
+        for(int i=0;i<24;i++){float x=220+i*35;c.drawRect(x,280,x+6,363,p);Path tip=new Path();tip.moveTo(x-2,282);tip.lineTo(x+3,268);tip.lineTo(x+8,282);tip.close();c.drawPath(tip,p);}
+        p.setColor(0xFFB9AD8A);c.drawRect(215,315,1040,322,p);c.drawRect(215,345,1040,352,p);
+        // Old tree to the left
+        p.setShader(new LinearGradient(0,0,145,0,new int[]{0xFF56351E,0xFF98653C,0xFF654124},null,Shader.TileMode.CLAMP));
+        Path trunk=new Path();trunk.moveTo(0,0);trunk.lineTo(112,0);trunk.quadTo(95,105,145,186);trunk.quadTo(170,240,133,311);trunk.lineTo(94,371);trunk.lineTo(0,372);trunk.close();c.drawPath(trunk,p);p.setShader(null);
+        p.setColor(0xFF2D5E3D);c.drawOval(-45,-76,300,145,p);
+        p.setColor(0xFF39764A);c.drawOval(-20,-47,258,127,p);
+        p.setColor(0xFF4E8950);c.drawOval(18,-30,230,110,p);
+        p.setColor(0xFF6D482C);p.setStrokeWidth(5);p.setStyle(Paint.Style.STROKE);
+        c.drawLine(65,30,78,170,p);c.drawLine(79,170,54,252,p);c.drawLine(92,100,124,165,p);p.setStyle(Paint.Style.FILL);
+        // Cottage, roof, windows and door
+        p.setColor(0xFFE8DCC2);c.drawRoundRect(200,265,430,422,12,12,p);
+        p.setColor(0xFFD4C8AB);c.drawRect(217,285,416,420,p);
+        p.setColor(0xFF9B5540);Path roof=new Path();roof.moveTo(185,278);roof.lineTo(300,190);roof.lineTo(445,278);roof.close();c.drawPath(roof,p);
+        p.setColor(0xFFB76A4C);c.drawRect(294,196,320,253,p);
+        p.setColor(0xFFFFE59A);c.drawRoundRect(228,302,276,355,5,5,p);c.drawRoundRect(342,302,390,355,5,5,p);
+        p.setColor(0xFF8A6448);c.drawRect(250,302,254,355,p);c.drawRect(228,326,276,330,p);c.drawRect(363,302,367,355,p);
+        p.setColor(0xFF79513A);c.drawRoundRect(292,342,334,422,6,6,p);p.setColor(0xFFE7BF71);c.drawCircle(324,383,3,p);
+        // Monument-style menu panel
+        Path stone=new Path();stone.moveTo(600,415);stone.lineTo(600,152);stone.quadTo(600,62,685,59);stone.lineTo(868,59);stone.quadTo(940,64,940,140);stone.lineTo(940,415);stone.quadTo(775,455,600,415);stone.close();
+        p.setShader(new LinearGradient(600,60,930,430,new int[]{0xFF9B9CAC,0xFF65697C,0xFF3D4357},null,Shader.TileMode.CLAMP));c.drawPath(stone,p);p.setShader(null);
+        p.setColor(0xFFBFC0C6);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(5);c.drawPath(stone,p);p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFF33394B);p.setStrokeWidth(3);p.setStyle(Paint.Style.STROKE);
+        c.drawLine(625,117,642,95,p);c.drawLine(642,95,662,107,p);c.drawLine(904,94,890,126,p);
+        c.drawLine(650,402,666,385,p);c.drawLine(666,385,681,394,p);c.drawLine(916,359,897,378,p);p.setStyle(Paint.Style.FILL);
+        String[] labels={"ПРИКЛЮЧЕНИЕ","МИНИ-ИГРЫ","ГОЛОВОЛОМКА","ВЫЖИВАНИЕ"};
+        for(int i=0;i<4;i++)drawStoneButton(c,625,126+i*70,292,61,labels[i],i==0);
+        // Constellation lines
+        p.setColor(0x66F4F4FF);p.setStrokeWidth(2.5f);p.setStyle(Paint.Style.STROKE);
+        c.drawLine(30,65,112,112,p);c.drawLine(112,112,178,42,p);c.drawLine(178,42,235,105,p);
+        c.drawLine(790,20,845,80,p);c.drawLine(845,80,920,36,p);c.drawLine(920,36,945,110,p);
+        p.setStyle(Paint.Style.FILL);p.setColor(0xFFE7F3FF);
+        c.drawCircle(30,65,4,p);c.drawCircle(112,112,4,p);c.drawCircle(178,42,4,p);c.drawCircle(235,105,4,p);
+        c.drawCircle(790,20,4,p);c.drawCircle(845,80,4,p);c.drawCircle(920,36,4,p);
+        // Title ribbon
+        p.setShader(new LinearGradient(8,110,525,175,new int[]{0xCC31436D,0xDD6C3D7C,0xCC312D58},null,Shader.TileMode.CLAMP));
+        c.drawRoundRect(8,112,548,184,15,15,p);p.setShader(null);
+        text(c,"ГНИЛОЕ ГНЕЗДО",28,145,35,0xFFF0E98C,true,Paint.Align.LEFT);
+        text(c,"САД ОБОРОНЫ • НОЧНОЙ КОШМАР",30,170,16,0xFFFFE5D3,true,Paint.Align.LEFT);
+        drawMenuSunflower(c,120,360,1.05f);
+        drawWateringCan(c,365,421);drawMenuBook(c,500,425);
+        drawBottomMenuLabel(c,635,475,"МАГАЗИН",0xFFDBD0B5);
+        drawBottomMenuLabel(c,735,475,"НАСТРОЙКИ",0xFFB8C6D9);
+        drawBottomMenuLabel(c,835,475,"ПОМОЩЬ",0xFFE7DDAF);
+        drawBottomMenuLabel(c,925,475,"ВЫХОД",0xFFD9B6A9);
+        text(c,"ЗЕН-САД",365,505,14,0xFFDAF2B1,true,Paint.Align.CENTER);
+        text(c,"АЛЬМАНАХ",500,505,13,0xFFFFE7B5,true,Paint.Align.CENTER);
+        if(menuNotice!=null&&!menuNotice.isEmpty()){p.setColor(0xBB18233A);c.drawRoundRect(285,522,930,540,8,8,p);text(c,menuNotice,607,536,11,0xFFFFEDC2,true,Paint.Align.CENTER);}
+        text(c,"ФАНАТСКАЯ ВЕРСИЯ • V1.1",16,530,10,0xBFFFFFFF,false,Paint.Align.LEFT);
     }
 
+    private void drawStoneButton(Canvas c,float x,float y,float w,float h,String label,boolean active) {
+        p.setColor(0xFF272B3D);c.drawRoundRect(x+4,y+5,x+w+5,y+h+5,12,12,p);
+        p.setShader(new LinearGradient(x,y,x+w,y+h,active?new int[]{0xFFB6B8C5,0xFF767B90,0xFF4E5367}:new int[]{0xFF9A9DAD,0xFF666B81,0xFF42475D},null,Shader.TileMode.CLAMP));
+        c.drawRoundRect(x,y,x+w,y+h,11,11,p);p.setShader(null);
+        p.setColor(0xFF303549);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawRoundRect(x+4,y+4,x+w-4,y+h-4,9,9,p);p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFFBFC2CC);c.drawLine(x+12,y+7,x+w-15,y+7,p);
+        text(c,label,x+w/2,y+h/2+7,18,0xFF171B2A,true,Paint.Align.CENTER);
+    }
+    private void drawMenuSunflower(Canvas c,float x,float y,float s) {
+        c.save();c.translate(x,y);c.scale(s,s);
+        p.setColor(0xFFB47B33);c.drawRoundRect(-26,12,27,73,9,9,p);p.setColor(0xFFDAA746);c.drawOval(-48,50,48,88,p);
+        p.setColor(0xFF8D6235);c.drawRoundRect(-32,62,32,83,10,10,p);p.setColor(0xFF4B9250);c.drawLine(0,25,0,57,p);
+        p.setColor(0xFF3C874B);Path lf=new Path();lf.moveTo(-2,51);lf.quadTo(-61,15,-51,53);lf.quadTo(-23,68,-2,51);lf.close();c.drawPath(lf,p);
+        lf.reset();lf.moveTo(1,51);lf.quadTo(58,12,52,52);lf.quadTo(26,69,1,51);lf.close();c.drawPath(lf,p);
+        for(int i=0;i<14;i++){double a=Math.PI*2*i/14;p.setColor(i%2==0?0xFFFFD75C:0xFFEFB943);float px=(float)Math.cos(a)*31,py=(float)Math.sin(a)*31-6;c.drawOval(px-10,py-15,px+10,py+15,p);}
+        p.setShader(new RadialGradient(0,-6,32,new int[]{0xFFFFE68B,0xFFE7A82C,0xFFB87922},null,Shader.TileMode.CLAMP));c.drawCircle(0,-6,31,p);p.setShader(null);
+        p.setColor(0xFF533B27);c.drawCircle(-10,-12,4,p);c.drawCircle(10,-12,4,p);
+        p.setColor(0xFF352A25);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(3);c.drawArc(-12,-7,12,12,12,155,false,p);p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFFFFF3C1);c.drawCircle(-14,-21,4,p);c.restore();
+    }
+    private void drawWateringCan(Canvas c,float x,float y) {
+        p.setColor(0xFF1E574F);Path body=new Path();body.moveTo(x-34,y-12);body.quadTo(x-30,y-32,x-8,y-28);body.lineTo(x+31,y-18);body.lineTo(x+25,y+27);body.quadTo(x,y+40,x-28,y+23);body.close();c.drawPath(body,p);
+        p.setColor(0xFF54C5AE);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(8);c.drawArc(x-5,y-37,x+52,y+13,190,155,false,p);p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFF9ACCC5);p.setStrokeWidth(7);c.drawLine(x+26,y-16,x+55,y-34,p);p.setColor(0xFFBCE6E0);c.drawCircle(x+57,y-36,5,p);
+        p.setColor(0xFF83DCE0);c.drawOval(x-15,y-20,x+10,y-9,p);
+    }
+    private void drawMenuBook(Canvas c,float x,float y) {
+        p.setColor(0xFF503B2C);Path book=new Path();book.moveTo(x-28,y-34);book.lineTo(x+31,y-27);book.lineTo(x+27,y+30);book.lineTo(x-32,y+23);book.close();c.drawPath(book,p);
+        p.setColor(0xFFE2C58D);book.reset();book.moveTo(x-23,y-31);book.lineTo(x+25,y-24);book.lineTo(x+21,y+24);book.lineTo(x-27,y+18);book.close();c.drawPath(book,p);
+        p.setColor(0xFF815E3D);p.setStrokeWidth(2);c.drawLine(x-3,y-28,x-6,y+21,p);c.drawLine(x+4,y-15,x+19,y-13,p);
+        text(c,"КНИГА",x,y+3,12,0xFF543A26,true,Paint.Align.CENTER);
+    }
+    private void drawBottomMenuLabel(Canvas c,float x,float y,String label,int color) {
+        p.setColor(0x66302A29);c.drawRoundRect(x-48,y-29,x+48,y+4,10,10,p);
+        p.setColor(0xFFB4A17B);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);c.drawRoundRect(x-48,y-29,x+48,y+4,10,10,p);p.setStyle(Paint.Style.FILL);
+        text(c,label,x,y-7,12,color,true,Paint.Align.CENTER);
+    }
     private void drawHelp(Canvas c) {
         drawGardenPatch(c, 45, 80, 870, 415);
         drawCardPanel(c, 145, 86, 670, 367);
@@ -490,8 +578,24 @@ public final class RotGardenView extends View {
     private float cellCenterY(int row){return BOARD_Y+row*CELL_H+CELL_H*0.5f;}
 
     private void handleTap(float x,float y) {
-        if(state==MENU){if(x>=320&&x<=640&&y>=395&&y<=480)startGame();else if(x>=360&&x<=600&&y>=474)state=HELP;invalidate();return;}
-        if(state==HELP){if(y>410)state=MENU;invalidate();return;}
+        if(state==MENU){
+            if(x>=615&&x<=935&&y>=125&&y<=414){
+                int choice=Math.max(0,Math.min(3,(int)((y-126)/70)));
+                startGame();
+                if(choice==1){enemyTimer=2.8f;parasiteTimer=7f;message="МИНИ-ИГРЫ: быстрый натиск!";messageTimer=3.0f;}
+                else if(choice==2){sun=650;enemyTimer=9f;message="ГОЛОВОЛОМКА: расставь защиту заранее.";messageTimer=3.0f;}
+                else if(choice==3){enemyTimer=2.1f;parasiteTimer=5.5f;message="ВЫЖИВАНИЕ: атаки идут без передышки.";messageTimer=3.0f;}
+                invalidate();return;
+            }
+            if(x>=300&&x<=430&&y>=390){menuNotice="ЗЕН-САД: здесь можно передохнуть между волнами.";invalidate();return;}
+            if(x>=450&&x<=550&&y>=390){state=HELP;invalidate();return;}
+            if(x>=600&&x<=690&&y>=430){menuNotice="МАГАЗИН: новые ростки появятся в следующем обновлении.";invalidate();return;}
+            if(x>=690&&x<=790&&y>=430){menuNotice="НАСТРОЙКИ: звук и оформление будут добавлены отдельно.";invalidate();return;}
+            if(x>=790&&x<=885&&y>=430){state=HELP;invalidate();return;}
+            if(x>885&&y>=430){menuNotice="Чтобы выйти, используй кнопку Назад Android.";invalidate();return;}
+            invalidate();return;
+        }
+        if(state==HELP){if(y>455)state=MENU;invalidate();return;}
         if(state==WIN||state==LOSE){if(y>285&&y<390)startGame();else state=MENU;invalidate();return;}
         if(state!=PLAYING)return;
         for(int i=suns.size()-1;i>=0;i--){Sun s=suns.get(i);if(distance(x,y,s.x,s.y)<31){sun+=s.value;addBurst(s.x,s.y,0xFFFFE17A,8);suns.remove(i);message="+"+s.value+" солнца";messageTimer=1.1f;invalidate();return;}}
