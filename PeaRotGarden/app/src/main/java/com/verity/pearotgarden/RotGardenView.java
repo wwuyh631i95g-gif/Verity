@@ -246,34 +246,38 @@ public final class RotGardenView extends View {
         text(c,label,x,y-7,12,color,true,Paint.Align.CENTER);
     }
     private void drawHelp(Canvas c) {
-        drawGardenPatch(c, 45, 80, 870, 415);
-        drawCardPanel(c, 145, 86, 670, 367);
-        text(c, "КАК ИГРАТЬ", 480, 132, 30, 0xFFF4EBCB, true, Paint.Align.CENTER);
-        text(c, "1. Выбери росток в карточках сверху.", 205, 190, 19, 0xFFE5EBD7, false, Paint.Align.LEFT);
-        text(c, "2. Коснись свободной клетки газона, чтобы посадить его.", 205, 230, 17, 0xFFE5EBD7, false, Paint.Align.LEFT);
-        text(c, "3. Подсолнухи создают солнце. Коснись солнца, чтобы собрать его.", 205, 270, 17, 0xFFE5EBD7, false, Paint.Align.LEFT);
-        text(c, "4. Горохострелы и спорники атакуют врагов в своей линии.", 205, 310, 17, 0xFFE5EBD7, false, Paint.Align.LEFT);
-        text(c, "5. Корневик лечит соседние растения. Лопата убирает растение.", 205, 350, 17, 0xFFE5EBD7, false, Paint.Align.LEFT);
-        text(c, "Берегись гнилого гнезда: оно плюётся слизью и выпускает червячков!", 205, 392, 15, 0xFFE4B58E, true, Paint.Align.LEFT);
-        drawButton(c, 390, 426, 180, 48, "НАЗАД", 0xFF537F45);
+        drawGardenPatch(c,45,65,870,440);drawCardPanel(c,130,72,700,390);
+        text(c,"КАК ИГРАТЬ",480,120,31,0xFFF4EBCB,true,Paint.Align.CENTER);
+        text(c,"СОЛНЦЕ — собирай светящиеся капли, чтобы покупать ростки.",180,177,17,0xFFE5EBD7,false,Paint.Align.LEFT);
+        drawPlantIcon(c,SUN_BLOOM,157,205,0.65f);
+        text(c,"ГОРОХОСТРЕЛ — стреляет зелёными горошинами по своей линии.",205,238,17,0xFFE5EBD7,false,Paint.Align.LEFT);
+        drawPlantIcon(c,PEA_SPROUT,157,267,0.65f);
+        text(c,"СПОРНИК — выпускает замедляющие фиолетовые споры.",205,300,17,0xFFE5EBD7,false,Paint.Align.LEFT);
+        drawPlantIcon(c,SPORE_CAP,157,330,0.65f);
+        text(c,"КОРНЕВИК — восстанавливает здоровье соседних растений.",205,362,17,0xFFE5EBD7,false,Paint.Align.LEFT);
+        drawPlantIcon(c,ROOT_KEEPER,157,394,0.65f);
+        text(c,"БОСС: слизь, корневой удар и волны паразитов. У него 1250 HP.",480,436,15,0xFFFFD2A9,true,Paint.Align.CENTER);
+        drawButton(c,390,466,180,48,"НАЗАД",0xFF537F45);
     }
 
     private void drawBoard(Canvas c) {
-        drawGardenPatch(c, BOARD_X - 15, BOARD_Y - 10, CELL_W * COLS + 20, CELL_H * ROWS + 18);
-        for (int r = 0; r < ROWS; r++) for (int col = 0; col < COLS; col++) {
-            float x = BOARD_X + col * CELL_W, y = BOARD_Y + r * CELL_H;
-            p.setColor(((r + col) & 1) == 0 ? 0x2437A65A : 0x244A9B58);
-            c.drawRoundRect(x + 1, y + 1, x + CELL_W - 2, y + CELL_H - 2, 8, 8, p);
-            p.setColor(0x2A0A2630); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.3f);
-            c.drawRoundRect(x + 1, y + 1, x + CELL_W - 2, y + CELL_H - 2, 8, 8, p); p.setStyle(Paint.Style.FILL);
-            if ((r * 11 + col * 7) % 9 == 0) {
-                p.setColor(0x6683B96C); c.drawCircle(x + 18 + (col % 3) * 10, y + 18 + (r % 2) * 24, 2.2f, p);
-            }
+        p.setColor(0xFF243E37);c.drawRoundRect(88,126,950,520,20,20,p);
+        p.setShader(new LinearGradient(95,128,95,518,new int[]{0xFF66B94B,0xFF3A963F,0xFF1D6A3F},null,Shader.TileMode.CLAMP));
+        c.drawRoundRect(98,132,944,512,16,16,p);p.setShader(null);
+        for(int row=0;row<ROWS;row++){
+            float y=BOARD_Y+row*CELL_H;
+            p.setColor(row%2==0?0x1839E878:0x18245135);c.drawRect(BOARD_X-5,y,BOARD_RIGHT+2,y+CELL_H,p);
+            p.setColor(0x227BD66B);c.drawRect(BOARD_X-5,y+CELL_H-4,BOARD_RIGHT+2,y+CELL_H-1,p);
+            for(int i=0;i<18;i++){float gx=BOARD_X+((i*47+row*31)%810);float gy=y+8+(i%4)*14;p.setColor(i%2==0?0x5577C75D:0x4470B754);c.drawLine(gx,gy,gx-3,gy-7,p);}
         }
-        p.setColor(0xFF4A4D67); c.drawRoundRect(22, 250, 77, 302, 15, 15, p);
-        c.drawRoundRect(45, 215, 72, 270, 12, 12, p);
-        p.setColor(0xFF77768A); c.drawRect(57, 224, 61, 260, p);
-        text(c, "Ночная лужайка", 115, 137, 11, 0xBFE1E4D2, false, Paint.Align.LEFT);
+        for(int col=0;col<COLS;col++)for(int row=0;row<ROWS;row++){
+            float x=BOARD_X+col*CELL_W,y=BOARD_Y+row*CELL_H;
+            p.setColor(((row+col)&1)==0?0x143A813B:0x14306C38);c.drawRoundRect(x+1,y+1,x+CELL_W-2,y+CELL_H-2,5,5,p);
+            if((row*11+col*7)%7==0){p.setColor(0x6686C76B);c.drawCircle(x+18+(col%3)*10,y+17+(row%2)*19,2,p);}
+        }
+        p.setColor(0xFF6F5941);c.drawRect(82,140,96,506,p);
+        for(int i=0;i<14;i++){p.setColor(0xFFB9A17A);c.drawRect(83,145+i*26,95,150+i*26,p);}
+        text(c,"НОЧНОЙ САД",115,137,11,0xDDE1F0CF,true,Paint.Align.LEFT);
     }
 
     private void drawGardenPatch(Canvas c, float x, float y, float w, float h) {
@@ -333,47 +337,53 @@ public final class RotGardenView extends View {
     }
 
     private void drawPlant(Canvas c, Plant plant, float x, float y) {
-        float bob=(float)Math.sin(gameTime*2.4f+plant.phase)*2.5f;
-        p.setColor(0x5530201B); c.drawOval(x-29,y+23,x+31,y+37,p);
-        p.setColor(0xFF3F9250); Path leaf=new Path();
-        leaf.moveTo(x,y+22); leaf.quadTo(x-50,y+1,x-37,y+25); leaf.quadTo(x-18,y+33,x,y+22); leaf.close(); c.drawPath(leaf,p);
-        leaf.reset(); leaf.moveTo(x,y+22); leaf.quadTo(x+52,y-1,x+39,y+25); leaf.quadTo(x+17,y+33,x,y+22); leaf.close(); c.drawPath(leaf,p);
-        if (plant.type==SUN_BLOOM) {
-            p.setColor(0xFF5EAB50); c.drawRoundRect(x-5,y-8+bob,x+5,y+28,5,5,p);
-            for(int i=0;i<12;i++){double a=Math.PI*2*i/12;p.setColor(0xFFE8B94A);c.drawCircle(x+(float)Math.cos(a)*22,y-20+bob+(float)Math.sin(a)*22,8,p);}
-            p.setColor(0xFFFFD85A);c.drawCircle(x,y-20+bob,20,p);
-            p.setColor(0xFF744B28);c.drawCircle(x-6,y-22+bob,2.4f,p);c.drawCircle(x+6,y-22+bob,2.4f,p);
-            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0xFF8F5A2A);c.drawArc(x-7,y-18+bob,x+7,y-6+bob,15,150,false,p);p.setStyle(Paint.Style.FILL);
-        } else if (plant.type==PEA_SPROUT) {
-            p.setColor(0xFF2D7C48);c.drawRoundRect(x-5,y-14+bob,x+5,y+29,5,5,p);
-            p.setShader(new LinearGradient(x-22,y-40+bob,x+22,y+2+bob,new int[]{0xFF9FCF68,0xFF4C9A50,0xFF28613E},null,Shader.TileMode.CLAMP));
-            c.drawOval(x-27,y-46+bob,x+24,y+8+bob,p);p.setShader(null);
-            p.setColor(0xFF22553A);c.drawOval(x+11,y-32+bob,x+31,y-13+bob,p);
-            p.setColor(0xFF172F2A);c.drawCircle(x+22,y-22+bob,4,p);
-            p.setColor(0xFFF2EBC9);c.drawCircle(x-7,y-24+bob,4,p);
-            p.setColor(0xFF202D27);c.drawCircle(x-7,y-24+bob,1.7f,p);
-        } else if (plant.type==SPORE_CAP) {
-            p.setColor(0xFFB4D17D);c.drawRoundRect(x-6,y-3+bob,x+7,y+27,6,6,p);
-            p.setShader(new LinearGradient(x-32,y-45+bob,x+22,y+5+bob,new int[]{0xFFD98CCC,0xFF8D4E9D,0xFF563B78},null,Shader.TileMode.CLAMP));
-            c.drawOval(x-32,y-42+bob,x+31,y-2+bob,p);p.setShader(null);
-            p.setColor(0xFF57365F);c.drawCircle(x-14,y-24+bob,5,p);c.drawCircle(x+10,y-31+bob,4,p);
-            p.setColor(0xFFFFEACF);c.drawCircle(x-8,y+2+bob,3.2f,p);c.drawCircle(x+8,y+2+bob,3.2f,p);
+        float bob=(float)Math.sin(gameTime*2.7f+plant.phase)*2.8f;
+        p.setColor(0x66301D16);c.drawOval(x-31,y+23,x+33,y+39,p);
+        Path leaf=new Path();leaf.moveTo(x,y+24);leaf.quadTo(x-57,y-4,x-48,y+25);leaf.quadTo(x-23,y+39,x,y+24);leaf.close();
+        p.setShader(new LinearGradient(x-35,y+5,x-8,y+34,new int[]{0xFF9CCB67,0xFF347F44},null,Shader.TileMode.CLAMP));c.drawPath(leaf,p);p.setShader(null);
+        leaf.reset();leaf.moveTo(x,y+24);leaf.quadTo(x+58,y-4,x+48,y+25);leaf.quadTo(x+23,y+39,x,y+24);leaf.close();
+        p.setShader(new LinearGradient(x+8,y+5,x+40,y+35,new int[]{0xFFB1D66F,0xFF387E42},null,Shader.TileMode.CLAMP));c.drawPath(leaf,p);p.setShader(null);
+        p.setColor(0xFF174E35);p.setStrokeWidth(2);c.drawLine(x-2,y+24,x-38,y+20,p);c.drawLine(x+2,y+24,x+38,y+20,p);
+        if(plant.type==SUN_BLOOM){
+            p.setShader(new LinearGradient(x-5,y-5,x+7,y+35,new int[]{0xFF86C451,0xFF286A3B},null,Shader.TileMode.CLAMP));c.drawRoundRect(x-6,y-9+bob,x+6,y+30,6,6,p);p.setShader(null);
+            for(int i=0;i<16;i++){double a=Math.PI*2*i/16;float px=x+(float)Math.cos(a)*26,py=y-25+bob+(float)Math.sin(a)*26;p.setColor(i%2==0?0xFFFFE06A:0xFFF2B83F);c.drawOval(px-7,py-12,px+7,py+12,p);}
+            p.setShader(new RadialGradient(x-5,y-31+bob,24,new int[]{0xFFFFED9B,0xFFFFD450,0xFFD58D22},null,Shader.TileMode.CLAMP));c.drawCircle(x,y-25+bob,22,p);p.setShader(null);
+            p.setColor(0xFF70451F);c.drawCircle(x-7,y-31+bob,2.7f,p);c.drawCircle(x+7,y-31+bob,2.7f,p);
+            p.setColor(0xFF58351D);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2.3f);c.drawArc(x-8,y-27+bob,x+8,y-12+bob,12,155,false,p);p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFFFFF1C4);c.drawCircle(x-10,y-37+bob,3,p);
+        } else if(plant.type==PEA_SPROUT){
+            p.setShader(new LinearGradient(x-7,y-8,x+6,y+32,new int[]{0xFF81C35A,0xFF286C40},null,Shader.TileMode.CLAMP));c.drawRoundRect(x-6,y-10+bob,x+6,y+32,6,6,p);p.setShader(null);
+            p.setShader(new LinearGradient(x-31,y-57+bob,x+28,y+4+bob,new int[]{0xFFB7DD74,0xFF72B64F,0xFF347A43},null,Shader.TileMode.CLAMP));c.drawOval(x-29,y-54+bob,x+27,y+5+bob,p);p.setShader(null);
+            p.setShader(new LinearGradient(x+3,y-36+bob,x+39,y-14+bob,new int[]{0xFF9FD35D,0xFF377D43},null,Shader.TileMode.CLAMP));c.drawRoundRect(x+10,y-38+bob,x+43,y-13+bob,12,12,p);p.setShader(null);
+            p.setColor(0xFF214A31);c.drawOval(x+27,y-33+bob,x+39,y-17+bob,p);p.setColor(0xFF122E27);c.drawCircle(x+34,y-25+bob,4.2f,p);
+            p.setColor(0xFFE8F1D4);c.drawCircle(x-11,y-28+bob,6,p);c.drawCircle(x+1,y-29+bob,5,p);
+            p.setColor(0xFF1E342B);c.drawCircle(x-9,y-28+bob,2.8f,p);c.drawCircle(x+2,y-29+bob,2.4f,p);
+            p.setColor(0xFFFFFFFF);c.drawCircle(x-11,y-30+bob,1.5f,p);
+            p.setColor(0xFF2F663D);p.setStrokeWidth(2);c.drawLine(x-20,y-43+bob,x-11,y-50+bob,p);
+        } else if(plant.type==SPORE_CAP){
+            p.setShader(new LinearGradient(x-6,y-5,x+7,y+32,new int[]{0xFFD7E7A8,0xFF8DAD60},null,Shader.TileMode.CLAMP));c.drawRoundRect(x-7,y-9+bob,x+8,y+31,7,7,p);p.setShader(null);
+            p.setShader(new LinearGradient(x-37,y-51+bob,x+30,y+1+bob,new int[]{0xFFE6A5D3,0xFFAA68B7,0xFF65427F},null,Shader.TileMode.CLAMP));c.drawOval(x-38,y-52+bob,x+36,y-6+bob,p);p.setShader(null);
+            p.setColor(0xFF5F397B);c.drawCircle(x-19,y-33+bob,7,p);c.drawCircle(x+13,y-42+bob,5,p);c.drawCircle(x+24,y-22+bob,4,p);
+            p.setColor(0xFFFFF0D8);c.drawCircle(x-8,y-2+bob,3.8f,p);c.drawCircle(x+9,y-2+bob,3.8f,p);
+            p.setColor(0xFF382A43);c.drawCircle(x-7,y-2+bob,1.7f,p);c.drawCircle(x+10,y-2+bob,1.7f,p);
         } else {
-            p.setColor(0xFF805B3B);Path trunk=new Path();trunk.moveTo(x-13,y+22);trunk.quadTo(x-21,y-7,x-4,y-26+bob);
-            trunk.quadTo(x+5,y-38+bob,x+12,y-11);trunk.quadTo(x+25,y+8,x+16,y+25);trunk.close();c.drawPath(trunk,p);
-            p.setColor(0xFFB3A66B);c.drawCircle(x-5,y-12+bob,11,p);
-            p.setColor(0xFF2E573A);c.drawCircle(x-5,y-12+bob,7,p);
-            p.setColor(0xFF9CCB78);c.drawCircle(x-7,y-14+bob,2.5f,p);
-            p.setColor(0xFF508D4E);c.drawOval(x-31,y-25+bob,x-6,y-7+bob,p);c.drawOval(x+3,y-21+bob,x+30,y-2+bob,p);
+            p.setShader(new LinearGradient(x-15,y-42+bob,x+18,y+28,new int[]{0xFF9D7449,0xFF5E452E,0xFF3D362B},null,Shader.TileMode.CLAMP));
+            Path bark=new Path();bark.moveTo(x-19,y+26);bark.quadTo(x-28,y-7,x-9,y-34+bob);bark.quadTo(x+1,y-51+bob,x+17,y-30+bob);bark.quadTo(x+28,y-6,x+18,y+26);bark.close();c.drawPath(bark,p);p.setShader(null);
+            p.setColor(0xFFB8A36D);c.drawOval(x-23,y-30+bob,x+1,y-6+bob,p);c.drawOval(x+2,y-34+bob,x+26,y-7+bob,p);
+            p.setColor(0xFF344C35);c.drawCircle(x-10,y-18+bob,8,p);c.drawCircle(x+13,y-20+bob,8,p);
+            p.setColor(0xFFDAE4AF);c.drawCircle(x-9,y-20+bob,3,p);c.drawCircle(x+12,y-22+bob,3,p);
+            p.setColor(0xFF26362B);c.drawCircle(x-9,y-20+bob,1.5f,p);c.drawCircle(x+12,y-22+bob,1.5f,p);
+            p.setColor(0xFF3E7E47);c.drawOval(x-39,y-22+bob,x-8,y-5+bob,p);c.drawOval(x+4,y-17+bob,x+38,y+1+bob,p);
+            p.setColor(0xFFCFB783);p.setStrokeWidth(2);c.drawLine(x-13,y-6+bob,x-17,y+14,p);c.drawLine(x+8,y-7+bob,x+12,y+15,p);
         }
     }
 
     private void drawPlantIcon(Canvas c,int type,float x,float y,float s) {
         c.save();c.translate(x,y);c.scale(s,s);
-        if(type==SUN_BLOOM){for(int i=0;i<10;i++){double a=Math.PI*2*i/10;p.setColor(0xFFE9B84C);c.drawCircle((float)Math.cos(a)*20,(float)Math.sin(a)*20,8,p);}p.setColor(0xFFFFD85B);c.drawCircle(0,0,17,p);}
-        else if(type==PEA_SPROUT){p.setColor(0xFF4E9A50);c.drawOval(-22,-19,22,21,p);p.setColor(0xFF234A35);c.drawCircle(15,-3,5,p);}
-        else if(type==SPORE_CAP){p.setColor(0xFFB6CE83);c.drawRoundRect(-8,-4,8,25,6,6,p);p.setColor(0xFF985AA6);c.drawOval(-27,-20,27,4,p);}
-        else{p.setColor(0xFF795C3A);c.drawRoundRect(-10,-24,13,23,9,9,p);p.setColor(0xFF8ABD6A);c.drawCircle(-5,-12,12,p);c.drawCircle(12,-9,10,p);}
+        if(type==SUN_BLOOM){for(int i=0;i<14;i++){double a=Math.PI*2*i/14;p.setColor(0xFFFFD153);c.drawOval((float)Math.cos(a)*23-7,(float)Math.sin(a)*23-10,(float)Math.cos(a)*23+7,(float)Math.sin(a)*23+10,p);}p.setColor(0xFFFFE58A);c.drawCircle(0,0,21,p);p.setColor(0xFF6A451F);c.drawCircle(-7,-3,3,p);c.drawCircle(7,-3,3,p);}
+        else if(type==PEA_SPROUT){p.setColor(0xFF4D9A4D);c.drawRoundRect(-5,0,5,31,5,5,p);p.setColor(0xFF8CC85A);c.drawOval(-25,-27,20,17,p);p.setColor(0xFF79B74D);c.drawRoundRect(9,-14,33,5,9,9,p);p.setColor(0xFF213F2D);c.drawCircle(-8,-7,4,p);c.drawCircle(24,-5,3,p);}
+        else if(type==SPORE_CAP){p.setColor(0xFFD0DEA0);c.drawRoundRect(-7,-2,8,29,7,7,p);p.setColor(0xFF985AA6);c.drawOval(-29,-25,29,6,p);p.setColor(0xFF5F397B);c.drawCircle(-14,-12,5,p);c.drawCircle(12,-18,4,p);}
+        else{p.setColor(0xFF795C3A);c.drawRoundRect(-14,-26,15,28,8,8,p);p.setColor(0xFF8ABD6A);c.drawCircle(-10,-13,12,p);c.drawCircle(12,-14,12,p);p.setColor(0xFF25372A);c.drawCircle(-10,-13,3,p);c.drawCircle(12,-14,3,p);}
         c.restore();
     }
 
@@ -388,8 +398,9 @@ public final class RotGardenView extends View {
 
     private void drawShots(Canvas c) {
         for(Shot s:shots){
-            if(s.spores){p.setColor(0x887D54B7);c.drawCircle(s.x,s.y,12,p);p.setColor(0xFFD7A7E7);c.drawCircle(s.x,s.y,6,p);p.setColor(0xFF8859AA);c.drawCircle(s.x-3,s.y-2,2,p);}
-            else{p.setColor(0x883BEA7B);c.drawCircle(s.x,s.y,12,p);p.setShader(new RadialGradient(s.x-3,s.y-3,12,new int[]{0xFFD8FF9B,0xFF62D34E,0xFF26834A},null,Shader.TileMode.CLAMP));c.drawCircle(s.x,s.y,8,p);p.setShader(null);}
+            p.setColor(0x55302B24);c.drawOval(s.x-12,s.y+8,s.x+12,s.y+13,p);
+            if(s.spores){p.setColor(0x668E5AB4);c.drawCircle(s.x,s.y,15,p);p.setShader(new RadialGradient(s.x-3,s.y-4,11,new int[]{0xFFF3D6F0,0xFFCB9BD9,0xFF704A9A},null,Shader.TileMode.CLAMP));c.drawCircle(s.x,s.y,8,p);p.setShader(null);}
+            else{p.setColor(0x7742D96B);c.drawCircle(s.x,s.y,15,p);p.setShader(new RadialGradient(s.x-3,s.y-3,12,new int[]{0xFFE5FFAD,0xFF82D954,0xFF2B8749},null,Shader.TileMode.CLAMP));c.drawCircle(s.x,s.y,9,p);p.setShader(null);p.setColor(0xFFE8FFB0);c.drawCircle(s.x-3,s.y-4,2.5f,p);}
         }
     }
 
@@ -401,64 +412,99 @@ public final class RotGardenView extends View {
     }
 
     private void drawGardenWalker(Canvas c,float x,float y) {
-        float step=(float)Math.sin(gameTime*8+x*0.03f)*4;
-        p.setColor(0x5530201B);c.drawOval(x-20,y+18,x+20,y+27,p);
-        p.setColor(0xFF353846);c.drawRoundRect(x-13,y+5,x-5,y+26+step,4,4,p);c.drawRoundRect(x+5,y+5,x+13,y+25-step,4,4,p);
-        p.setColor(0xFF282C3A);c.drawOval(x-20,y+20+step,x-1,y+29+step,p);c.drawOval(x+1,y+19-step,x+21,y+28-step,p);
-        p.setColor(0xFF6B5146);Path coat=new Path();coat.moveTo(x-15,y-20);coat.lineTo(x+13,y-20);coat.lineTo(x+19,y+12);coat.lineTo(x-17,y+12);coat.close();c.drawPath(coat,p);
-        p.setColor(0xFF9B7757);c.drawLine(x,y-14,x-4,y+8,p);
-        p.setColor(0xFF9AC078);c.drawCircle(x,y-31,16,p);p.setColor(0xFFB6D18A);c.drawCircle(x-7,y-36,5,p);
-        p.setColor(0xFFEDE9CB);c.drawCircle(x-6,y-32,5,p);c.drawCircle(x+7,y-32,5,p);
-        p.setColor(0xFF1F2C2B);c.drawCircle(x-5,y-32,2.3f,p);c.drawCircle(x+8,y-32,2.3f,p);
-        p.setColor(0xFF6C443C);c.drawOval(x-5,y-23,x+7,y-17,p);p.setColor(0xFFE9D9B3);c.drawCircle(x-1,y-21,1.4f,p);c.drawCircle(x+4,y-21,1.4f,p);
-        p.setColor(0xFF9AC078);c.drawLine(x-13,y-12,x-22,y+1,p);c.drawLine(x+13,y-12,x+23,y+2,p);
+        float walk=(float)Math.sin(gameTime*8+x*0.035f),leg=walk*6,arm=walk*5;
+        p.setColor(0x66301D17);c.drawOval(x-22,y+21,x+24,y+31,p);
+        p.setColor(0xFF313548);c.drawRoundRect(x-15,y+5,x-5,y+29+leg,5,5,p);c.drawRoundRect(x+5,y+5,x+15,y+29-leg,5,5,p);
+        p.setColor(0xFF202638);c.drawOval(x-22,y+22+leg,x-4,y+31+leg,p);c.drawOval(x+3,y+22-leg,x+24,y+31-leg,p);
+        p.setColor(0xFF76513F);Path coat=new Path();coat.moveTo(x-17,y-23);coat.quadTo(x,y-31,x+16,y-22);coat.lineTo(x+21,y+13);coat.lineTo(x-20,y+13);coat.close();c.drawPath(coat,p);
+        p.setColor(0xFFB99E7E);c.drawCircle(x+1,y-12,3,p);
+        p.setColor(0xFF98BC72);p.setStrokeWidth(8);p.setStrokeCap(Paint.Cap.ROUND);c.drawLine(x-14,y-14,x-22,y+arm,p);c.drawLine(x+14,y-14,x+23,y-arm,p);p.setStrokeCap(Paint.Cap.BUTT);
+        p.setShader(new LinearGradient(x-14,y-47,x+16,y-15,new int[]{0xFFC5D99A,0xFF819F62,0xFF566D4A},null,Shader.TileMode.CLAMP));c.drawOval(x-17,y-51,x+17,y-15,p);p.setShader(null);
+        p.setColor(0xFFF3EBD4);c.drawCircle(x-7,y-39,6,p);c.drawCircle(x+8,y-38,5,p);
+        p.setColor(0xFF202C2B);c.drawCircle(x-6,y-39,2.7f,p);c.drawCircle(x+9,y-38,2.4f,p);
+        p.setColor(0xFF643D38);c.drawRoundRect(x-7,y-27,x+8,y-20,3,3,p);
+        p.setColor(0xFFECE5CE);for(int i=0;i<4;i++)c.drawRect(x-4+i*3,y-26,x-2+i*3,y-23,p);
+        p.setColor(0xFF9E3D3C);Path tie=new Path();tie.moveTo(x-2,y-18);tie.lineTo(x+3,y-18);tie.lineTo(x+1,y-4);tie.lineTo(x-1,y-7);tie.close();c.drawPath(tie,p);
+        p.setColor(0xFFBE9870);p.setStrokeWidth(1.7f);c.drawLine(x-10,y-8,x-13,y+8,p);c.drawLine(x+12,y-9,x+16,y+7,p);
+        // crude equipment variants by lane
+        int lane=Math.round((y-BOARD_Y-CELL_H/2)/CELL_H);
+        if(lane==0||lane==4){
+            p.setColor(0xFFCE713D);Path cone=new Path();cone.moveTo(x-12,y-48);cone.lineTo(x+11,y-48);cone.lineTo(x+1,y-78);cone.close();c.drawPath(cone,p);
+            p.setColor(0xFFE8B36B);c.drawRect(x-10,y-49,x+10,y-45,p);
+        } else if(lane==1){
+            p.setColor(0xFF858D98);c.drawRoundRect(x-19,y-65,x+18,y-45,6,6,p);p.setColor(0xFFB9C1C3);c.drawOval(x-15,y-68,x+15,y-53,p);
+        } else if(lane==3){
+            p.setColor(0xFF9BA7A3);c.drawRoundRect(x-34,y-28,x-18,y+19,3,3,p);p.setColor(0xFF383E45);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);c.drawRect(x-34,y-28,x-18,y+19,p);p.setStyle(Paint.Style.FILL);
+        }
     }
 
     private void drawBoss(Canvas c) {
         if(bossHp<=0)return;
-        float bob=(float)Math.sin(gameTime*1.9f)*4f;
-        drawBossCreature(c,bossX,cellCenterY(2)+10+bob,1f,1f);
+        float bob=(float)Math.sin(gameTime*1.7f)*4f;
+        drawBossCreature(c,bossX,cellCenterY(2)+12+bob,1.14f,1f);
     }
 
     /** Original mossy seedpod creature drawn with paths and gradients, not extracted textures. */
     private void drawBossCreature(Canvas c,float x,float y,float s,float opacity) {
-        c.save();c.translate(x,y);c.scale(s,s);int a=(int)(255*opacity);
-        p.setColor((a<<24)|0x00201816);c.drawOval(-112,52,110,82,p);
-        p.setColor((a<<24)|0x005B6338);p.setStrokeWidth(9);p.setStrokeCap(Paint.Cap.ROUND);
-        Path root=new Path();root.moveTo(-44,37);root.quadTo(-67,63,-87,67);root.quadTo(-98,70,-101,82);c.drawPath(root,p);
-        root.reset();root.moveTo(5,43);root.quadTo(10,67,-4,78);root.quadTo(-11,81,-6,89);c.drawPath(root,p);
-        root.reset();root.moveTo(66,31);root.quadTo(85,52,100,54);root.quadTo(111,58,112,72);c.drawPath(root,p);p.setStrokeCap(Paint.Cap.BUTT);
-        Path body=new Path();body.moveTo(-104,28);body.quadTo(-126,-10,-91,-45);body.quadTo(-76,-80,-34,-72);
-        body.quadTo(-8,-104,31,-72);body.quadTo(83,-82,104,-38);body.quadTo(132,-3,100,40);
-        body.quadTo(62,70,4,57);body.quadTo(-53,72,-104,28);body.close();
-        p.setShader(new LinearGradient(-65,-75,55,70,new int[]{0xFF9CB46B,0xFF63844D,0xFF354D39},null,Shader.TileMode.CLAMP));c.drawPath(body,p);p.setShader(null);
-        p.setColor((a<<24)|0x00624635);c.drawOval(-46,-82,47,-38,p);c.drawOval(24,-77,91,-31,p);
-        p.setColor((a<<24)|0x008B6844);c.drawOval(-34,-75,2,-48,p);c.drawOval(35,-70,72,-43,p);
-        p.setColor((a<<24)|0x007A9E5A);c.drawOval(-98,-19,-53,25,p);c.drawOval(-10,-60,46,-12,p);c.drawOval(54,-24,103,21,p);
-        p.setColor((a<<24)|0x00B1C477);c.drawOval(-83,-24,-64,-7,p);c.drawOval(3,-54,25,-36,p);
-        p.setColor((a<<24)|0x00353B2E);c.drawOval(-59,-35,-43,-19,p);c.drawOval(-25,6,-7,22,p);c.drawOval(23,-29,41,-11,p);c.drawOval(65,12,85,27,p);
-        p.setColor((a<<24)|0x005C4936);p.setStrokeWidth(3);c.drawLine(-48,-41,-39,-28,p);c.drawLine(-35,-26,-45,-14,p);c.drawLine(18,-41,10,-22,p);c.drawLine(10,-22,23,-8,p);
-        p.setColor((a<<24)|0x001B2927);c.drawOval(-107,-10,-57,38,p);p.setColor((a<<24)|0x004C252C);c.drawOval(-98,-4,-67,29,p);
-        p.setColor((a<<24)|0x00E47754);c.drawCircle(-78,13,5,p);
-        p.setColor((a<<24)|0x00C3D987);c.drawOval(-58,-51,-38,-29,p);p.setColor((a<<24)|0x0025352A);c.drawCircle(-47,-40,5,p);
-        p.setColor((a<<24)|0x00F2E6BF);c.drawCircle(-49,-42,2,p);
-        for(int i=0;i<3;i++){float bx=24+i*28,by=-75-(i%2)*7;p.setColor((a<<24)|0x005E8B4E);c.drawOval(bx-11,by-8,bx+12,by+10,p);p.setColor((a<<24)|0x00D6BE8B);c.drawCircle(bx+2,by,4,p);p.setColor((a<<24)|0x002B382D);c.drawCircle(bx+3,by,2,p);}
-        p.setColor((a<<24)|0x005B673A);
-        for(int i=0;i<8;i++){float tx=-58+i*16;Path thorn=new Path();thorn.moveTo(tx,48);thorn.quadTo(tx+3,58,tx+8,65);thorn.quadTo(tx+7,52,tx,48);thorn.close();c.drawPath(thorn,p);}
+        c.save();c.translate(x,y);c.scale(s,s);int a=(int)(255*opacity);float breathe=(float)Math.sin(gameTime*2.2f)*3.2f;
+        p.setColor((a<<24)|0x00201618);c.drawOval(-160,54,150,93,p);
+        p.setColor((a<<24)|0x004D6136);p.setStrokeWidth(8);p.setStrokeCap(Paint.Cap.ROUND);
+        for(int i=0;i<9;i++){float lx=-118+i*29,ly=35+(i%2)*7;Path leg=new Path();leg.moveTo(lx,ly);leg.quadTo(lx-5,ly+24+breathe,lx+(i%2==0?-12:13),ly+47);leg.quadTo(lx+(i%2==0?-20:22),ly+52,lx+(i%2==0?-23:25),ly+43);c.drawPath(leg,p);}
+        p.setStrokeCap(Paint.Cap.BUTT);
+        Path body=new Path();body.moveTo(-147,25);body.quadTo(-170,-6,-137,-47);body.quadTo(-123,-91,-67,-82);body.quadTo(-37,-108,13,-82);
+        body.quadTo(70,-101,117,-63);body.quadTo(161,-31,143,17);body.quadTo(124,67,65,61+breathe);
+        body.quadTo(8,79,-46,61);body.quadTo(-112,70,-147,25);body.close();
+        p.setShader(new LinearGradient(-104,-90,83,77,new int[]{0xFFB2C77A,0xFF78964F,0xFF52683C,0xFF35472F},null,Shader.TileMode.CLAMP));c.drawPath(body,p);p.setShader(null);
+        p.setColor((a<<24)|0x006D5138);c.drawOval(-113,-82,-36,-40,p);c.drawOval(-12,-91,71,-48,p);c.drawOval(65,-73,131,-30,p);
+        p.setColor((a<<24)|0x008B6844);c.drawOval(-96,-75,-59,-49,p);c.drawOval(-6,-85,29,-57,p);c.drawOval(83,-68,112,-42,p);
+        p.setColor((a<<24)|0x00A7BF70);c.drawOval(-126,-25,-86,21,p);c.drawOval(-57,-60,-22,-19,p);c.drawOval(13,-61,56,-17,p);c.drawOval(80,-23,128,18,p);
+        p.setColor((a<<24)|0x00515E39);c.drawOval(-119,-9,-90,11,p);c.drawOval(-48,-44,-29,-23,p);c.drawOval(25,-42,49,-18,p);c.drawOval(91,-2,119,15,p);
+        // branching rotten veins
+        p.setColor((a<<24)|0x00513F30);p.setStrokeWidth(3);
+        Path vein=new Path();vein.moveTo(-78,-61);vein.quadTo(-58,-42,-67,-21);vein.quadTo(-79,-3,-56,12);c.drawPath(vein,p);
+        vein.reset();vein.moveTo(8,-72);vein.quadTo(-7,-48,13,-32);vein.quadTo(35,-16,24,8);c.drawPath(vein,p);
+        vein.reset();vein.moveTo(78,-51);vein.quadTo(57,-28,83,-12);vein.quadTo(97,3,77,28);c.drawPath(vein,p);
+        p.setColor((a<<24)|0x003D2D2B);c.drawOval(-106,-40,-76,-8,p);c.drawOval(-28,3,3,32,p);c.drawOval(49,-48,75,-22,p);c.drawOval(101,12,123,33,p);
+        p.setColor((a<<24)|0x00916C4B);c.drawOval(-101,-36,-82,-13,p);c.drawOval(-23,7,-4,25,p);c.drawOval(53,-44,70,-25,p);
+        p.setColor((a<<24)|0x00523C30);c.drawCircle(-93,-25,4,p);c.drawCircle(-14,18,3,p);c.drawCircle(61,-35,3,p);
+        // huge dark feeding hollow at the front
+        p.setColor((a<<24)|0x00151B19);c.drawOval(-156,-4,-99,52,p);p.setColor((a<<24)|0x003A171D);c.drawOval(-148,2,-109,46,p);
+        p.setColor((a<<24)|0x00D5B879);for(int i=0;i<6;i++)c.drawCircle(-143+i*7,4,2.5f,p);
+        p.setColor((a<<24)|0x00E47756);c.drawCircle(-124,29,5,p);
+        // helmeted infected head growing from its back
+        p.setColor((a<<24)|0x005C7046);c.drawOval(91,-98,154,-30,p);p.setColor((a<<24)|0x00B5C39A);c.drawOval(93,-105,155,-57,p);
+        p.setColor((a<<24)|0x00D3D0B5);c.drawArc(87,-118,160,-48,180,180,true,p);p.setColor((a<<24)|0x00767E7A);c.drawRoundRect(87,-119,160,-84,13,13,p);
+        p.setColor((a<<24)|0x00282D2D);c.drawOval(109,-88,143,-56,p);
+        p.setColor((a<<24)|0x00F2EBD4);c.drawCircle(119,-76,5,p);c.drawCircle(139,-75,5,p);
+        p.setColor((a<<24)|0x001F2728);c.drawCircle(120,-76,2.3f,p);c.drawCircle(140,-75,2.3f,p);
+        p.setColor((a<<24)|0x00783D35);c.drawRoundRect(120,-63,144,-55,4,4,p);
+        // baby pods across its back
+        for(int i=0;i<4;i++){float bx=-22+i*34,by=-76-(i%2)*10;p.setColor((a<<24)|0x004D7E43);c.drawOval(bx-13,by-9,bx+13,by+10,p);
+            p.setColor((a<<24)|0x00A5C96C);c.drawOval(bx-9,by-8,bx+7,by+6,p);p.setColor((a<<24)|0x00233427);c.drawCircle(bx+6,by-1,3,p);p.setColor((a<<24)|0x00F2E6BF);c.drawCircle(bx+5,by-2,1.1f,p);}
+        p.setColor((a<<24)|0x00526337);
+        for(int i=0;i<10;i++){float tx=-91+i*20,dy=50+breathe;Path thorn=new Path();thorn.moveTo(tx,dy);thorn.quadTo(tx+4,dy+17,tx+10,dy+23);thorn.quadTo(tx+9,dy+8,tx,dy);thorn.close();c.drawPath(thorn,p);}
+        p.setColor((a<<24)|0x007B9D57);p.setStrokeWidth(3);for(int i=0;i<4;i++){float lx=-61+i*32;c.drawLine(lx,57+breathe,lx-4,72+breathe,p);}
         c.restore();
     }
 
     private void drawWorm(Canvas c,float x,float y,float s) {
-        c.save();c.translate(x,y);c.scale(s,s);
-        for(int i=0;i<5;i++){float xx=i*8,yy=(float)Math.sin(gameTime*9+i*0.8f)*4;p.setColor(i%2==0?0xFF719C50:0xFF4F8247);c.drawCircle(xx,yy,7-i*0.45f,p);}
-        p.setColor(0xFF9FC66D);c.drawCircle(34,-2,8,p);p.setColor(0xFF1F342C);c.drawCircle(36,-4,2,p);c.drawCircle(30,-4,2,p);
-        p.setColor(0xFFDAE4AF);c.drawCircle(36,-5,0.8f,p);c.restore();
+        c.save();c.translate(x,y);c.scale(s,s);float wave=(float)Math.sin(gameTime*10+x*0.02f);
+        p.setColor(0x5530201B);c.drawOval(-5,9,52,17,p);
+        for(int i=0;i<6;i++){float xx=i*8.6f,yy=(float)Math.sin(gameTime*8+i*0.72f+x*0.02f)*4;
+            p.setShader(new LinearGradient(xx-6,yy-9,xx+7,yy+8,new int[]{0xFFB5D77C,0xFF679C4D,0xFF345D3D},null,Shader.TileMode.CLAMP));c.drawCircle(xx,yy,7.6f-i*0.42f,p);p.setShader(null);
+            p.setColor(0xFF375E3A);c.drawLine(xx-2,yy+4,xx-5,yy+9,p);c.drawLine(xx+3,yy+4,xx+6,yy+8,p);p.setColor(0xFFD2E59A);c.drawCircle(xx-2,yy-3,1.8f,p);
+        }
+        float hx=42,hy=wave*2;p.setShader(new LinearGradient(hx-8,hy-12,hx+7,hy+10,new int[]{0xFFC5DF86,0xFF6CA04D,0xFF3C6A40},null,Shader.TileMode.CLAMP));c.drawOval(hx-10,hy-10,hx+11,hy+10,p);p.setShader(null);
+        p.setColor(0xFFF1EBCF);c.drawCircle(hx+3,hy-5,3.7f,p);p.setColor(0xFF22362A);c.drawCircle(hx+4,hy-5,2,p);
+        p.setColor(0xFF5A3035);c.drawArc(hx-3,hy-1,hx+11,hy+8,0,160,false,p);c.restore();
     }
 
     private void drawGlobs(Canvas c) {
-        for(RotGlob g:globs){p.setColor(0xAA5D3C65);c.drawCircle(g.x,g.y,16,p);
-            p.setShader(new RadialGradient(g.x-3,g.y-4,15,new int[]{0xFFE8B5C9,0xFF9D658A,0xFF57384E},null,Shader.TileMode.CLAMP));c.drawCircle(g.x,g.y,11,p);p.setShader(null);
-            p.setColor(0xFFB6D184);c.drawCircle(g.x-5,g.y-8,2,p);}
+        for(RotGlob g:globs){p.setColor(0x66552E55);c.drawCircle(g.x,g.y,20,p);
+            p.setShader(new RadialGradient(g.x-4,g.y-6,17,new int[]{0xFFE8D68E,0xFF9CC05D,0xFF557C40,0xFF443A35},null,Shader.TileMode.CLAMP));c.drawOval(g.x-14,g.y-17,g.x+14,g.y+14,p);p.setShader(null);
+            p.setColor(0xFF3D5639);c.drawCircle(g.x+5,g.y+7,3,p);p.setColor(0xFFEADBA7);c.drawCircle(g.x-6,g.y-9,3,p);
+            p.setColor(0xFFB0CB6B);c.drawOval(g.x-3,g.y+9,g.x+4,g.y+18,p);
+        }
     }
 
     private void drawParticles(Canvas c) {
