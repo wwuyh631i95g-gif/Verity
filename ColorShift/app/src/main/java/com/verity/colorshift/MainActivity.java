@@ -55,6 +55,7 @@ public final class MainActivity extends Activity {
     };
 
     private SharedPreferences prefs;
+    private LinearLayout rootLayout;
     private float sourceHue = 0f;
     private float targetHue = 220f;
     private float tolerance = 35f;
@@ -89,6 +90,7 @@ public final class MainActivity extends Activity {
         textureEnabled = prefs.getBoolean("texture_enabled", true);
 
         buildScreen();
+        refreshSwatches();
         syncPreferences();
     }
 
@@ -98,6 +100,7 @@ public final class MainActivity extends Activity {
         scroll.setBackgroundColor(0xFF080D19);
 
         LinearLayout root = new LinearLayout(this);
+        rootLayout = root;
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16), dp(18), dp(16), dp(30));
         scroll.addView(root);
@@ -259,10 +262,10 @@ public final class MainActivity extends Activity {
     }
 
     private void rootAdd(View view) {
-        ViewGroup parent = (ViewGroup) ((ScrollView) findViewById(android.R.id.content).getChildAt(0)).getChildAt(0);
+        if (rootLayout == null) return;
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.topMargin = dp(12);
-        parent.addView(view, params);
+        rootLayout.addView(view, params);
     }
 
     private void addSwatchRow(LinearLayout parent, boolean source) {
