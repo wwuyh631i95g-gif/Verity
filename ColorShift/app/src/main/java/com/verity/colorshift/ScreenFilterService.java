@@ -51,6 +51,7 @@ public final class ScreenFilterService extends Service {
     private ImageReader imageReader;
     private VirtualDisplay virtualDisplay;
     private MediaProjection projection;
+    private MediaProjection.Callback projectionCallback;
     private Bitmap textureBitmap;
     private Bitmap displayedBitmap;
     private long lastFrameAt;
@@ -154,11 +155,12 @@ public final class ScreenFilterService extends Service {
         imageReader = ImageReader.newInstance(captureWidth, captureHeight, PixelFormat.RGBA_8888, 3);
         imageReader.setOnImageAvailableListener(this::onImageAvailable, captureHandler);
 
-        projection.registerCallback(new MediaProjection.Callback() {
+        projectionCallback = new MediaProjection.Callback() {
             @Override public void onStop() {
                 stopSelf();
             }
-        }, mainHandler);
+        };
+        projection.registerCallback(projectionCallback, mainHandler);
 
         virtualDisplay = projection.createVirtualDisplay(
                 "ColorShift-Live",
@@ -280,10 +282,11 @@ public final class ScreenFilterService extends Service {
             virtualDisplay = null;
         }
         if (projection != null) {
-            try {
-                projection.unregisterCallback(null);
-                projection.stop();
-            } catch (Exception ignored) { }
+            if (projectionCallback != null) {
+                try { projection.unregisterCallback(projectionCallback); } catch (Exception ignored) { }
+                projectionCallback = null;
+            }
+            try { projection.stop(); } catch (Exception ignored) { }
             projection = null;
         }
         if (imageReader != null) {
