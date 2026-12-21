@@ -1,0 +1,75 @@
+name: Build Infinite World Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - "InfiniteWorld/**"
+      - ".github/workflows/build-infinite-world.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        name: Checkout
+      - uses: actions/setup-java@v4
+        name: Set up Java 17
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        name: Set up Android SDK 35
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        name: Set up Gradle 8.9
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        run: gradle -p InfiniteWorld --no-daemon --stacktrace clean assembleDebug
+      - name: Verify APK
+        run: |
+          APK="InfiniteWorld/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.verity.infiniteworld' versionCode='1' versionName='1.0'"
+          sha256sum "$APK"
+          ls -lh "$APK"
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Infinite-World-1.0-Honor-X8b-APK
+          path: InfiniteWorld/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Android 14 launch smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim
+          script: |
+            APK="InfiniteWorld/app/build/outputs/apk/debug/app-debug.apk"
+            adb install -r "$APK"
+            adb logcat -c
+            adb shell am start -W -n com.verity.infiniteworld/.MainActivity
+            sleep 7
+            adb logcat -d -t 5000 > /tmp/infinite-world-logcat.txt
+            if ! adb shell pidof com.verity.infiniteworld >/dev/null; then
+              cat /tmp/infinite-world-logcat.txt
+              echo "Infinite World process exited"
+              exit 1
+            fi
+            if grep -E "FATAL EXCEPTION|Process: com.verity.infiniteworld" /tmp/infinite-world-logcat.txt; then
+              cat /tmp/infinite-world-logcat.txt
+              exit 1
+            fi
+            echo "Infinite World Android 14 launch smoke test passed"

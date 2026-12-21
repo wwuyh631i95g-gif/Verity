@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Бесконечный мир</string>
+    <string name="wallpaper_name">Бесконечный мир — живые обои</string>
+    <string name="wallpaper_description">Непрерывное 2D-путешествие через процедурно создаваемые миры.</string>
+</resources>
