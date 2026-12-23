@@ -10,7 +10,7 @@ A polished Android 8–14 prototype that combines a real-network status dashboar
 - **Wi-Fi suggestions:** can submit discovered open networks to Android's Wi-Fi suggestion API. Android controls approval and auto-join; a suggestion is not a guarantee of internet access.
 - **User-approved Wi-Fi request:** the app can request a particular open network using `WifiNetworkSpecifier`. Android displays the system consent UI. The selected network is bound to this app process, not silently imposed on every app.
 - **Bluetooth/file handoff:** invokes Android's share chooser so the user can choose Bluetooth, Quick Share/Nearby Share, or another installed transfer app.
-- **AetherNet local node:** runs an HTTP node on port 8787 while the app process is alive. It lists published files, serves downloads, and accepts uploads from a browser on the same local network. The node uses a random unguessable path token and rejects non-local client IPs.
+- **AetherNet local node:** runs an HTTP node on port 8787 while the app process is alive. It lists published files, serves downloads, and accepts uploads from a browser on the same local network. The node uses a random unguessable path token, rejects non-local client IPs, and prefers Wi-Fi/hotspot interface addresses. It currently uses plain local HTTP (no TLS): only use it on a trusted network and do not publish confidential material.
 - **AetherNet pages:** users can create simple HTML pages and publish documents, images, and other files from the app.
 - **Browser/search:** built-in WebView with Google search and URL navigation.
 - **Data Vault:** can save a web page as an offline MHT archive in the AetherNet library.
