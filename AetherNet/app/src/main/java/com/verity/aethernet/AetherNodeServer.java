@@ -66,7 +66,7 @@ public final class AetherNodeServer {
 
     public String getLanUrl() {
         String ip = findLanIp();
-        if (ip == null) return getLoopbackUrl() + " (локально; для других устройств нужен адрес Wi-Fi)";
+        if (ip == null) return null;
         return "http://" + ip + ":" + PORT + "/a/" + token + "/";
     }
 
@@ -241,8 +241,12 @@ public final class AetherNodeServer {
     private String findLanIp() {
         try {
             Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
-            for (NetworkInterface ni : Collections.list(interfaces)) {
-                if (!ni.isUp() || ni.isLoopback()) continue;
+            java.util.List<NetworkInterface> list = Collections.list(interfaces);
+            // Prefer Wi-Fi / hotspot interfaces; a cellular private address is not a LAN address peers can dial.
+            Collections.sort(list, (a, b) -> Integer.compare(interfaceRank(a.getName()), interfaceRank(b.getName())));
+            for (NetworkInterface ni : list) {
+                String name = ni.getName().toLowerCase();
+                if (interfaceRank(name) >= 10 || !ni.isUp() || ni.isLoopback()) continue;
                 for (InetAddress address : Collections.list(ni.getInetAddresses())) {
                     if (!address.isLoopbackAddress() && address.isSiteLocalAddress()
                             && address.getHostAddress().indexOf(':') < 0) return address.getHostAddress();
@@ -250,6 +254,14 @@ public final class AetherNodeServer {
             }
         } catch (Exception ignored) {}
         return null;
+    }
+
+    private int interfaceRank(String name) {
+        String n = name == null ? "" : name.toLowerCase();
+        if (n.equals("wlan0") || n.startsWith("wlan")) return 0;
+        if (n.equals("ap0") || n.startsWith("softap") || n.startsWith("swlan")) return 1;
+        if (n.startsWith("p2p")) return 2;
+        return 10;
     }
 
     private File uniqueFile(File dir, String name) {
@@ -286,6 +298,7 @@ public final class AetherNodeServer {
     private String contentType(String name) {
         String n = name.toLowerCase();
         if (n.endsWith(".html") || n.endsWith(".htm")) return "text/html; charset=utf-8";
+        if (n.endsWith(".mht") || n.endsWith(".mhtml")) return "multipart/related";
         if (n.endsWith(".txt") || n.endsWith(".md")) return "text/plain; charset=utf-8";
         if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return "image/jpeg";
         if (n.endsWith(".png")) return "image/png";
