@@ -1,0 +1,4 @@
+Verity AetherNet
+Version: 1.1
+Version code: 2
+Android package: com.verity.aethernet
