@@ -222,7 +222,7 @@ public final class MainActivity extends Activity {
         addText(nodeCard, "LOCAL NODE", 11, C_TEAL, true);
         nodeState = text(node.isRunning() ? "Узел активен" : "Узел остановлен", 19, C_TEXT, true);
         nodeCard.addView(nodeState);
-        TextView address = text(node.isRunning() ? node.getLanUrl() : "Адрес появится после запуска узла", 12, C_MUTED, false);
+        TextView address = text(node.isRunning() ? nodeAddress() : "Адрес появится после запуска узла", 12, C_MUTED, false);
         address.setPadding(0, dp(7), 0, dp(9));
         nodeCard.addView(address);
         addButton(nodeCard, node.isRunning() ? "ОСТАНОВИТЬ УЗЕЛ" : "ЗАПУСТИТЬ AETHERNET", true, () -> {
@@ -235,7 +235,7 @@ public final class MainActivity extends Activity {
                 nodeState.setText(started ? "Запуск узла…" : "Не удалось запустить");
                 new android.os.Handler(getMainLooper()).postDelayed(() -> {
                     nodeState.setText(node.isRunning() ? "Узел активен" : "Узел остановлен");
-                    address.setText(node.isRunning() ? node.getLanUrl() : "Проверь, не занят ли порт 8787.");
+                    address.setText(node.isRunning() ? nodeAddress() : "Проверь, не занят ли порт 8787.");
                 }, 700);
             }
         });
@@ -280,7 +280,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout limit = card();
         addText(limit, "КАК РАБОТАЕТ AETHERNET СЕЙЧАС", 11, 0xffffd18a, true);
-        addText(limit, "Узел доступен в пределах одной локальной сети или точки доступа, пока приложение запущено. Для доступа из любой точки мира потребуется публичный узел/сервер либо реальная P2P-связь с механизмом обнаружения и обхода NAT. Эта версия не выдаёт локальную сеть за глобальный интернет.", 12, C_MUTED, false);
+        addText(limit, "Узел доступен в пределах одной локальной сети или точки доступа, пока приложение запущено. Передаваемые данные идут по локальному HTTP без TLS: используй узел только в доверенной сети и не публикуй конфиденциальные файлы. Для доступа из любой точки мира потребуется публичный узел/сервер либо P2P-инфраструктура. Эта версия не выдаёт локальную сеть за глобальный интернет.", 12, C_MUTED, false);
         body.addView(limit, cardParams());
     }
 
@@ -777,6 +777,13 @@ public final class MainActivity extends Activity {
     private void openSettings(String action) {
         try { startActivity(new Intent(action)); }
         catch (Exception e) { Toast.makeText(this, "Настройки недоступны на этом устройстве", Toast.LENGTH_SHORT).show(); }
+    }
+
+    private String nodeAddress() {
+        String url = node.getLanUrl();
+        return url == null
+                ? "Нет Wi-Fi адреса. Подключи телефон к своей Wi-Fi сети или включи точку доступа."
+                : url;
     }
 
     private String queryDisplayName(Uri uri) {
