@@ -1,38 +1,54 @@
-# Verity AetherNet 1.0
+# Verity AetherNet 1.1
 
-A polished Android 8–14 prototype that combines a real-network status dashboard, Android-mediated open-Wi-Fi discovery, a local AetherNet web node, file publishing, a Google-powered live browser, offline page archives, and a transparent VPN configuration hub.
+Android app prototype for a transparent network dashboard, a local content web node, and an offline peer-to-peer content mesh.
 
-## What works in this build
+## Added in 1.1
 
-- **Glass UI and app icon:** dark teal/purple glass-style cards, four navigation sections, custom adaptive launcher icon.
-- **Network diagnostics:** reads Android's current default network and reports whether Android validated internet access.
-- **Open Wi-Fi radar:** requests the Android permissions needed for Wi-Fi scan results and lists nearby networks that advertise as open.
-- **Wi-Fi suggestions:** can submit discovered open networks to Android's Wi-Fi suggestion API. Android controls approval and auto-join; a suggestion is not a guarantee of internet access.
-- **User-approved Wi-Fi request:** the app can request a particular open network using `WifiNetworkSpecifier`. Android displays the system consent UI. The selected network is bound to this app process, not silently imposed on every app.
-- **Bluetooth/file handoff:** invokes Android's share chooser so the user can choose Bluetooth, Quick Share/Nearby Share, or another installed transfer app.
-- **AetherNet local node:** runs an HTTP node on port 8787 while the app process is alive. It lists published files, serves downloads, and accepts uploads from a browser on the same local network. The node uses a random unguessable path token, rejects non-local client IPs, and prefers Wi-Fi/hotspot interface addresses. It currently uses plain local HTTP (no TLS): only use it on a trusted network and do not publish confidential material.
-- **AetherNet pages:** users can create simple HTML pages and publish documents, images, and other files from the app.
-- **Browser/search:** built-in WebView with Google search and URL navigation.
-- **Data Vault:** can save a web page as an offline MHT archive in the AetherNet library.
-- **VPN hub:** opens Android VPN settings and provides an honest status for the automatic-routing idea.
+- **Offline AetherNet Mesh:** uses Google Play services Nearby Connections with a P2P-cluster topology to discover other running AetherNet apps nearby.
+- **Mutual connection approval:** both devices must accept the request and compare the short authentication code before connecting.
+- **Peer catalogue exchange:** after connecting, devices exchange a small index of files/pages the user has published in their AetherNet library.
+- **On-demand file transfer:** the receiving user taps a file in the peer catalogue; the other device sends that file through the nearby connection. Received files are saved in the local AetherNet library.
+- **Local independent web node:** a small local HTTP server on port 8787 lists and serves locally published pages and files to devices on the same local network.
+- **Glass-style UI:** dark glass cards, teal/violet accents, four navigation tabs, and a custom adaptive icon.
 
-## Important boundaries
+## Existing features
 
-AetherNet 1.0's own web is a **local/private network**, not a new worldwide internet. The local node can be reached by another device only when both devices already share a reachable local network (for example, the same Wi-Fi or a hotspot). Bluetooth transfer is user-initiated through Android's chooser. No app can create a route to the public internet when the phone has no radio connection or external network path.
+- Network diagnostics using Android's validated-network state.
+- Nearby open-Wi-Fi discovery. Android still controls whether/how a newly discovered network can be joined.
+- Android Wi-Fi suggestions and user-approved Wi-Fi network requests.
+- Android share chooser for Bluetooth / Quick Share / other transfer apps.
+- AetherNet library: upload files, create HTML pages, and share them.
+- Built-in web browser with Google search.
+- Save web pages as MHT archives for offline reading.
+- Android VPN settings shortcut.
 
-Android 10+ does not allow an ordinary app to silently join arbitrary open Wi-Fi networks. The Wi-Fi suggestion and specifier APIs are deliberately mediated by Android. Captive portals may still require the user to sign in.
+## What the "own internet" means in this build
 
-The VPN screen is a control/diagnostic hub only in 1.0. It does **not** contain a live VPN tunnel, free VPN servers, country exit nodes, or active per-domain automatic switching. Those features need a working tunnel implementation and real, authorized VPN endpoints. The screen does not pretend that a VPN is connected.
+AetherNet 1.1 now has a real **offline content mesh**: two or more nearby phones with the app can discover each other, approve a connection, exchange catalogues, and transfer published content without a SIM or live internet connection. This is a private content network, not an unrestricted global replacement for the public internet.
 
-No hidden interception of other people's traffic, passwords, mobile plans, SIM identities, or private network sessions is implemented.
+Nearby discovery relies on device radios and Google Play services. Both devices must run AetherNet, have Bluetooth/Wi-Fi radios available, grant the relevant Android permissions, keep the app open, and accept the connection. Discovery and throughput depend on the handset and Android version.
+
+The mesh does **not** tunnel arbitrary internet traffic through another person's phone, silently access another device, or provide global reach between distant users. A public global network would still need a real reachable transport path between distant devices (for example, ordinary internet access or dedicated infrastructure).
+
+## VPN scope
+
+This version keeps a shortcut to Android's VPN settings for a user's own private/home network. It does not include public VPN server discovery, foreign exit nodes, or automatic country/domain routing.
+
+## Security notes
+
+- Nearby connections are not accepted automatically. Both sides see an authentication code and must confirm it.
+- Only files explicitly present in the AetherNet library are listed in the peer catalogue.
+- Peer file transfers are user-initiated.
+- The local HTTP node uses plain HTTP, not TLS. Use it only on a trusted LAN and do not publish confidential material.
+- The local HTTP node rejects clients outside local/private address ranges and uses a random path token.
 
 ## Build
 
-The GitHub Actions workflow builds:
+GitHub Actions builds:
 
 `AetherNet/app/build/outputs/apk/debug/app-debug.apk`
 
 Application ID: `com.verity.aethernet`  
 Minimum Android: 8.0 (API 26)  
 Target Android: 14 (API 34)  
-Version: 1.0
+Version: 1.1
