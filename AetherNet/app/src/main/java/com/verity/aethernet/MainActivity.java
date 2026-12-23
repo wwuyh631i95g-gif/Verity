@@ -27,6 +27,7 @@ import android.os.Environment;
 import android.provider.Settings;
 import android.database.Cursor;
 import android.net.Uri;
+import android.net.VpnService;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.WebChromeClient;
@@ -40,6 +41,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -52,12 +55,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 
 public final class MainActivity extends Activity {
     private static final int PICK_UPLOAD = 2101;
     private static final int PICK_SHARE = 2102;
     private static final int PERM_WIFI = 2201;
     private static final int PERM_BT = 2202;
+    private static final int PERM_MESH = 2203;
     private static final int C_BG = Color.rgb(7, 19, 33);
     private static final int C_PANEL = Color.argb(150, 25, 48, 67);
     private static final int C_TEAL = Color.rgb(87, 225, 210);
@@ -77,6 +83,12 @@ public final class MainActivity extends Activity {
     private EditText browserAddress;
     private TextView nodeState;
     private SharedPreferences prefs;
+    private AetherMeshManager mesh;
+    private LinearLayout meshPeersList;
+    private LinearLayout meshRemoteList;
+    private TextView meshStatus;
+    private final Map<String, JSONArray> remoteIndexes = new HashMap<>();
+    private final Map<String, String> remotePeerNames = new HashMap<>();
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -84,6 +96,54 @@ public final class MainActivity extends Activity {
         wifi = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
         prefs = getSharedPreferences("aether_settings", MODE_PRIVATE);
         node = new AetherNodeServer(new File(getFilesDir(), "aethernet"));
+        mesh = new AetherMeshManager(this, node.getStorageDir(), new AetherMeshManager.Listener() {
+            @Override public void onStatus(String message) {
+                runOnUiThread(() -> { if (meshStatus != null) meshStatus.setText(message); });
+            }
+            @Override public void onPeerFound(String endpointId, String name) {
+                runOnUiThread(() -> refreshMeshPeers());
+            }
+            @Override public void onPeerLost(String endpointId) {
+                runOnUiThread(() -> {
+                    remoteIndexes.remove(endpointId);
+                    remotePeerNames.remove(endpointId);
+                    refreshMeshPeers();
+                    refreshRemoteLibrary();
+                });
+            }
+            @Override public void onConnectionRequest(String endpointId, String name, String authenticationDigits) {
+                runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Запрос AetherNet")
+                        .setMessage("Устройство: " + name + "\\nПроверь, что код на обоих устройствах совпадает:\\n\\n" + authenticationDigits + "\\n\\nПринимай запрос только от человека, которому доверяешь.")
+                        .setPositiveButton("ПОДТВЕРДИТЬ", (dialog, which) -> mesh.acceptConnection(endpointId))
+                        .setNegativeButton("ОТКЛОНИТЬ", (dialog, which) -> mesh.rejectConnection(endpointId))
+                        .show());
+            }
+            @Override public void onConnected(String endpointId, String name) {
+                runOnUiThread(() -> {
+                    if (meshStatus != null) meshStatus.setText("Соединено с " + name + ". Обмениваемся каталогами.");
+                    sendMeshIndex(endpointId);
+                    refreshMeshPeers();
+                });
+            }
+            @Override public void onDisconnected(String endpointId) {
+                runOnUiThread(() -> {
+                    remoteIndexes.remove(endpointId);
+                    remotePeerNames.remove(endpointId);
+                    refreshMeshPeers();
+                    refreshRemoteLibrary();
+                });
+            }
+            @Override public void onMessage(String endpointId, String message) {
+                handleMeshMessage(endpointId, message);
+            }
+            @Override public void onFileReceived(File file) {
+                runOnUiThread(() -> {
+                    Toast.makeText(MainActivity.this, "Получено в AetherNet: " + file.getName(), Toast.LENGTH_LONG).show();
+                    if (currentTab == 1) showTab(1);
+                });
+            }
+        });
         buildShell();
         showTab(0);
     }
@@ -121,7 +181,7 @@ public final class MainActivity extends Activity {
         brand.addView(name);
         brand.addView(sub);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView version = text("Ω  1.0", 11, C_TEAL, true);
+        TextView version = text("Ω  1.1", 11, C_TEAL, true);
         header.addView(version);
         root.addView(header, new LinearLayout.LayoutParams(-1, dp(54)));
 
@@ -218,6 +278,31 @@ public final class MainActivity extends Activity {
         addText(body, "Твой собственный интернет", 25, C_TEXT, true);
         addText(body, "AetherNet хранит страницы и файлы на устройстве. Узел публикует их в локальной сети, а браузеры других устройств могут открывать и скачивать контент по ссылке.", 13, C_MUTED, false);
 
+        LinearLayout meshCard = card();
+        addText(meshCard, "AETHERNET MESH · OFFLINE PEER WEB", 11, C_TEAL, true);
+        addText(meshCard, "Собственная сеть между устройствами", 18, C_TEXT, true);
+        addText(meshCard, "Телефоны с AetherNet могут находить друг друга поблизости и передавать опубликованные страницы и файлы напрямую через Bluetooth / Wi-Fi Direct. SIM и внешний интернет для такого локального обмена не нужны. На обоих телефонах должно быть запущено обнаружение, а каждое соединение подтверждается пользователями.", 12, C_MUTED, false);
+        meshStatus = text("Поиск не запущен", 12, C_TEAL, true);
+        meshStatus.setPadding(0, dp(7), 0, dp(8));
+        meshCard.addView(meshStatus);
+        addButton(meshCard, "НАЙТИ УЗЛЫ И ОПУБЛИКОВАТЬ МОЙ УЗЕЛ", true, this::requestMeshPermissions);
+        addButton(meshCard, "ОСТАНОВИТЬ ОБНАРУЖЕНИЕ", false, () -> {
+            mesh.stopDiscoveryAndAdvertising();
+            if (meshStatus != null) meshStatus.setText("Обнаружение остановлено");
+        });
+        addButton(meshCard, "ОТКЛЮЧИТЬ ВСЕ УЗЛЫ", false, () -> mesh.disconnectAll());
+        addText(meshCard, "НАЙДЕННЫЕ УЗЛЫ", 11, C_TEAL, true);
+        meshPeersList = new LinearLayout(this);
+        meshPeersList.setOrientation(LinearLayout.VERTICAL);
+        meshCard.addView(meshPeersList);
+        addText(meshCard, "КАТАЛОГ СОСЕДНИХ УЗЛОВ", 11, C_TEAL, true);
+        meshRemoteList = new LinearLayout(this);
+        meshRemoteList.setOrientation(LinearLayout.VERTICAL);
+        meshCard.addView(meshRemoteList);
+        body.addView(meshCard, cardParams());
+        refreshMeshPeers();
+        refreshRemoteLibrary();
+
         LinearLayout nodeCard = card();
         addText(nodeCard, "LOCAL NODE", 11, C_TEAL, true);
         nodeState = text(node.isRunning() ? "Узел активен" : "Узел остановлен", 19, C_TEXT, true);
@@ -282,6 +367,169 @@ public final class MainActivity extends Activity {
         addText(limit, "КАК РАБОТАЕТ AETHERNET СЕЙЧАС", 11, 0xffffd18a, true);
         addText(limit, "Узел доступен в пределах одной локальной сети или точки доступа, пока приложение запущено. Передаваемые данные идут по локальному HTTP без TLS: используй узел только в доверенной сети и не публикуй конфиденциальные файлы. Для доступа из любой точки мира потребуется публичный узел/сервер либо P2P-инфраструктура. Эта версия не выдаёт локальную сеть за глобальный интернет.", 12, C_MUTED, false);
         body.addView(limit, cardParams());
+    }
+
+
+    private void requestMeshPermissions() {
+        List<String> needed = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 31) {
+            if (checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) != PackageManager.PERMISSION_GRANTED)
+                needed.add(Manifest.permission.BLUETOOTH_ADVERTISE);
+            if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
+                needed.add(Manifest.permission.BLUETOOTH_CONNECT);
+            if (checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED)
+                needed.add(Manifest.permission.BLUETOOTH_SCAN);
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED)
+                needed.add(Manifest.permission.NEARBY_WIFI_DEVICES);
+        } else {
+            String locationPermission = Build.VERSION.SDK_INT >= 29
+                    ? Manifest.permission.ACCESS_FINE_LOCATION : Manifest.permission.ACCESS_COARSE_LOCATION;
+            if (checkSelfPermission(locationPermission) != PackageManager.PERMISSION_GRANTED)
+                needed.add(locationPermission);
+        }
+        if (!needed.isEmpty()) {
+            requestPermissions(needed.toArray(new String[0]), PERM_MESH);
+        } else {
+            mesh.start();
+            if (meshStatus != null) meshStatus.setText("Поиск и публикация запущены.");
+        }
+    }
+
+    private void refreshMeshPeers() {
+        if (meshPeersList == null || mesh == null) return;
+        meshPeersList.removeAllViews();
+        List<Map.Entry<String, String>> peers = mesh.getDiscoveredPeers();
+        if (peers.isEmpty()) {
+            meshPeersList.addView(text("Пока не найдено устройств. Запусти поиск на двух телефонах.", 11, C_MUTED, false));
+            return;
+        }
+        for (Map.Entry<String, String> peer : peers) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout details = new LinearLayout(this);
+            details.setOrientation(LinearLayout.VERTICAL);
+            details.addView(text(peer.getValue(), 13, C_TEXT, true));
+            boolean connected = false;
+            for (Map.Entry<String, String> active : mesh.getConnectedPeers()) {
+                if (active.getKey().equals(peer.getKey())) connected = true;
+            }
+            details.addView(text(connected ? "Соединение подтверждено" : "Рядом · ждёт подключения", 10, C_MUTED, false));
+            row.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+            if (!connected) {
+                TextView connect = smallButton("ПОДКЛЮЧИТЬ", true, () -> mesh.requestConnection(peer.getKey()));
+                row.addView(connect, new LinearLayout.LayoutParams(dp(112), dp(40)));
+            }
+            meshPeersList.addView(row);
+            View divider = new View(this);
+            divider.setBackgroundColor(0x3357e1d2);
+            meshPeersList.addView(divider, new LinearLayout.LayoutParams(-1, dp(1)));
+        }
+    }
+
+    private void refreshRemoteLibrary() {
+        if (meshRemoteList == null) return;
+        meshRemoteList.removeAllViews();
+        if (remoteIndexes.isEmpty()) {
+            meshRemoteList.addView(text("После подтверждения соединения здесь появятся опубликованные файлы ближайших узлов.", 11, C_MUTED, false));
+            return;
+        }
+        for (Map.Entry<String, JSONArray> peer : remoteIndexes.entrySet()) {
+            String peerName = remotePeerNames.get(peer.getKey());
+            meshRemoteList.addView(text(peerName == null ? "Соседний узел" : peerName, 13, C_TEAL, true));
+            JSONArray files = peer.getValue();
+            if (files == null || files.length() == 0) {
+                meshRemoteList.addView(text("Узел пока ничего не опубликовал.", 11, C_MUTED, false));
+                continue;
+            }
+            for (int i = 0; i < files.length(); i++) {
+                JSONObject item = files.optJSONObject(i);
+                if (item == null) continue;
+                String name = item.optString("name", "file");
+                long bytes = item.optLong("size", 0);
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                LinearLayout label = new LinearLayout(this);
+                label.setOrientation(LinearLayout.VERTICAL);
+                label.addView(text(name, 12, C_TEXT, true));
+                label.addView(text(formatBytes(bytes), 10, C_MUTED, false));
+                row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+                TextView download = smallButton("ПОЛУЧИТЬ", false, () -> {
+                    try {
+                        JSONObject request = new JSONObject();
+                        request.put("type", "GET");
+                        request.put("name", name);
+                        mesh.sendMessage(peer.getKey(), request.toString());
+                        Toast.makeText(this, "Запрошен файл: " + name, Toast.LENGTH_SHORT).show();
+                    } catch (Exception ignored) {}
+                });
+                row.addView(download, new LinearLayout.LayoutParams(dp(92), dp(38)));
+                meshRemoteList.addView(row);
+            }
+        }
+    }
+
+    private void sendMeshIndex(String endpointId) {
+        try {
+            JSONObject index = new JSONObject();
+            index.put("type", "INDEX");
+            index.put("node", android.os.Build.MODEL == null ? "AetherNet node" : android.os.Build.MODEL);
+            JSONArray files = new JSONArray();
+            File[] local = node.getStorageDir().listFiles();
+            if (local != null) {
+                int count = 0;
+                for (File file : local) {
+                    if (!file.isFile() || file.getName().startsWith(".")) continue;
+                    JSONObject item = new JSONObject();
+                    item.put("name", file.getName());
+                    item.put("size", file.length());
+                    files.put(item);
+                    if (++count >= 40) break;
+                }
+            }
+            index.put("files", files);
+            mesh.sendMessage(endpointId, index.toString());
+        } catch (Exception e) {
+            Toast.makeText(this, "Не удалось отправить каталог AetherNet", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void handleMeshMessage(String endpointId, String raw) {
+        runOnUiThread(() -> {
+            try {
+                JSONObject message = new JSONObject(raw);
+                String type = message.optString("type", "");
+                String name = safeFileName(message.optString("name", ""));
+                if ("INDEX".equals(type)) {
+                    remoteIndexes.put(endpointId, message.optJSONArray("files") == null
+                            ? new JSONArray() : message.optJSONArray("files"));
+                    remotePeerNames.put(endpointId, message.optString("node", "AetherNet node"));
+                    refreshRemoteLibrary();
+                } else if ("GET".equals(type)) {
+                    File file = new File(node.getStorageDir(), name);
+                    if (file.isFile()) {
+                        JSONObject meta = new JSONObject();
+                        meta.put("type", "FILE_META");
+                        meta.put("name", file.getName());
+                        mesh.sendMessage(endpointId, meta.toString());
+                    }
+                } else if ("FILE_META".equals(type)) {
+                    mesh.expectIncomingFile(endpointId, name);
+                    JSONObject ready = new JSONObject();
+                    ready.put("type", "READY");
+                    ready.put("name", name);
+                    mesh.sendMessage(endpointId, ready.toString());
+                } else if ("READY".equals(type)) {
+                    File file = new File(node.getStorageDir(), name);
+                    if (file.isFile()) mesh.sendFile(endpointId, file);
+                }
+            } catch (Exception ignored) {
+                if (meshStatus != null) meshStatus.setText("Получено неизвестное сообщение узла.");
+            }
+        });
     }
 
     private void populateFiles(LinearLayout target, String query) {
@@ -422,25 +670,11 @@ public final class MainActivity extends Activity {
         body.addView(browserCard, cardParams());
 
         LinearLayout vpn = card();
-        addText(vpn, "AETHERVPN ENGINE", 11, C_TEAL, true);
-        addText(vpn, "Автоматические маршруты по доменам", 18, C_TEXT, true);
-        addText(vpn, "Здесь предусмотрены правила для доменов и выбор региона. Но чтобы реально изменить маршрут трафика, нужен работающий VPN-профиль и удалённый сервер в выбранном регионе. В APK нет фиктивных серверов и случайных бесплатных прокси.", 12, C_MUTED, false);
-        boolean enabled = prefs.getBoolean("auto_route", true);
-        android.widget.Switch auto = new android.widget.Switch(this);
-        auto.setText("Включить сохранение правил SmartRoute");
-        auto.setTextColor(C_TEXT);
-        auto.setChecked(enabled);
-        auto.setOnCheckedChangeListener((button, checked) -> prefs.edit().putBoolean("auto_route", checked).apply());
-        vpn.addView(auto);
+        addText(vpn, "VPN SECURITY", 11, C_TEAL, true);
+        addText(vpn, "Защищённое подключение к своей сети", 18, C_TEXT, true);
+        addText(vpn, "Здесь можно открыть системные настройки VPN Android для подключения к личной домашней или школьной сети, которой ты владеешь или пользуешься с разрешения администратора. Встроенный каталог публичных серверов и автоматическое перенаправление сайтов в другие страны не добавлены.", 12, C_MUTED, false);
         addButton(vpn, "ОТКРЫТЬ СИСТЕМНЫЕ VPN НАСТРОЙКИ", true, () -> openSettings(Settings.ACTION_VPN_SETTINGS));
-        addButton(vpn, "НАЙТИ VPN-ПРОВАЙДЕРОВ В БРАУЗЕРЕ", false, () -> {
-            if (browser != null) {
-                browserAddress.setText("best VPN providers privacy policy server locations");
-                navigateBrowser(true);
-            }
-        });
-        TextView state = text("Статус туннеля: не настроен · автоматическое переключение серверов пока не выполняется.", 11, 0xffffd18a, false);
-        vpn.addView(state);
+        addText(vpn, "Статус VPN управляется Android. AetherNet не выдаёт соединение за активное, если туннель не запущен.", 11, 0xffffd18a, false);
         body.addView(vpn, cardParams());
 
         LinearLayout offline = card();
@@ -929,6 +1163,15 @@ public final class MainActivity extends Activity {
         } else if (requestCode == PERM_BT) {
             if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) enableBluetooth();
             else Toast.makeText(this, "Разрешение Bluetooth не выдано.", Toast.LENGTH_SHORT).show();
+        } else if (requestCode == PERM_MESH) {
+            boolean ok = results.length > 0;
+            for (int result : results) if (result != PackageManager.PERMISSION_GRANTED) ok = false;
+            if (ok) {
+                mesh.start();
+                if (meshStatus != null) meshStatus.setText("Поиск и публикация узла запущены.");
+            } else {
+                Toast.makeText(this, "Для поиска узлов AetherNet нужно разрешить Bluetooth и устройства поблизости.", Toast.LENGTH_LONG).show();
+            }
         }
     }
 
@@ -944,6 +1187,10 @@ public final class MainActivity extends Activity {
         if (wifiCallback != null && connectivity != null) {
             try { connectivity.unregisterNetworkCallback(wifiCallback.callback); } catch (Exception ignored) {}
             try { connectivity.bindProcessToNetwork(null); } catch (Exception ignored) {}
+        }
+        if (mesh != null) {
+            mesh.stopDiscoveryAndAdvertising();
+            mesh.disconnectAll();
         }
         if (node != null) node.stop();
         if (browser != null) browser.destroy();
