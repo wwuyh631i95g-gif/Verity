@@ -24,3 +24,5 @@ APK output:
 `StickmanBecker/app/build/outputs/apk/debug/app-debug.apk`
 
 The GitHub Actions workflow `.github/workflows/build-stickman-becker.yml` builds the debug APK and uploads it as an artifact.
+
+Build workflow trigger confirmed: this file update runs the Android APK workflow on the main branch.
