@@ -459,7 +459,7 @@ public final class StickmanGameView extends View {
 
     private void drawEndCard(Canvas c, boolean won) {
         p.setColor(0xe908101d); c.drawRect(0,0,viewW,H,p);
-        drawText(c, won ? "HE IS RETURN… NO MORE." : "СВЯЗЬ ПОТЕРЯНА",
+        drawText(c, won ? "ЦВЕТНАЯ КОМАНДА ПОБЕДИЛА" : "СВЯЗЬ ПОТЕРЯНА",
                 viewW/2, 186, 36, won?0xffffa45a:0xffff6873, true, Paint.Align.CENTER);
         drawText(c, won ? "Цветная команда спасла лабораторию." : "Чёрный оказался сильнее. Попробуй ещё раз.",
                 viewW/2, 232, 17, 0xffd5e5f3, false, Paint.Align.CENTER);
