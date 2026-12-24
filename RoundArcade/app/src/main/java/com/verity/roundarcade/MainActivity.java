@@ -381,6 +381,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                     else if (elapsed > 32f) finishGame("Гонка завершена");
                     break;
                 case 7:
+                    catcherX = Math.max(-0.75f, Math.min(0.75f, catcherX + (tiltX - catcherX) * 0.045f));
                     if (now - lastSpawn > 1500) {
                         if (dropY > 0.70f) {
                             if (Math.abs(dropX - catcherX) < 0.23f) {
@@ -408,6 +409,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                     }
                     break;
                 case 10: {
+                    if (Math.abs(tiltX) > 0.08f) lane = tiltX > 0 ? 1 : 0;
                     int tick = (int)(elapsed / 1.35f);
                     if (tick > lastTick) {
                         lastTick = tick;
