@@ -36,7 +36,7 @@ public final class StickmanGameView extends View {
     private final ArrayList<Particle> particles = new ArrayList<>();
     private final Runnable frame = this::tick;
 
-    private float scale = 1f, viewW = 960f;
+    private float scale = 1f, viewW = 960f;\n    private int playerFacing = 1;
     private float cameraX, playerX = 100f, playerY = FLOOR, playerVY;
     private float elapsed, lastFrame, attackTimer, attackCooldown, specialCooldown;
     private float playerInvulnerable, stageBanner = 2.4f, stageClearTimer;
@@ -265,7 +265,7 @@ public final class StickmanGameView extends View {
         for (Enemy e : enemies) {
             float dx = e.x-playerX;
             if (Math.abs(dx) < (e.boss ? 150f : 128f)
-                    && Math.signum(dx) == (rightPressed || !leftPressed ? 1f : -1f)
+                    && Math.signum(dx) == playerFacing
                     && Math.abs(playerY-FLOOR) < 80f) {
                 e.hp -= e.boss ? 1.0f : 2.0f;
                 e.hitFlash = 0.22f;
@@ -280,7 +280,7 @@ public final class StickmanGameView extends View {
         if (energy < 25f || specialCooldown > 0) return;
         energy -= 25f;
         specialCooldown = 0.42f;
-        float dir = leftPressed && !rightPressed ? -1f : 1f;
+        float dir = playerFacing;
         orbs.add(new Orb(playerX + dir*42f, playerY-57f, dir*570f, 0xff5ce4ff, false, 3));
         spawnBurst(playerX + dir*42f, playerY-57f, 9, 0xff5ce4ff);
     }
@@ -306,7 +306,7 @@ public final class StickmanGameView extends View {
     private void startStage(int number) {
         stage = number;
         playerX = 100f; playerY = FLOOR; playerVY = 0;
-        cameraX = 0; hp = Math.min(maxHp, hp+1);
+        cameraX = 0; playerFacing = 1; hp = Math.min(maxHp, hp+1);
         enemies.clear(); orbs.clear();
         stageBanner = 2.6f; stageClearTimer = 0;
         if (stage == 0) {
@@ -412,7 +412,7 @@ public final class StickmanGameView extends View {
         for (Orb o : orbs) drawOrb(c,o);
         for (Particle a : particles) drawParticle(c,a);
         drawStickman(c, playerX, playerY, HERO_COLORS[selectedHero], elapsed*10,
-                leftPressed&&!rightPressed ? -1 : 1, attackTimer>0, 1f, playerInvulnerable>0);
+                playerFacing, attackTimer>0, 1f, playerInvulnerable>0);
         c.restore();
         c.restore();
 
