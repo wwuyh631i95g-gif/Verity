@@ -492,7 +492,7 @@ public final class StickmanGameView extends View {
 
         if (stage==0) {
             for (float x=(float)Math.floor(left/620f)*620f+60; x<right+300; x+=620) {
-                drawMonitor(c,x,92,176,112,false);
+                drawMonitor(c,x,92,176,112,state==PLAY && stage==0 && elapsed>9.0f);
                 drawConsole(c,x-40,320,0);
                 drawConsole(c,x+150,328,1);
             }
