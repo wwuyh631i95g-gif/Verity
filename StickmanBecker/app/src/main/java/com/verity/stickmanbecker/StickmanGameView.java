@@ -525,6 +525,20 @@ public final class StickmanGameView extends View {
         p.setColor(0xff0a121d); c.drawRect(left,H-9,right,H,p);
     }
 
+    private void drawTerminal(Canvas c,float x,float y,float terminalScale,boolean warning) {
+        c.save();
+        c.translate(x,y);
+        c.scale(terminalScale,terminalScale);
+        drawMonitor(c,-86,0,172,112,warning);
+        p.setColor(0xff344b5e);
+        c.drawRoundRect(-31,112,31,158,5,5,p);
+        p.setColor(0xff182838);
+        c.drawRoundRect(-76,154,76,168,5,5,p);
+        p.setColor(0xff5d7789);
+        c.drawRect(-60,157,60,161,p);
+        c.restore();
+    }
+
     private void drawMonitor(Canvas c,float x,float y,float w,float h,boolean warning) {
         p.setColor(0xff101722); c.drawRoundRect(x,y,x+w,y+h,8,8,p);
         p.setColor(0xff526879); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3);
