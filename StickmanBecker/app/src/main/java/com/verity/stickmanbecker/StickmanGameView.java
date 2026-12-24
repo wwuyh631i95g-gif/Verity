@@ -36,7 +36,8 @@ public final class StickmanGameView extends View {
     private final ArrayList<Particle> particles = new ArrayList<>();
     private final Runnable frame = this::tick;
 
-    private float scale = 1f, viewW = 960f;\n    private int playerFacing = 1;
+    private float scale = 1f, viewW = 960f;
+    private int playerFacing = 1;
     private float cameraX, playerX = 100f, playerY = FLOOR, playerVY;
     private float elapsed, lastFrame, attackTimer, attackCooldown, specialCooldown;
     private float playerInvulnerable, stageBanner = 2.4f, stageClearTimer;
