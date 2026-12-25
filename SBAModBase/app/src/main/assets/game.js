@@ -25,7 +25,7 @@ const LEVELS = [
 ];
 
 let renderer, scene, camera, clock, loader, mixer;
-let worldRoot = null, player = null, playerModel = null, fallbackBear = null;
+let worldRoot = null, worldBounds = null, player = null, playerModel = null, fallbackBear = null;
 let archive = null, archiveName = "", playerEntry = null;
 let availableLevels = [], currentLevelIndex = -1;
 let coins = Number(localStorage.getItem("sba_mod_coins") || 0);
@@ -85,6 +85,7 @@ function clearWorld() {
         disposeObject(worldRoot);
         worldRoot = null;
     }
+    worldBounds = null;
     portalVisuals.forEach(function (obj) {
         scene.remove(obj);
         disposeObject(obj);
@@ -103,6 +104,7 @@ function clearWorld() {
 function makeFallbackWorld() {
     clearWorld();
     worldRoot = new T.Group();
+    worldBounds = new T.Box3(new T.Vector3(-38, -2, -38), new T.Vector3(38, 20, 38));
     scene.add(worldRoot);
     const ground = new T.Mesh(new T.PlaneGeometry(76, 76), makeMaterial(0x719b54));
     ground.rotation.x = -Math.PI / 2;
@@ -353,6 +355,7 @@ async function loadLevel(index) {
         const fittedBounds = new T.Box3().setFromObject(worldRoot);
         const fittedSize = fittedBounds.getSize(new T.Vector3());
         worldSize = Math.max(fittedSize.x, fittedSize.z, 40);
+        worldBounds = fittedBounds.clone();
 
         if (gltf.animations && gltf.animations.length) {
             mixer = new T.AnimationMixer(content);
@@ -396,8 +399,9 @@ function collectWorldObjects(content) {
 
     content.traverse(function (obj) {
         const name = (obj.name || "").toLowerCase();
-        if (/coin__|^coin_|^gold.?coin|coin_gold|cage_coin/i.test(name) && !/^coins?$/.test(name)) {
-            candidateCoins.push(obj);
+        if (/coin/i.test(name) && !/^coins?$/.test(name) && !/coin.*text|text.*coin/i.test(name)) {
+            const parentName = obj.parent ? (obj.parent.name || "") : "";
+            if (!(obj.parent && /coin/i.test(parentName) && !/^coins?$/i.test(parentName))) candidateCoins.push(obj);
         }
         if (/teleport|portal|exit_teleporter|^exit$|entrance_portal/i.test(name)) {
             candidatePortals.push(obj);
@@ -408,7 +412,6 @@ function collectWorldObjects(content) {
     });
 
     candidateCoins.forEach(function (obj) {
-        if (obj.parent && /^coins?$/i.test(obj.parent.name || "")) return;
         const box = new T.Box3().setFromObject(obj);
         if (box.isEmpty()) return;
         const position = box.getCenter(new T.Vector3());
@@ -453,7 +456,8 @@ function collectWorldObjects(content) {
         const box = new T.Box3().setFromObject(obj);
         if (box.isEmpty()) return;
         const size = box.getSize(new T.Vector3());
-        if (size.y < 0.58 || size.y > 24 || size.x > 13 || size.z > 13) return;
+        const broadWall = (size.x > 13 && size.z < 1.8) || (size.z > 13 && size.x < 1.8);
+        if (size.y < 0.58 || size.y > 24 || ((size.x > 13 || size.z > 13) && !broadWall)) return;
         if (box.max.y < -0.1 || box.min.y > 28) return;
         const center = box.getCenter(new T.Vector3());
         colliders.push({
@@ -487,7 +491,7 @@ function buildCollisionGrid() {
         const maxCellX = Math.floor(box.maxX / cellSize);
         const minCellZ = Math.floor(box.minZ / cellSize);
         const maxCellZ = Math.floor(box.maxZ / cellSize);
-        if ((maxCellX-minCellX+1)*(maxCellZ-minCellZ+1) > 160) return;
+        if ((maxCellX-minCellX+1)*(maxCellZ-minCellZ+1) > 240) return;
         for (let x = minCellX; x <= maxCellX; x++) {
             for (let z = minCellZ; z <= maxCellZ; z++) {
                 const key = x + "," + z;
@@ -498,6 +502,8 @@ function buildCollisionGrid() {
     });
 }
 function collidesAt(x, z, y) {
+    if (worldBounds && (x < worldBounds.min.x + 0.25 || x > worldBounds.max.x - 0.25
+            || z < worldBounds.min.z + 0.25 || z > worldBounds.max.z - 0.25)) return true;
     const minCellX = Math.floor((x - 0.48) / cellSize);
     const maxCellX = Math.floor((x + 0.48) / cellSize);
     const minCellZ = Math.floor((z - 0.48) / cellSize);
@@ -780,6 +786,8 @@ async function importStandaloneGlbs(files) {
             worldRoot.position.set(-center.x*scale, -bounds.min.y*scale, -center.z*scale);
             worldRoot.add(content);
             scene.add(worldRoot);
+            scene.updateMatrixWorld(true);
+            worldBounds = new T.Box3().setFromObject(worldRoot);
             collectWorldObjects(content);
             buildCollisionGrid();
             player.position.copy(spawnPoint);
