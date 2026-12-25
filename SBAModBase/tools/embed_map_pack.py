@@ -26,16 +26,16 @@ def main() -> None:
 
     source = game_path.read_text(encoding="utf-8")
     source = re.sub(
-        r'window\\.SBA_BUNDLED_ZIP_B64\\s*=\\s*"[^"]*"\\s*;\\s*',
+        r'window\.SBA_BUNDLED_ZIP_B64\s*=\s*"[^"]*"\s*;\s*',
         "",
         source,
     )
-    marker = "setup();\\n\\n// The distributable APK may embed"
+    marker = "setup();\n\n// The distributable APK may embed"
     if marker not in source:
         raise SystemExit("Cannot find the bundled-map insertion point in game.js.")
 
     encoded = base64.b64encode(archive_path.read_bytes()).decode("ascii")
-    assignment = 'window.SBA_BUNDLED_ZIP_B64 = "' + encoded + '";\\n\\n'
+    assignment = 'window.SBA_BUNDLED_ZIP_B64 = "' + encoded + '";\n\n'
     source = source.replace(marker, assignment + marker, 1)
     game_path.write_text(source, encoding="utf-8")
     print(
