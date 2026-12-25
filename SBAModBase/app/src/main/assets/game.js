@@ -144,7 +144,7 @@ function makeFallbackWorld() {
 function addColliderBox(x, z, rx, rz, minY, maxY) {
     colliders.push({minX:x-rx, maxX:x+rx, minZ:z-rz, maxZ:z+rz, minY:minY, maxY:maxY});
 }
-function addPortalAt(position) {
+function addPortalAt(position, targetIndex, source) {
     const group = new T.Group();
     const ring = new T.Mesh(
         new T.TorusGeometry(1.02, 0.085, 10, 30),
@@ -162,7 +162,8 @@ function addPortalAt(position) {
     group.userData.baseY = position.y + 1.2;
     scene.add(group);
     portalVisuals.push(group);
-    portalItems.push({position:position.clone(), visual:group});
+    portalItems.push({position:position.clone(), visual:group,
+        targetIndex:Number.isFinite(targetIndex) ? targetIndex : -1, source:source || null});
 }
 function createBearFallback() {
     const root = new T.Group();
@@ -358,13 +359,13 @@ async function loadLevel(index) {
         if (originalBounds.isEmpty()) throw new Error("Пустая GLB-сцена");
         const originalSize = originalBounds.getSize(new T.Vector3());
         const originalCenter = originalBounds.getCenter(new T.Vector3());
-        // The GLB maps already share the game's world scale. Keep their original
-        // measurements so the 1.55 m bear remains the correct size beside props.
-        const scale = 1;
+        // Map exports have different spans. Normalize each original scene into a
+        // consistent third-person play space; the bear uses its own 1.55 m scale.
+        const scale = Math.min(1, 48 / Math.max(originalSize.x, originalSize.z, 1));
 
         worldRoot = new T.Group();
         worldRoot.scale.setScalar(scale);
-        worldRoot.position.set(-originalCenter.x, 0, -originalCenter.z);
+        worldRoot.position.set(-originalCenter.x * scale, 0, -originalCenter.z * scale);
         worldRoot.add(content);
         scene.add(worldRoot);
         scene.updateMatrixWorld(true);
@@ -373,6 +374,19 @@ async function loadLevel(index) {
         const fittedSize = fittedBounds.getSize(new T.Vector3());
         worldSize = Math.max(fittedSize.x, fittedSize.z, 40);
         worldBounds = fittedBounds.clone();
+
+        if (item.definition.key === "characters") {
+            const galleryFloor = new T.Mesh(
+                new T.PlaneGeometry(Math.max(28, fittedSize.x + 5), Math.max(44, fittedSize.z + 5)),
+                new T.MeshStandardMaterial({color:0x667b78, roughness:0.96, side:T.DoubleSide})
+            );
+            galleryFloor.rotation.x = -Math.PI / 2;
+            galleryFloor.position.set(0, fittedBounds.min.y, 0);
+            worldRoot.add(galleryFloor);
+            groundMeshes.push(galleryFloor);
+            worldBounds.expandByObject(galleryFloor);
+            spawnPoint.set(0, fittedBounds.min.y, -Math.max(3, fittedSize.z * 0.34));
+        }
 
         if (gltf.animations && gltf.animations.length) {
             mixer = new T.AnimationMixer(content);
@@ -409,17 +423,24 @@ async function loadLevel(index) {
 
 function portalTargetKey(name, portalIndex, sourceKey) {
     const n = (name || "").toLowerCase();
-    if (/hive|ravine|bee/.test(n)) return "hive";
-    if (/climb/.test(n)) return "climb";
-    if (/arcade|racetrack/.test(n)) return "arcade";
-    if (/desert|beemothep|sand|dune|temple/.test(n)) return "desert";
-    if (/snow|valley|mole|mine/.test(n)) return /mole|mine/.test(n) ? "mole_mines" : "snow_valley";
-    if (/backroom/.test(n)) return "backrooms";
-    if (/giant|house/.test(n)) return "giant_house";
-    if (/unknown/.test(n)) return "unknown";
-    if (/level.?1|starter/.test(n)) return "level_1";
-    if (sourceKey === "hub_world" && /teleporter/i.test(n)) {
-        if (/teleporter$|teleporter_1$|teleporter__1_$/i.test(n)) return "level_1";
+    if (sourceKey === "characters") return null;
+    if (sourceKey === "hub_world") {
+        const hubLinks = {
+            "teleporter":"level_1",
+            "teleporter_1":"snow_valley",
+            "teleporter_2":"mole_mines",
+            "teleporter_3":"desert",
+            "teleporter__1_":"hive",
+            "teleporter_4":"arcade",
+            "teleporter__1__1":"giant_house",
+            "teleporter_5":"backrooms",
+            "green_screen_teleporter":"unknown",
+            "hive_ravine_teleporter":"hive"
+        };
+        return hubLinks[n] || null;
+    }
+    if (/teleport|portal|exit|cave_exit|temple_exit|astral_dunes_exit/.test(n)) {
+        return "hub_world";
     }
     return null;
 }
@@ -435,8 +456,10 @@ function collectWorldObjects(content) {
         return /^(?:coin(?!s)(?:__|_|\s*\(|$)|cage_coin(?:__|_|$))/i.test(name || "");
     }
     function isPortalName(name) {
-        return /teleport|portal|level_exit_platform|cave_exit|astral_dunes_exit|temple_exit|r_straight_booster_centerexit|back_from_exit_spawner/i.test(name || "")
-            && !/exit_light|exit_wall|exit_trigger|tunnel_darkness/i.test(name || "");
+        const value = (name || "").toLowerCase();
+        if (value === "teleport") return false;
+        return /^(teleporter(?:[_a-z0-9]+)?|green_screen_teleporter|hive_ravine_teleporter|exit_teleporter(?:_\\d+)?|astral_dunes_exit|temple_exit|cave_exit|portal)$/i.test(value)
+            && !/exit_light|exit_wall|exit_trigger|tunnel_darkness|jump_pad/i.test(value);
     }
 
     content.traverse(function (obj) {
@@ -454,7 +477,7 @@ function collectWorldObjects(content) {
         }
     });
 
-    candidateCoins.forEach(function (obj) {
+    if (itemKeyForCurrentLoad !== "characters") candidateCoins.forEach(function (obj) {
         const box = new T.Box3().setFromObject(obj);
         if (box.isEmpty()) return;
         const position = box.getCenter(new T.Vector3());
@@ -462,25 +485,29 @@ function collectWorldObjects(content) {
         coinItems.push({node:obj, position:position, active:true, baseRotation:obj.rotation ? obj.rotation.y : 0});
     });
 
-    candidatePortals.slice(0, 24).forEach(function (obj, portalIndex) {
-        const box = new T.Box3().setFromObject(obj);
-        const position = box.isEmpty() ? obj.getWorldPosition(new T.Vector3()) : box.getCenter(new T.Vector3());
-        const targetKey = portalTargetKey(obj.name || "", portalIndex, itemKeyForCurrentLoad);
-        const targetIndex = targetKey ? availableLevels.findIndex(x => x.definition.key === targetKey) : -1;
-        portalItems.push({position:position.clone(), source:obj, targetIndex:targetIndex});
-        addPortalAt(position);
-    });
+    if (itemKeyForCurrentLoad !== "characters") {
+        candidatePortals.slice(0, 24).forEach(function (obj, portalIndex) {
+            const box = new T.Box3().setFromObject(obj);
+            const position = box.isEmpty() ? obj.getWorldPosition(new T.Vector3()) : box.getCenter(new T.Vector3());
+            const targetKey = portalTargetKey(obj.name || "", portalIndex, itemKeyForCurrentLoad);
+            const targetIndex = targetKey ? availableLevels.findIndex(x => x.definition.key === targetKey) : -1;
+            addPortalAt(position, targetIndex, obj);
+        });
+    }
 
     if (spawnCandidates.length) {
         const priority = function (obj) {
             const n = (obj.name || "").toLowerCase();
-            if (/^spawn_pos$/.test(n)) return 0;
+            if (itemKeyForCurrentLoad === "hub_world" && /^player_pos$/.test(n)) return 0;
+            if (/^pressure_start$/.test(n)) return 0;
+            if (itemKeyForCurrentLoad === "mole_mines" && /^player$/.test(n)) return 0;
+            if (itemKeyForCurrentLoad === "hive" && /^start_platform$/.test(n)) return 0;
+            if (/^spawn_pos$/.test(n)) return 1;
             if (/^spawn_platform/.test(n)) return 1;
-            if (/^pressure_start$/.test(n)) return 2;
-            if (/^player_pos$/.test(n)) return 3;
-            if (/^start_platform/.test(n)) return 4;
-            if (/^start_room$/.test(n)) return 5;
-            if (/^player$/.test(n)) return 6;
+            if (/^player_pos$/.test(n)) return 2;
+            if (/^start_platform/.test(n)) return 2;
+            if (/^start_room$/.test(n)) return 3;
+            if (/^player$/.test(n)) return 4;
             return 20;
         };
         spawnCandidates.sort((a,b) => priority(a)-priority(b));
@@ -496,8 +523,7 @@ function collectWorldObjects(content) {
 
     if (!portalItems.length) {
         const portalPosition = new T.Vector3(spawnPoint.x, spawnPoint.y, spawnPoint.z - 12);
-        portalItems.push({position:portalPosition.clone(), source:null, targetIndex:-1});
-        addPortalAt(portalPosition);
+        addPortalAt(portalPosition, -1, null);
     }
 
     if (!coinItems.length && itemKeyForCurrentLoad !== "characters") {
@@ -545,6 +571,18 @@ function collectWorldObjects(content) {
             groundMeshes.push(obj);
         }
     });
+
+    if (!groundMeshes.length && itemKeyForCurrentLoad !== "characters") {
+        const fallbackFloor = new T.Mesh(
+            new T.PlaneGeometry(Math.max(22, mapSize.x + 2), Math.max(22, mapSize.z + 2)),
+            new T.MeshStandardMaterial({color:0x72885d, roughness:1, side:T.DoubleSide})
+        );
+        fallbackFloor.rotation.x = -Math.PI / 2;
+        fallbackFloor.position.set(0, mapBounds.min.y, 0);
+        worldRoot.add(fallbackFloor);
+        groundMeshes.push(fallbackFloor);
+        worldBounds.expandByObject(fallbackFloor);
+    }
 }
 function chooseSpawn(content) {
     if (!Number.isFinite(spawnPoint.x) || !Number.isFinite(spawnPoint.y) || !Number.isFinite(spawnPoint.z)) {
@@ -596,14 +634,15 @@ function collidesAt(x, z, y) {
     return false;
 }
 function sampleGround(x, z) {
-    if (!worldRoot) return 0;
-    if (!groundMeshes.length) return player.position.y;
+    if (!worldRoot || !groundMeshes.length) return null;
     clockRay.set(new T.Vector3(x, player.position.y + 4.5, z), down);
     const hits = clockRay.intersectObjects(groundMeshes, false);
-    if (!hits.length) return player.position.y;
-    const y = hits[0].point.y;
-    if (y < player.position.y - 3.2 || y > player.position.y + 3.2) return player.position.y;
-    return y;
+    if (!hits.length) return null;
+    for (let i = 0; i < hits.length; i++) {
+        const y = hits[i].point.y;
+        if (y <= player.position.y + 0.9 && y >= player.position.y - 5.5) return y;
+    }
+    return null;
 }
 function jump() {
     if (paused || !onGround) return;
@@ -629,8 +668,9 @@ function checkPortalProximity() {
     portalItems.forEach(function (portal) {
         const dx = player.position.x - portal.position.x;
         const dz = player.position.z - portal.position.z;
+        const dy = Math.abs(player.position.y - portal.position.y);
         const d = Math.sqrt(dx*dx + dz*dz);
-        if (d < best) { best = d; nearestPortal = portal; }
+        if (dy < 3.2 && d < best) { best = d; nearestPortal = portal; }
     });
     portalNearby = best < 3.1;
     $("portalLabel").style.display = portalNearby ? "block" : "none";
@@ -666,20 +706,28 @@ function update(dt) {
     if (!collidesAt(player.position.x, nextZ, player.position.y)) player.position.z = nextZ;
 
     const floor = sampleGround(player.position.x, player.position.z);
+    if (floor === null) {
+        if (onGround) { onGround = false; verticalVelocity = Math.min(verticalVelocity, 0); }
+    } else if (onGround && floor <= player.position.y + 0.75 && floor >= player.position.y - 1.35) {
+        player.position.y = floor;
+    }
+
     if (!onGround) {
         verticalVelocity -= 15.5 * dt;
         player.position.y += verticalVelocity * dt;
-        if (player.position.y <= floor) {
-            player.position.y = floor;
+        const landing = sampleGround(player.position.x, player.position.z);
+        if (landing !== null && verticalVelocity <= 0 && player.position.y <= landing + 0.16
+                && player.position.y >= landing - 1.8) {
+            player.position.y = landing;
             verticalVelocity = 0;
             onGround = true;
         }
-    } else {
-        player.position.y = floor;
     }
-    if (player.position.y < spawnPoint.y - 28 || !Number.isFinite(player.position.y)) {
+
+    if (player.position.y < spawnPoint.y - 28 || !Number.isFinite(player.position.y)
+            || (worldBounds && (player.position.x < worldBounds.min.x - 12 || player.position.x > worldBounds.max.x + 12
+            || player.position.z < worldBounds.min.z - 12 || player.position.z > worldBounds.max.z + 12))) {
         player.position.copy(spawnPoint);
-        player.position.y = spawnPoint.y;
         verticalVelocity = 0;
         onGround = true;
         say("Возврат к точке появления");
@@ -704,7 +752,8 @@ function update(dt) {
         });
         if (playerModel) {
             const baseY = Number.isFinite(playerModel.userData.baseY) ? playerModel.userData.baseY : 0;
-            playerModel.position.y = baseY + (walking ? Math.abs(Math.sin(animationTime * 10)) * 0.055 : Math.sin(animationTime * 2) * 0.012);
+            playerModel.position.y = baseY + (walking ? Math.abs(Math.sin(animationTime * 10)) * 0.045
+                    : Math.sin(animationTime * 2) * 0.01);
             playerModel.rotation.z = walking ? Math.sin(animationTime * 10) * 0.025 : 0;
         }
     }
@@ -719,6 +768,7 @@ function update(dt) {
         group.position.y = Math.sin(animationTime * 2.1) * 0.055;
     });
 }
+
 function updateCamera(dt) {
     const targetX = player.position.x + Math.sin(yaw) * cameraDistance;
     const targetZ = player.position.z + Math.cos(yaw) * cameraDistance;
@@ -928,23 +978,4 @@ window.addEventListener("error", function (event) {
 });
 setup();
 
-// The distributable APK may embed the original user map ZIP. The build helper
-// inserts this variable before setup() when a map pack is present.
-if (window.SBA_BUNDLED_ZIP_B64) {
-    setTimeout(async function () {
-        try {
-            setLoading("Распаковываю встроенные карты SBA…", 8);
-            const encoded = window.SBA_BUNDLED_ZIP_B64;
-            window.SBA_BUNDLED_ZIP_B64 = null;
-            const binary = atob(encoded);
-            const bytes = new Uint8Array(binary.length);
-            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-            await importArchive(bytes, "Встроенный архив SBA");
-        } catch (error) {
-            console.error(error);
-            setLoading("Не удалось загрузить встроенные карты. Проверь APK.", 0);
-            say("Ошибка встроенного архива карт");
-        }
-    }, 350);
-}
 })();
