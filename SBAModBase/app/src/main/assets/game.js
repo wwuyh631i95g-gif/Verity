@@ -458,7 +458,7 @@ function collectWorldObjects(content) {
     function isPortalName(name) {
         const value = (name || "").toLowerCase();
         if (value === "teleport") return false;
-        return /^(teleporter(?:[_a-z0-9]+)?|green_screen_teleporter|hive_ravine_teleporter|exit_teleporter(?:_\\d+)?|astral_dunes_exit|temple_exit|cave_exit|portal)$/i.test(value)
+        return /^(teleporter(?:[_a-z0-9]+)?|green_screen_teleporter|hive_ravine_teleporter|exit_teleporter(?:_\d+)?|astral_dunes_exit|temple_exit|cave_exit|portal)$/i.test(value)
             && !/exit_light|exit_wall|exit_trigger|tunnel_darkness|jump_pad/i.test(value);
     }
 
@@ -517,8 +517,8 @@ function collectWorldObjects(content) {
         if (chosen.isMesh && box.getSize(new T.Vector3()).length() > 5) {
             spawnPoint.copy(chosen.getWorldPosition(new T.Vector3()));
         }
-    } else {
-        spawnPoint.set(0, 0, itemKeyForCurrentLoad === "characters" ? mapSize.z * 0.5 + 6 : 0);
+    } else if (itemKeyForCurrentLoad !== "characters") {
+        spawnPoint.set(0, 0, 0);
     }
 
     if (!portalItems.length) {
