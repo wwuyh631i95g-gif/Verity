@@ -59,16 +59,25 @@ public final class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (ARCHIVE_URL.equals(request.getUrl().toString()) && savedArchive.isFile()) {
+                if (ARCHIVE_URL.equals(request.getUrl().toString())) {
                     try {
+                        InputStream archiveStream;
+                        if (savedArchive.isFile() && savedArchive.length() > 0) {
+                            archiveStream = new FileInputStream(savedArchive);
+                        } else {
+                            // The map-bundled APK includes the user's original ZIP as an Android asset.
+                            archiveStream = getAssets().open("map-pack.zip");
+                        }
                         Map<String, String> headers = new HashMap<>();
                         headers.put("Access-Control-Allow-Origin", "*");
                         headers.put("Cache-Control", "no-store");
+                        headers.put("Content-Length", String.valueOf(
+                                savedArchive.isFile() && savedArchive.length() > 0
+                                        ? savedArchive.length() : -1));
                         return new WebResourceResponse(
-                                "application/zip", "UTF-8", 200, "OK", headers,
-                                new FileInputStream(savedArchive));
+                                "application/zip", "UTF-8", 200, "OK", headers, archiveStream);
                     } catch (Exception e) {
-                        Log.e(TAG, "Cannot open saved model archive", e);
+                        Log.w(TAG, "No bundled or saved SBA map archive is available", e);
                     }
                 }
                 return super.shouldInterceptRequest(view, request);
@@ -77,10 +86,10 @@ public final class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (savedArchive.isFile() && savedArchive.length() > 0) {
-                    view.evaluateJavascript(
-                            "if(window.loadSavedArchive){window.loadSavedArchive();}", null);
-                }
+                // The JavaScript loader checks the bundled APK asset first and then
+                // the app-private replacement archive, without requiring user action.
+                view.evaluateJavascript(
+                        "if(window.loadSavedArchive){window.loadSavedArchive();}", null);
             }
         });
 
