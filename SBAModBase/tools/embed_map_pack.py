@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Embed a user-supplied SBA GLB ZIP into the WebView game's JavaScript asset."""
+"""Copy the original SBA map ZIP into Android assets for APK packaging."""
 from __future__ import annotations
 
 import argparse
-import base64
-import re
+import shutil
 from pathlib import Path
 
 
@@ -12,35 +11,24 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--archive", default="SBAModBase/map-pack.zip")
     parser.add_argument(
-        "--game-js",
-        default="SBAModBase/app/src/main/assets/game.js",
+        "--destination",
+        default="SBAModBase/app/src/main/assets/map-pack.zip",
     )
     args = parser.parse_args()
 
     archive_path = Path(args.archive)
-    game_path = Path(args.game_js)
+    destination = Path(args.destination)
     if not archive_path.is_file():
         raise SystemExit(
-            f"Map ZIP not found: {archive_path}. Put the original SBA ZIP at that path."
+            f"Original SBA map ZIP not found: {archive_path}. "
+            "Place the user's ZIP there before building a map-bundled APK."
         )
 
-    source = game_path.read_text(encoding="utf-8")
-    source = re.sub(
-        r'window\.SBA_BUNDLED_ZIP_B64\s*=\s*"[^"]*"\s*;\s*',
-        "",
-        source,
-    )
-    marker = "setup();\n\n// The distributable APK may embed"
-    if marker not in source:
-        raise SystemExit("Cannot find the bundled-map insertion point in game.js.")
-
-    encoded = base64.b64encode(archive_path.read_bytes()).decode("ascii")
-    assignment = 'window.SBA_BUNDLED_ZIP_B64 = "' + encoded + '";\n\n'
-    source = source.replace(marker, assignment + marker, 1)
-    game_path.write_text(source, encoding="utf-8")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(archive_path, destination)
     print(
-        f"Embedded {archive_path.name}: {archive_path.stat().st_size:,} bytes "
-        f"({len(encoded):,} base64 characters) into {game_path}."
+        f"Copied original maps: {archive_path.stat().st_size:,} bytes "
+        f"to {destination}."
     )
 
 
