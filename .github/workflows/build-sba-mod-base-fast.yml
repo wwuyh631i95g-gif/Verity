@@ -46,12 +46,12 @@ jobs:
           cp /tmp/three/package/examples/js/loaders/GLTFLoader.js SBAModBase/app/src/main/assets/vendor/
           cp /tmp/jszip/package/dist/jszip.min.js SBAModBase/app/src/main/assets/vendor/
 
-      - name: Embed the original SBA map ZIP when present
+      - name: Copy the original SBA map ZIP into Android assets when present
         run: |
           if [ -f SBAModBase/map-pack.zip ]; then
             python3 SBAModBase/tools/embed_map_pack.py --archive SBAModBase/map-pack.zip
           else
-            echo "No map-pack.zip in the repository. This build will require manual ZIP import."
+            echo "No map-pack.zip in the repository. This source-only build will require manual ZIP import; a map-bundled APK includes assets/map-pack.zip."
           fi
 
       - name: Set up Gradle 8.7
