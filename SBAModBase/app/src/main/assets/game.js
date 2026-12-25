@@ -21,13 +21,14 @@ const LEVELS = [
     {key:"giant_house", name:"Большой дом", match:"giant_house"},
     {key:"backrooms", name:"Закулисье", match:"backrooms"},
     {key:"climb", name:"Испытание восхождением", match:"climb_challenge"},
-    {key:"unknown", name:"Неизвестный мир", match:"unknown_world"}
+    {key:"unknown", name:"Неизвестный мир", match:"unknown_world"},
+    {key:"characters", name:"Галерея персонажей", match:"super_bear_adventure_characters"}
 ];
 
 let renderer, scene, camera, clock, loader, mixer;
 let worldRoot = null, worldBounds = null, player = null, playerModel = null, fallbackBear = null;
 let archive = null, archiveName = "", playerEntry = null;
-let availableLevels = [], currentLevelIndex = -1;
+let availableLevels = [], currentLevelIndex = -1, itemKeyForCurrentLoad = "";
 let coins = Number(localStorage.getItem("sba_mod_coins") || 0);
 let moveX = 0, moveZ = 0, joyPointer = null, lookPointer = null;
 let lastLookX = 0, lastLookY = 0, yaw = 0.18;
@@ -322,6 +323,24 @@ async function loadSavedArchive() {
 }
 window.loadSavedArchive = loadSavedArchive;
 
+function questHint(key) {
+    const hints = {
+        hub_world:"Сюжет: исследуй центральный мир и найди телепорт",
+        level_1:"Задача: исследуй долину, собирай монеты и найди выход",
+        snow_valley:"Задача: пройди снежную долину и найди выход",
+        mole_mines:"Задача: исследуй шахты и доберись до телепорта",
+        desert:"Задача: исследуй пустыню, храмы и песчаные проходы",
+        hive:"Задача: найди путь через улей",
+        arcade:"Задача: исследуй аркаду и гоночные трассы",
+        giant_house:"Задача: исследуй большой дом и его тайные комнаты",
+        backrooms:"Задача: найди выход из Закулисья",
+        climb:"Задача: доберись до вершины испытания",
+        unknown:"Задача: исследуй неизвестный мир",
+        characters:"Галерея моделей персонажей из твоего архива"
+    };
+    return hints[key] || "Исследуй локацию · собирай монеты · ищи порталы";
+}
+
 async function loadLevel(index) {
     if (!availableLevels.length || !availableLevels[index]) return;
     const item = availableLevels[index];
@@ -338,16 +357,13 @@ async function loadLevel(index) {
         if (originalBounds.isEmpty()) throw new Error("Пустая GLB-сцена");
         const originalSize = originalBounds.getSize(new T.Vector3());
         const originalCenter = originalBounds.getCenter(new T.Vector3());
-        const span = Math.max(originalSize.x, originalSize.z, 1);
-        const scale = Math.min(1, 92 / span);
+        // The GLB maps already share the game's world scale. Keep their original
+        // measurements so the 1.55 m bear remains the correct size beside props.
+        const scale = 1;
 
         worldRoot = new T.Group();
         worldRoot.scale.setScalar(scale);
-        worldRoot.position.set(
-            -originalCenter.x * scale,
-            -originalBounds.min.y * scale,
-            -originalCenter.z * scale
-        );
+        worldRoot.position.set(-originalCenter.x, 0, -originalCenter.z);
         worldRoot.add(content);
         scene.add(worldRoot);
         scene.updateMatrixWorld(true);
@@ -364,15 +380,15 @@ async function loadLevel(index) {
             });
         }
 
+        itemKeyForCurrentLoad = item.definition.key;
         collectWorldObjects(content);
         buildCollisionGrid();
         chooseSpawn(content);
         currentLevelIndex = index;
         $("locationSelect").value = String(index);
         $("area").textContent = item.definition.name;
-        $("hint").textContent = "Исследуй карту · собирай монеты · ищи порталы";
+        $("hint").textContent = questHint(item.definition.key);
         player.position.copy(spawnPoint);
-        player.position.y = Math.max(0, spawnPoint.y);
         verticalVelocity = 0;
         onGround = true;
         yaw = 0.18;
@@ -390,6 +406,23 @@ async function loadLevel(index) {
     }
 }
 
+function portalTargetKey(name, portalIndex, sourceKey) {
+    const n = (name || "").toLowerCase();
+    if (/hive|ravine|bee/.test(n)) return "hive";
+    if (/climb/.test(n)) return "climb";
+    if (/arcade|racetrack/.test(n)) return "arcade";
+    if (/desert|beemothep|sand|dune|temple/.test(n)) return "desert";
+    if (/snow|valley|mole|mine/.test(n)) return /mole|mine/.test(n) ? "mole_mines" : "snow_valley";
+    if (/backroom/.test(n)) return "backrooms";
+    if (/giant|house/.test(n)) return "giant_house";
+    if (/unknown/.test(n)) return "unknown";
+    if (/level.?1|starter/.test(n)) return "level_1";
+    if (sourceKey === "hub_world" && /teleporter/i.test(n)) {
+        if (/teleporter$|teleporter_1$|teleporter__1_$/i.test(n)) return "level_1";
+    }
+    return null;
+}
+
 function collectWorldObjects(content) {
     const candidateCoins = [];
     const candidatePortals = [];
@@ -397,16 +430,25 @@ function collectWorldObjects(content) {
     const mapBounds = new T.Box3().setFromObject(worldRoot);
     const mapSize = mapBounds.getSize(new T.Vector3());
 
+    function isCoinInstance(name) {
+        return /^(?:coin(?!s)(?:__|_|\s*\(|$)|cage_coin(?:__|_|$))/i.test(name || "");
+    }
+    function isPortalName(name) {
+        return /teleport|portal|level_exit_platform|cave_exit|astral_dunes_exit|temple_exit|r_straight_booster_centerexit|back_from_exit_spawner/i.test(name || "")
+            && !/exit_light|exit_wall|exit_trigger|tunnel_darkness/i.test(name || "");
+    }
+
     content.traverse(function (obj) {
-        const name = (obj.name || "").toLowerCase();
-        if (/coin/i.test(name) && !/^coins?$/.test(name) && !/coin.*text|text.*coin/i.test(name)) {
+        const rawName = obj.name || "";
+        if (isCoinInstance(rawName)) {
             const parentName = obj.parent ? (obj.parent.name || "") : "";
-            if (!(obj.parent && /coin/i.test(parentName) && !/^coins?$/i.test(parentName))) candidateCoins.push(obj);
+            if (!isCoinInstance(parentName)) candidateCoins.push(obj);
         }
-        if (/teleport|portal|exit_teleporter|^exit$|entrance_portal/i.test(name)) {
-            candidatePortals.push(obj);
+        if (isPortalName(rawName)) {
+            const parentName = obj.parent ? (obj.parent.name || "") : "";
+            if (!isPortalName(parentName)) candidatePortals.push(obj);
         }
-        if (/^spawn(_pos)?([_.0-9]|$)/i.test(obj.name || "")) {
+        if (/^(spawn_pos|spawn_platform|pressure_start|player_pos|player|start_room|start_platform)(?:__?\d+|_\d+)?_?$/i.test(rawName)) {
             spawnCandidates.push(obj);
         }
     });
@@ -416,39 +458,60 @@ function collectWorldObjects(content) {
         if (box.isEmpty()) return;
         const position = box.getCenter(new T.Vector3());
         if (!Number.isFinite(position.x) || !Number.isFinite(position.z)) return;
-        coinItems.push({node:obj, position:position, active:true});
+        coinItems.push({node:obj, position:position, active:true, baseRotation:obj.rotation ? obj.rotation.y : 0});
     });
 
-    candidatePortals.slice(0, 10).forEach(function (obj) {
+    candidatePortals.slice(0, 24).forEach(function (obj, portalIndex) {
         const box = new T.Box3().setFromObject(obj);
         const position = box.isEmpty() ? obj.getWorldPosition(new T.Vector3()) : box.getCenter(new T.Vector3());
-        position.y = Math.max(0, position.y);
-        portalItems.push({position:position.clone(), source:obj});
+        const targetKey = portalTargetKey(obj.name || "", portalIndex, itemKeyForCurrentLoad);
+        const targetIndex = targetKey ? availableLevels.findIndex(x => x.definition.key === targetKey) : -1;
+        portalItems.push({position:position.clone(), source:obj, targetIndex:targetIndex});
         addPortalAt(position);
     });
 
     if (spawnCandidates.length) {
-        const box = new T.Box3().setFromObject(spawnCandidates[0]);
-        spawnPoint.copy(box.isEmpty() ? spawnCandidates[0].getWorldPosition(new T.Vector3()) : box.getCenter(new T.Vector3()));
+        const priority = function (obj) {
+            const n = (obj.name || "").toLowerCase();
+            if (/^spawn_pos$/.test(n)) return 0;
+            if (/^spawn_platform/.test(n)) return 1;
+            if (/^pressure_start$/.test(n)) return 2;
+            if (/^player_pos$/.test(n)) return 3;
+            if (/^start_platform/.test(n)) return 4;
+            if (/^start_room$/.test(n)) return 5;
+            if (/^player$/.test(n)) return 6;
+            return 20;
+        };
+        spawnCandidates.sort((a,b) => priority(a)-priority(b));
+        const chosen = spawnCandidates[0];
+        const box = new T.Box3().setFromObject(chosen);
+        spawnPoint.copy(box.isEmpty() ? chosen.getWorldPosition(new T.Vector3()) : box.getCenter(new T.Vector3()));
+        if (chosen.isMesh && box.getSize(new T.Vector3()).length() > 5) {
+            spawnPoint.copy(chosen.getWorldPosition(new T.Vector3()));
+        }
     } else {
-        spawnPoint.set(0, 0, Math.max(4, mapSize.z * 0.12));
+        spawnPoint.set(0, 0, itemKeyForCurrentLoad === "characters" ? mapSize.z * 0.5 + 6 : 0);
     }
+
     if (!portalItems.length) {
-        const portalPosition = new T.Vector3(Math.max(8, mapSize.x * 0.34), 0, -Math.max(4, mapSize.z * 0.06));
+        const portalPosition = new T.Vector3(spawnPoint.x, spawnPoint.y, spawnPoint.z - 12);
+        portalItems.push({position:portalPosition.clone(), source:null, targetIndex:-1});
         addPortalAt(portalPosition);
     }
-    if (!coinItems.length) {
-        for (let i = 0; i < 10; i++) {
+
+    if (!coinItems.length && itemKeyForCurrentLoad !== "characters") {
+        for (let i = 0; i < 8; i++) {
             const coin = new T.Mesh(
                 new T.CylinderGeometry(0.27, 0.27, 0.075, 16),
                 new T.MeshStandardMaterial({color:0xffd24b, metalness:0.7, roughness:0.23, emissive:0x3f2900})
             );
             coin.rotation.x = Math.PI / 2;
-            coin.position.set(spawnPoint.x + ((i % 3) - 1) * 1.5, 1.2, spawnPoint.z - 5 - i * 2.0);
+            coin.position.set(spawnPoint.x + ((i % 3) - 1) * 1.5, spawnPoint.y + 1.2, spawnPoint.z - 4 - i * 2.0);
             worldRoot.add(coin);
-            coinItems.push({node:coin, position:coin.position.clone(), active:true});
+            coinItems.push({node:coin, position:coin.position.clone(), active:true, baseRotation:0});
         }
     }
+
     worldRoot.traverse(function (obj) {
         if (!obj.isMesh || !obj.geometry) return;
         const name = (obj.name || "");
@@ -457,8 +520,9 @@ function collectWorldObjects(content) {
         if (box.isEmpty()) return;
         const size = box.getSize(new T.Vector3());
         const broadWall = (size.x > 13 && size.z < 1.8) || (size.z > 13 && size.x < 1.8);
-        if (size.y < 0.58 || size.y > 24 || ((size.x > 13 || size.z > 13) && !broadWall)) return;
-        if (box.max.y < -0.1 || box.min.y > 28) return;
+        if (size.y < 0.28 || size.y > 30 || ((size.x > 13 || size.z > 13) && !broadWall)) return;
+        if (size.x < 0.08 || size.z < 0.08) return;
+        if (box.max.y < mapBounds.min.y - 2 || box.min.y > mapBounds.max.y + 2) return;
         const center = box.getCenter(new T.Vector3());
         colliders.push({
             minX:box.min.x, maxX:box.max.x,
@@ -467,22 +531,30 @@ function collectWorldObjects(content) {
             cx:center.x, cz:center.z
         });
     });
+
     worldRoot.traverse(function (obj) {
         if (!obj.isMesh || !obj.geometry) return;
         const name = (obj.name || "").toLowerCase();
         const box = new T.Box3().setFromObject(obj);
         if (box.isEmpty()) return;
         const size = box.getSize(new T.Vector3());
-        const looksLikeFloor = /ground|terrain|floor|grass|sand|snow|road|path|platform|land/i.test(name);
-        if ((looksLikeFloor && size.x > 1 && size.z > 1 && size.y < 2.0)
-                || (size.x > 4 && size.z > 4 && size.y < 0.35)) {
+        const looksLikeFloor = /ground|terrain|floor|grass|sand|snow|road|path|platform|land|bridge|walkway|island/i.test(name);
+        if ((looksLikeFloor && size.x > 1 && size.z > 1 && size.y < 3.0)
+                || (size.x > 4 && size.z > 4 && size.y < 0.55)) {
             groundMeshes.push(obj);
         }
     });
 }
 function chooseSpawn(content) {
-    if (!Number.isFinite(spawnPoint.x) || !Number.isFinite(spawnPoint.z)) spawnPoint.set(0, 0, 7);
-    spawnPoint.y = Math.max(0, spawnPoint.y);
+    if (!Number.isFinite(spawnPoint.x) || !Number.isFinite(spawnPoint.y) || !Number.isFinite(spawnPoint.z)) {
+        spawnPoint.set(0, 0, 0);
+    }
+    if (groundMeshes.length) {
+        const ray = new T.Raycaster();
+        ray.set(new T.Vector3(spawnPoint.x, spawnPoint.y + 8, spawnPoint.z), down);
+        const hits = ray.intersectObjects(groundMeshes, false);
+        if (hits.length && hits[0].point.y <= spawnPoint.y + 8) spawnPoint.y = hits[0].point.y;
+    }
 }
 function buildCollisionGrid() {
     collisionGrid.clear();
@@ -523,12 +595,13 @@ function collidesAt(x, z, y) {
     return false;
 }
 function sampleGround(x, z) {
-    if (!worldRoot || !groundMeshes.length) return 0;
-    clockRay.set(new T.Vector3(x, player.position.y + 3.5, z), down);
+    if (!worldRoot) return 0;
+    if (!groundMeshes.length) return player.position.y;
+    clockRay.set(new T.Vector3(x, player.position.y + 4.5, z), down);
     const hits = clockRay.intersectObjects(groundMeshes, false);
-    if (!hits.length) return 0;
+    if (!hits.length) return player.position.y;
     const y = hits[0].point.y;
-    if (y < player.position.y - 2.2 || y > player.position.y + 2.8) return 0;
+    if (y < player.position.y - 3.2 || y > player.position.y + 3.2) return player.position.y;
     return y;
 }
 function jump() {
@@ -560,6 +633,11 @@ function checkPortalProximity() {
     });
     portalNearby = best < 3.1;
     $("portalLabel").style.display = portalNearby ? "block" : "none";
+    if (portalNearby && nearestPortal && nearestPortal.targetIndex >= 0) {
+        $("portalLabel").textContent = "ПОРТАЛ · " + availableLevels[nearestPortal.targetIndex].definition.name;
+    } else {
+        $("portalLabel").textContent = "ПОРТАЛ РЯДОМ · НАЖМИ «ПОРТАЛ»";
+    }
     $("interact").style.opacity = portalNearby ? "1" : "0.66";
 }
 function interactPortal() {
@@ -567,7 +645,8 @@ function interactPortal() {
         say("Найди светящийся портал на карте");
         return;
     }
-    const next = (currentLevelIndex + 1) % availableLevels.length;
+    const linked = nearestPortal && Number.isFinite(nearestPortal.targetIndex) ? nearestPortal.targetIndex : -1;
+    const next = linked >= 0 ? linked : (currentLevelIndex + 1) % availableLevels.length;
     $("locationSelect").value = String(next);
     loadLevel(next);
 }
@@ -582,7 +661,6 @@ function update(dt) {
     const stepZ = z * speed * dt;
     const nextX = player.position.x + Math.cos(yaw) * stepX + Math.sin(yaw) * stepZ;
     const nextZ = player.position.z - Math.sin(yaw) * stepX + Math.cos(yaw) * stepZ;
-    const floorBefore = sampleGround(player.position.x, player.position.z);
     if (!collidesAt(nextX, player.position.z, player.position.y)) player.position.x = nextX;
     if (!collidesAt(player.position.x, nextZ, player.position.y)) player.position.z = nextZ;
 
@@ -598,9 +676,9 @@ function update(dt) {
     } else {
         player.position.y = floor;
     }
-    if (player.position.y < -2 || !Number.isFinite(player.position.y)) {
+    if (player.position.y < spawnPoint.y - 28 || !Number.isFinite(player.position.y)) {
         player.position.copy(spawnPoint);
-        player.position.y = Math.max(0, sampleGround(spawnPoint.x, spawnPoint.z));
+        player.position.y = spawnPoint.y;
         verticalVelocity = 0;
         onGround = true;
         say("Возврат к точке появления");
@@ -625,6 +703,9 @@ function update(dt) {
         });
     }
     collectCoins();
+    coinItems.forEach(function (coin) {
+        if (coin.active && coin.node && coin.node.rotation) coin.node.rotation.y = coin.baseRotation + animationTime * 1.35;
+    });
     checkPortalProximity();
     portalVisuals.forEach(function (group) {
         const ring = group.userData.portalRing;
@@ -780,16 +861,17 @@ async function importStandaloneGlbs(files) {
             const bounds = new T.Box3().setFromObject(content);
             const size = bounds.getSize(new T.Vector3());
             const center = bounds.getCenter(new T.Vector3());
-            const scale = Math.min(1, 92 / Math.max(size.x, size.z, 1));
+            const scale = 1;
             worldRoot = new T.Group();
             worldRoot.scale.setScalar(scale);
-            worldRoot.position.set(-center.x*scale, -bounds.min.y*scale, -center.z*scale);
+            worldRoot.position.set(-center.x, 0, -center.z);
             worldRoot.add(content);
             scene.add(worldRoot);
             scene.updateMatrixWorld(true);
             worldBounds = new T.Box3().setFromObject(worldRoot);
             collectWorldObjects(content);
             buildCollisionGrid();
+            itemKeyForCurrentLoad = "custom";
             player.position.copy(spawnPoint);
             $("area").textContent = map.name.replace(/\.glb$/i, "");
             say("GLB-карта загружена");
@@ -839,4 +921,24 @@ window.addEventListener("error", function (event) {
     console.error(event.error || event.message);
 });
 setup();
+
+// The distributable APK may embed the original user map ZIP. The build helper
+// inserts this variable before setup() when a map pack is present.
+if (window.SBA_BUNDLED_ZIP_B64) {
+    setTimeout(async function () {
+        try {
+            setLoading("Распаковываю встроенные карты SBA…", 8);
+            const encoded = window.SBA_BUNDLED_ZIP_B64;
+            window.SBA_BUNDLED_ZIP_B64 = null;
+            const binary = atob(encoded);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            await importArchive(bytes, "Встроенный архив SBA");
+        } catch (error) {
+            console.error(error);
+            setLoading("Не удалось загрузить встроенные карты. Проверь APK.", 0);
+            say("Ошибка встроенного архива карт");
+        }
+    }, 350);
+}
 })();
