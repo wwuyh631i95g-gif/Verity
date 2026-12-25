@@ -45,6 +45,13 @@ jobs:
           cp /tmp/three/package/build/three.min.js SBAModBase/app/src/main/assets/vendor/
           cp /tmp/three/package/examples/js/loaders/GLTFLoader.js SBAModBase/app/src/main/assets/vendor/
           cp /tmp/jszip/package/dist/jszip.min.js SBAModBase/app/src/main/assets/vendor/
+      - name: Embed the original SBA map ZIP when present
+        run: |
+          if [ -f SBAModBase/map-pack.zip ]; then
+            python3 SBAModBase/tools/embed_map_pack.py --archive SBAModBase/map-pack.zip
+          else
+            echo "No map-pack.zip in the repository. This build will require manual ZIP import."
+          fi
 
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
@@ -98,19 +105,19 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SBA-Mod-Base-1.0.0-APK
+          name: SBA-Mod-Base-1.1.0-APK
           path: SBAModBase/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish APK release
-        if: success()
+        if: success() && hashFiles('SBAModBase/map-pack.zip') != ''
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          TAG_NAME="sba-mod-base-v1.0.0-build-\${GITHUB_RUN_NUMBER}"
+          TAG_NAME="sba-mod-base-v1.1.0-build-$GITHUB_RUN_NUMBER"
           gh release create "$TAG_NAME" \\
             SBAModBase/app/build/outputs/apk/debug/app-debug.apk \\
             --repo "$GITHUB_REPOSITORY" \\
-            --title "SBA Mod Base 1.0.0 APK build #\${GITHUB_RUN_NUMBER}" \\
+            --title "SBA Mod Base 1.1.0 APK build #$GITHUB_RUN_NUMBER" \\
             --notes "Android build from the Java source project in SBAModBase. User-supplied GLB archives are imported locally in the app."
