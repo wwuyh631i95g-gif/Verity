@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101d26">
+<title>SBA Mod Base</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:#fff;font-family:Arial,sans-serif;touch-action:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+.pill{background:#0b1720d9;border:1px solid #ffffff35;border-radius:14px;padding:8px 11px;text-shadow:0 1px 2px #000;font-weight:800;backdrop-filter:blur(7px)}
+#brand{position:absolute;left:12px;top:10px;font-size:13px;letter-spacing:.3px}
+#stats{position:absolute;right:12px;top:10px;display:flex;gap:7px;font-size:13px}
+#topButtons{position:absolute;left:12px;top:55px;display:flex;gap:7px;pointer-events:auto}
+.smallButton{border:1px solid #ffffff55;border-radius:12px;background:#163747ed;color:white;padding:10px 12px;font-size:11px;font-weight:900}
+#locationSelect{max-width:180px;border:1px solid #ffffff55;border-radius:12px;background:#163747ed;color:#fff;padding:9px 10px;font-size:11px;font-weight:800}
+#hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);font-size:11px;white-space:nowrap;max-width:42vw;overflow:hidden;text-overflow:ellipsis}
+#joystick{position:absolute;left:17px;bottom:16px;width:clamp(104px,17vw,142px);height:clamp(104px,17vw,142px);border-radius:50%;background:#10232d88;border:2px solid #ffffff66;pointer-events:auto;touch-action:none}
+#stick{position:absolute;width:42%;height:42%;left:29%;top:29%;border-radius:50%;background:#e8c35eea;border:2px solid #fff;pointer-events:none;box-shadow:0 3px 12px #0008}
+#buttons{position:absolute;right:17px;bottom:17px;display:flex;gap:9px;align-items:flex-end;pointer-events:auto}
+.control{min-width:68px;height:68px;padding:0 9px;border-radius:50%;border:2px solid #ffffffd0;background:#1e5060e8;color:white;font-size:11px;font-weight:900;touch-action:none;box-shadow:0 4px 12px #0005}
+#jump{width:82px;height:82px;background:#d88b2ce8;font-size:12px}
+#interact{width:78px;height:78px;background:#268e83e8}
+#loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#08131bef;border:1px solid #ffffff40;border-radius:18px;padding:17px 20px;font-weight:800;text-align:center;max-width:86vw;line-height:1.45}
+#toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);padding:9px 13px;border-radius:12px;background:#10232bed;font-size:12px;opacity:0;transition:opacity .2s;white-space:nowrap;max-width:88vw;overflow:hidden;text-overflow:ellipsis}
+#panel{display:none;position:absolute;inset:0;background:#050d14cc;pointer-events:auto;align-items:center;justify-content:center}
+#panelCard{background:#172a34;border:1px solid #ffffff3d;border-radius:20px;padding:20px;min-width:min(310px,88vw);max-width:88vw;text-align:center;box-shadow:0 18px 50px #0008}
+#panelCard h2{margin:0 0 8px;font-size:20px}
+#panelCard p{color:#d2e0e6;line-height:1.5;font-size:13px}
+.panelAction{border:0;border-radius:13px;background:#e8c35e;color:#292215;padding:12px 19px;font-weight:900;margin:4px}
+#fileInput{display:none}
+#progress{height:5px;width:100%;border-radius:5px;background:#ffffff20;margin-top:12px;overflow:hidden}
+#progressBar{height:100%;width:0;background:#e8c35e;transition:width .2s}
+#portalLabel{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);display:none;background:#08242bdc;border:1px solid #72e6dfaa;border-radius:12px;padding:9px 13px;font-size:12px;font-weight:900;white-space:nowrap}
+@media(orientation:portrait){
+ #hint{top:105px;max-width:90vw;white-space:normal;text-align:center}
+ #topButtons{top:55px;max-width:82vw;flex-wrap:wrap}
+ #locationSelect{max-width:140px}
+ #portalLabel{bottom:128px}
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div id="brand" class="pill">🐻 SBA MOD BASE · 1.0</div>
+ <div id="stats"><div class="pill">🪙 <span id="coins">0</span></div><div class="pill">📍 <span id="area">Площадка</span></div></div>
+ <div id="hint" class="pill">Слева движение · справа обзор · найди портал</div>
+ <div id="topButtons">
+  <button id="importButton" class="smallButton">ИМПОРТ ZIP / GLB</button>
+  <select id="locationSelect" aria-label="Локация"><option value="-1">Учебная площадка</option></select>
+  <button id="settingsButton" class="smallButton">МОД-РЕЖИМ</button>
+ </div>
+ <input id="fileInput" type="file" accept=".zip,.glb,application/zip,model/gltf-binary" multiple>
+ <div id="joystick"><div id="stick"></div></div>
+ <div id="buttons"><button class="control" id="interact">ПОРТАЛ</button><button class="control" id="jump">ПРЫЖОК</button></div>
+ <div id="portalLabel">ПОРТАЛ РЯДОМ · НАЖМИ «ПОРТАЛ»</div>
+ <div id="loading">Запускаю игровой движок…<div id="progress"><div id="progressBar"></div></div></div>
+ <div id="toast"></div>
+ <div id="panel"><div id="panelCard"><h2 id="panelTitle">Мод-режим</h2><p id="panelText"></p><button class="panelAction" id="panelPrimary">ПРОДОЛЖИТЬ</button><button class="panelAction" id="panelSecondary">ЗАКРЫТЬ</button></div></div>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script src="vendor/jszip.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
