@@ -46,6 +46,14 @@ jobs:
           cp /tmp/three/package/examples/js/loaders/GLTFLoader.js SBAModBase/app/src/main/assets/vendor/
           cp /tmp/jszip/package/dist/jszip.min.js SBAModBase/app/src/main/assets/vendor/
 
+      - name: Embed the original SBA map ZIP when present
+        run: |
+          if [ -f SBAModBase/map-pack.zip ]; then
+            python3 SBAModBase/tools/embed_map_pack.py --archive SBAModBase/map-pack.zip
+          else
+            echo "No map-pack.zip in the repository. This build will require manual ZIP import."
+          fi
+
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -71,12 +79,13 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SBA-Mod-Base-1.0.0-APK
+          name: SBA-Mod-Base-1.1.0-APK
           path: SBAModBase/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish APK release
+        if: success() && hashFiles('SBAModBase/map-pack.zip') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -84,5 +93,5 @@ jobs:
           gh release create "$TAG_NAME" \
             SBAModBase/app/build/outputs/apk/debug/app-debug.apk \
             --repo "$GITHUB_REPOSITORY" \
-            --title "SBA Mod Base 1.0.0 APK" \
+            --title "SBA Mod Base 1.1.0 APK" \
             --notes "Android APK build from SBAModBase Java source. Import the original 3D model ZIP once inside the app; model files are not bundled into the APK."
