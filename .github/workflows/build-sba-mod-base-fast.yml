@@ -72,7 +72,7 @@ jobs:
           APK="SBAModBase/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           unzip -t "$APK"
-          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep "package: name='com.verity.sbamodbase' versionCode='1' versionName='1.0.0'"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep "package: name='com.verity.sbamodbase' versionCode='2' versionName='1.1.0'"
           sha256sum "$APK"
           ls -lh "$APK"
 
@@ -89,9 +89,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG_NAME="sba-mod-base-v1.0.0-$GITHUB_RUN_NUMBER"
+          TAG_NAME="sba-mod-base-v1.1.0-$GITHUB_RUN_NUMBER"
           gh release create "$TAG_NAME" \
             SBAModBase/app/build/outputs/apk/debug/app-debug.apk \
             --repo "$GITHUB_REPOSITORY" \
             --title "SBA Mod Base 1.1.0 APK" \
-            --notes "Android APK build from SBAModBase Java source. Import the original 3D model ZIP once inside the app; model files are not bundled into the APK."
+            --notes "Android APK build from SBAModBase Java source with the supplied original GLB map ZIP embedded in the app."
