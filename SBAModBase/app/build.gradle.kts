@@ -21,10 +21,10 @@ android {
 
     buildTypes {
         debug {
-            minifyEnabled = false
+            isMinifyEnabled = false
         }
         release {
-            minifyEnabled = true
+            isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
