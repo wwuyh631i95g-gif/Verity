@@ -191,7 +191,8 @@ function createBearFallback() {
     });
     const arms = [];
     [-1, 1].forEach(function (side) {
-        const arm = new T.Mesh(new T.CapsuleGeometry(0.13, 0.46, 4, 8), fur);
+        const arm = new T.Mesh(new T.SphereGeometry(0.19, 12, 9), fur);
+        arm.scale.set(0.78, 1.65, 0.82);
         arm.position.set(side * 0.48, 0.93, -0.02);
         arm.rotation.z = side * -0.12;
         root.add(arm);
@@ -199,7 +200,8 @@ function createBearFallback() {
     });
     const legs = [];
     [-1, 1].forEach(function (side) {
-        const leg = new T.Mesh(new T.CapsuleGeometry(0.15, 0.32, 4, 8), fur);
+        const leg = new T.Mesh(new T.SphereGeometry(0.2, 12, 9), fur);
+        leg.scale.set(0.88, 1.28, 0.9);
         leg.position.set(side * 0.22, 0.29, 0.02);
         root.add(leg);
         legs.push(leg);
@@ -268,7 +270,6 @@ async function importArchive(fileOrBlob, name) {
     paused = true;
     setLoading("Открываю ZIP с 3D-моделями…", 3);
     try {
-        archive = await T.Promise ? T.Promise.resolve(null) : Promise.resolve(null);
         archive = await window.JSZip.loadAsync(fileOrBlob, {
             checkCRC32:false,
             createFolders:false
@@ -560,7 +561,7 @@ function interactPortal() {
         say("Найди светящийся портал на карте");
         return;
     }
-    const next = (availableLevels.findIndex(x => x.index === currentLevelIndex) + 1) % availableLevels.length;
+    const next = (currentLevelIndex + 1) % availableLevels.length;
     $("locationSelect").value = String(next);
     loadLevel(next);
 }
