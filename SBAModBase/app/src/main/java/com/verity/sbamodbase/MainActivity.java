@@ -71,9 +71,6 @@ public final class MainActivity extends Activity {
                         Map<String, String> headers = new HashMap<>();
                         headers.put("Access-Control-Allow-Origin", "*");
                         headers.put("Cache-Control", "no-store");
-                        headers.put("Content-Length", String.valueOf(
-                                savedArchive.isFile() && savedArchive.length() > 0
-                                        ? savedArchive.length() : -1));
                         return new WebResourceResponse(
                                 "application/zip", "UTF-8", 200, "OK", headers, archiveStream);
                     } catch (Exception e) {
