@@ -229,6 +229,7 @@ function attachPlayer(model) {
     model.updateMatrixWorld(true);
     const fitted = new T.Box3().setFromObject(model);
     model.position.y -= fitted.min.y;
+    model.userData.baseY = model.position.y;
     model.rotation.y = Math.PI;
     model.traverse(function (obj) { if (obj.isMesh) { obj.frustumCulled = true; obj.castShadow = false; obj.receiveShadow = true; } });
     ["arm_l_4","arm_r_10","leg_l_18","leg_r_22"].forEach(function (name) {
@@ -701,6 +702,11 @@ function update(dt) {
             const sign = (name.indexOf("_r_") !== -1) ? -1 : 1;
             part.node.rotation.x = part.x + swing * sign * (arm ? 1 : -1);
         });
+        if (playerModel) {
+            const baseY = Number.isFinite(playerModel.userData.baseY) ? playerModel.userData.baseY : 0;
+            playerModel.position.y = baseY + (walking ? Math.abs(Math.sin(animationTime * 10)) * 0.055 : Math.sin(animationTime * 2) * 0.012);
+            playerModel.rotation.z = walking ? Math.sin(animationTime * 10) * 0.025 : 0;
+        }
     }
     collectCoins();
     coinItems.forEach(function (coin) {
