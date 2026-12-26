@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Verity Winter — Ресурсы",
+    "description": "Снежинки, зимний шар и русские названия.",
+    "uuid": "57e5b9e6-17b9-430f-9f4b-9e7d4be3e680",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 60]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "da8ee9a7-45f1-4cc7-9e8d-07b1d3eb7e87",
+      "version": [1, 0, 0]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+name: Build Verity Winter Bedrock Add-On
+
+on:
+  push:
+    paths:
+      - 'VerityWinterBedrock/**'
+      - '.github/workflows/build-verity-winter-bedrock.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate pack JSON
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for root in (Path("VerityWinterBedrock/Winter_BP"), Path("VerityWinterBedrock/Winter_RP")):
+              for path in root.rglob("*.json"):
+                  json.loads(path.read_text(encoding="utf-8"))
+                  print("OK:", path)
+          PY
+
+      - name: Package Bedrock add-on
+        run: |
+          cd VerityWinterBedrock
+          zip -qr ../Verity-Winter-Bedrock-1.0.0.mcaddon Winter_BP Winter_RP
+          unzip -t ../Verity-Winter-Bedrock-1.0.0.mcaddon
+
+      - name: Upload add-on
+        uses: actions/upload-artifact@v4
+        with:
+          name: Verity-Winter-Bedrock-1.0.0
+          path: Verity-Winter-Bedrock-1.0.0.mcaddon
+          if-no-files-found: error
+          retention-days: 30

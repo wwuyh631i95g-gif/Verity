@@ -1,0 +1,23 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "veritywinter:snow_globe"
+    },
+    "tags": ["crafting_table"],
+    "pattern": [
+      " S ",
+      "SGS",
+      " B "
+    ],
+    "key": {
+      "S": {"item": "minecraft:snowball"},
+      "G": {"item": "minecraft:glass"},
+      "B": {"item": "minecraft:blue_dye"}
+    },
+    "result": {
+      "item": "veritywinter:snow_globe",
+      "count": 1
+    }
+  }
+}

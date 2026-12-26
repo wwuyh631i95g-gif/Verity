@@ -1,0 +1,4 @@
+Verity Winter Bedrock 1.0.0
+Target: Minecraft Bedrock 1.21.60+
+Package: .mcaddon (Behavior Pack + Resource Pack)
+Primary feature: configurable local snowfall / blizzard.

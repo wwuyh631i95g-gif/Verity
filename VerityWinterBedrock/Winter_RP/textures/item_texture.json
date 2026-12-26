@@ -1,0 +1,9 @@
+{
+  "resource_pack_name": "verity_winter",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "veritywinter_snow_globe": {
+      "textures": "textures/items/snow_globe"
+    }
+  }
+}
