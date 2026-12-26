@@ -67,7 +67,8 @@ public class MainActivity extends Activity {
             {"jelly", "Желейная", "Более выраженная мягкая отдача"},
             {"snappy", "Резкая", "Очень коротко и чётко"},
             {"smooth", "Плавная", "Ровное движение без отскока"},
-            {"instant", "Мгновенная", "Почти без анимации"}
+            {"instant", "Мгновенная", "Почти без анимации"},
+            {"custom", "Своя настройка", "Настрой скорость и упругость сам"}
     };
 
     @Override
@@ -338,7 +339,7 @@ public class MainActivity extends Activity {
         custom.setOrientation(LinearLayout.VERTICAL);
         custom.addView(text("Своя настройка", 17, TEXT, true));
         addSpace(custom, 4);
-        custom.addView(text("Ползунки изменяют анимацию предпросмотра. Готовый профиль выше отвечает за переход при запуске других приложений.", 11, MUTED, false));
+        custom.addView(text("Выбери «Своя настройка», чтобы применить свои скорость и упругость при запуске приложений из этой сетки. Для запуска используется ближайшая ступень, а предпросмотр показывает точное значение.", 11, MUTED, false));
         addSpace(custom, 13);
 
         LinearLayout speedHeader = new LinearLayout(this);
@@ -360,6 +361,10 @@ public class MainActivity extends Activity {
                 previewSpeed = value + 80;
                 speedValue.setText(previewSpeed + " мс");
                 prefs.edit().putInt("speed", previewSpeed).apply();
+                if (fromUser) {
+                    selectedPreset = "custom";
+                    prefs.edit().putString("preset", selectedPreset).apply();
+                }
             }
             @Override public void onStartTrackingTouch(SeekBar bar) { }
             @Override public void onStopTrackingTouch(SeekBar bar) { }
@@ -380,11 +385,16 @@ public class MainActivity extends Activity {
         springBar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         springBar.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         custom.addView(springBar);
+        custom.addView(text("0–19: без отскока  •  20–59: мягко  •  60–100: пружинно", 10, MUTED, false));
         springBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
                 previewSpring = value;
                 springValue.setText(previewSpring + "%");
                 prefs.edit().putInt("spring", previewSpring).apply();
+                if (fromUser) {
+                    selectedPreset = "custom";
+                    prefs.edit().putString("preset", selectedPreset).apply();
+                }
             }
             @Override public void onStartTrackingTouch(SeekBar bar) { }
             @Override public void onStopTrackingTouch(SeekBar bar) { }
@@ -416,7 +426,7 @@ public class MainActivity extends Activity {
 
         page.addView(custom);
         addSpace(page, 12);
-        page.addView(text("Готовые профили используются при запуске приложений из вкладки «Приложения». Ползунки показывают собственный тестовый эффект внутри Motion Studio.", 11, MUTED, false));
+        page.addView(text("Готовые профили и режим «Своя настройка» применяются при запуске приложений из вкладки «Приложения».", 11, MUTED, false));
         return scroll;
     }
 
@@ -527,12 +537,23 @@ public class MainActivity extends Activity {
             case "snappy": return R.anim.motion_snappy_enter;
             case "smooth": return R.anim.motion_smooth_enter;
             case "instant": return R.anim.motion_instant_enter;
+            case "custom": return customEnterAnimation();
             default: return R.anim.motion_classic_enter;
         }
     }
 
+    private int customEnterAnimation() {
+        int durationIndex = Math.round(((previewSpeed - 80) / 470.0f) * 6.0f);
+        durationIndex = Math.max(0, Math.min(6, durationIndex));
+        int springIndex = previewSpring < 20 ? 0 : (previewSpring < 60 ? 1 : 2);
+        String resourceName = "motion_custom_speed" + durationIndex + "_spring" + springIndex;
+        int animationId = getResources().getIdentifier(resourceName, "anim", getPackageName());
+        return animationId != 0 ? animationId : R.anim.motion_classic_enter;
+    }
+
     private String presetName(String id) {
         for (String[] preset : PRESETS) if (preset[0].equals(id)) return preset[1];
+        if ("custom".equals(id)) return "Своя настройка";
         return "Классика";
     }
 
