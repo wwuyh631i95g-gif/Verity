@@ -1,0 +1,47 @@
+name: Publish ScreenCompanions APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/publish-screen-companions.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Build and verify APK
+        run: |
+          gradle -p ScreenCompanions --no-daemon clean :app:assembleDebug
+          APK="ScreenCompanions/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.verity.screencompanions' versionCode='1' versionName='1.0'"
+          cp "$APK" ScreenCompanions.apk
+          sha256sum ScreenCompanions.apk
+          ls -lh ScreenCompanions.apk
+      - name: Publish direct APK asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: screen-companions-fast-v1.0.${{ github.run_number }}
+          name: ScreenCompanions 1.0 APK
+          make_latest: true
+          files: ScreenCompanions.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
