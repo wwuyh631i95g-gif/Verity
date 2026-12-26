@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     private String selectedPreset = "classic";
     private int previewSpeed = 260;
     private int previewSpring = 24;
-    private View previewCard;
+    private LinearLayout previewCard;
     private TextView speedValue;
     private TextView springValue;
 
