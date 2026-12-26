@@ -8,6 +8,10 @@ on:
       - "MotionStudio/**"
       - ".github/workflows/build-motion-studio.yml"
 
+concurrency:
+  group: motion-studio-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
