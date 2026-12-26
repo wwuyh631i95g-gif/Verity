@@ -262,7 +262,7 @@ public class MainActivity extends Activity {
                 float height=35+((i*37)%95);
                 fill(colors[1]);
                 c.drawRect(x,base-height,x+50,base,paint);
-                fill(0x223ffffff);
+                fill(0x22ffffff);
                 c.drawRect(x+8,base-height+13,x+13,base-height+18,paint);
                 c.drawRect(x+28,base-height+29,x+33,base-height+34,paint);
             }
@@ -499,7 +499,7 @@ public class MainActivity extends Activity {
             fill(themes[themeIndex][2]);
             c.drawRect(0,groundY,worldWidth,groundY+4,paint);
             for(int x=0;x<worldWidth;x+=54) {
-                fill(0x263ffffff);
+                fill(0x26ffffff);
                 c.drawRect(x+4,groundY+18,x+7,groundY+21,paint);
                 c.drawRect(x+27,groundY+36,x+30,groundY+39,paint);
             }
@@ -532,7 +532,7 @@ public class MainActivity extends Activity {
             rounded(c,goalX,groundY-82,goalX+48,groundY,9,0xff142638);
             stroke(themes[themeIndex][2],3);
             c.drawRoundRect(goalX,groundY-82,goalX+48,groundY,9,9,paint);
-            fill(0x333ffffff);
+            fill(0x33ffffff);
             c.drawRect(goalX+9,groundY-68,goalX+39,groundY-8,paint);
             fill(themes[themeIndex][2]);
             c.drawCircle(goalX+24,groundY-43,5,paint);
