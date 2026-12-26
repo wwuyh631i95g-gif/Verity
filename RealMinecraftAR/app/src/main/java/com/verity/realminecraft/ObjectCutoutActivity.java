@@ -14,6 +14,7 @@ import android.graphics.Path;
 import android.graphics.PointF;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Bundle;
 import android.view.MotionEvent;
@@ -137,7 +138,7 @@ public class ObjectCutoutActivity extends Activity {
         Bitmap cutout = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(cutout);
         Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        canvas.drawBitmap(photo, new RectF(left, top, right, bottom),
+        canvas.drawBitmap(photo, new Rect(left, top, right, bottom),
                 new RectF(0, 0, outWidth, outHeight), bitmapPaint);
 
         Path mask = new Path();

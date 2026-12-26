@@ -151,6 +151,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == CUTOUT_REQUEST && resultCode == RESULT_OK && worldView != null) {
             worldView.refreshCutouts();
+            worldView.selectNewestCutout();
             String name = data == null ? "Предмет" : data.getStringExtra("object_name");
             Toast.makeText(this, "«" + (name == null ? "Предмет" : name) + "» добавлен в инвентарь", Toast.LENGTH_SHORT).show();
         }
@@ -409,6 +410,18 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         String getFriendName() { return friendName; }
         void setFriendName(String value) { friendName = value; saveWorld(); invalidate(); }
         void clearFriends() { friends.clear(); saveWorld(); invalidate(); }
+
+        void selectNewestCutout() {
+            if (!cutouts.isEmpty()) {
+                mode = 3;
+                selectedObject = cutouts.size() - 1;
+                selectedSlot = selectedObject % 9;
+                objectSlots[selectedSlot] = selectedObject;
+                cutoutScroll = Math.max(0, selectedObject - 4);
+                setStatus("Новая вырезка добавлена в инвентарь");
+            }
+            invalidate();
+        }
 
         void refreshCutouts() {
             cutouts.clear();
@@ -792,7 +805,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             p.setColor(0xdd101913);
             c.drawRoundRect(10*density, 8*density, w-10*density, 72*density,
                     14*density, 14*density, p);
-            drawText(c, "BLOCKWORLD AR  •  V4", 21*density, 25*density,
+            drawText(c, "BLOCKWORLD AR  •  V5", 21*density, 25*density,
                     10*density, 0xffd4ead5, false);
             String status = statusMessage.length() > 38 ? statusMessage.substring(0, 37) + "…" : statusMessage;
             drawText(c, status, 21*density, 43*density,
