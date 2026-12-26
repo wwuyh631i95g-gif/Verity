@@ -790,8 +790,8 @@ public class MainActivity extends Activity {
                         float tx=event.getX(i)/density;
                         float ty=event.getY(i)/density;
                         if(ty>screenH*0.52f) {
-                            if(tx<screenW*0.20f) left=true;
-                            else if(tx<screenW*0.40f) right=true;
+                            if(tx<screenW*0.12f) left=true;
+                            else if(tx<screenW*0.26f) right=true;
                             else if(tx>screenW*0.67f) jump=true;
                         }
                     }
