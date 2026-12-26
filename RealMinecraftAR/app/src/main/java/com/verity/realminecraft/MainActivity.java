@@ -4,8 +4,11 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -29,6 +32,8 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,6 +44,7 @@ import java.util.Locale;
 @SuppressWarnings("deprecation")
 public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private static final int CAMERA_REQUEST = 73;
+    private static final int CUTOUT_REQUEST = 74;
 
     private SurfaceView cameraSurface;
     private SurfaceHolder cameraHolder;
@@ -76,6 +82,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_REQUEST);
                 }
             }
+            @Override public void captureObject() { captureObjectForEditor(); }
         });
         root.addView(worldView, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
@@ -105,6 +112,48 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 worldView.setFriendName(value);
                 Toast.makeText(this, "Теперь коснись места для метки", Toast.LENGTH_SHORT).show();
             }).show();
+    }
+
+    private void captureObjectForEditor() {
+        final Camera active = camera;
+        if (active == null) {
+            Toast.makeText(this, "Камера ещё запускается. Попробуй снова через секунду.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            Toast.makeText(this, "Снимок комнаты…", Toast.LENGTH_SHORT).show();
+            active.takePicture(null, null, (data, sourceCamera) -> {
+                File photo = new File(getCacheDir(), "blockworld_object_capture.jpg");
+                try (FileOutputStream output = new FileOutputStream(photo)) {
+                    output.write(data);
+                    output.flush();
+                } catch (IOException error) {
+                    try { active.startPreview(); } catch (Exception ignored) {}
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                            "Не удалось сохранить снимок камеры", Toast.LENGTH_LONG).show());
+                    return;
+                }
+                if (camera == active) camera = null;
+                try { active.release(); } catch (Exception ignored) {}
+                runOnUiThread(() -> {
+                    Intent intent = new Intent(MainActivity.this, ObjectCutoutActivity.class);
+                    intent.putExtra("capture_path", photo.getAbsolutePath());
+                    startActivityForResult(intent, CUTOUT_REQUEST);
+                });
+            });
+        } catch (Exception error) {
+            try { active.startPreview(); } catch (Exception ignored) {}
+            Toast.makeText(this, "Не удалось сделать снимок. Попробуй ещё раз.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == CUTOUT_REQUEST && resultCode == RESULT_OK && worldView != null) {
+            worldView.refreshCutouts();
+            String name = data == null ? "Предмет" : data.getStringExtra("object_name");
+            Toast.makeText(this, "«" + (name == null ? "Предмет" : name) + "» добавлен в инвентарь", Toast.LENGTH_SHORT).show();
+        }
     }
 
     @Override public void surfaceCreated(SurfaceHolder holder) {
@@ -241,6 +290,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             void editFriendName();
             void clearFriends();
             void retryCamera();
+            void captureObject();
         }
 
         private static final String[] BLOCKS = {
@@ -277,6 +327,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         private final List<WorldBlock> blocks = new ArrayList<>();
         private final List<WorldMob> mobs = new ArrayList<>();
         private final List<FriendTag> friends = new ArrayList<>();
+        private final List<CapturedObject> cutouts = new ArrayList<>();
+        private final List<PlacedObject> placedObjects = new ArrayList<>();
+        private final Paint objectPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private final Context appContext;
         private final SensorManager sensorManager;
         private final Sensor rotationSensor;
         private final Sensor stepDetector;
@@ -303,6 +357,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         private int mode = 0;
         private int selectedBlock = 0;
         private int selectedMob = 0;
+        private int selectedObject = 0;
+        private int cutoutScroll = 0;
+        private final int[] objectSlots = {-1,-1,-1,-1,-1,-1,-1,-1,-1};
         private int selectedSlot = 0;
         private int catalogScroll = 0;
         private final int[] blockSlots = {0,1,2,3,4,5,6,7,8};
@@ -325,6 +382,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
         WorldView(Context context) {
             super(context);
+            appContext = context.getApplicationContext();
             density = getResources().getDisplayMetrics().density;
             sensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
             rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
@@ -334,6 +392,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             p.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
             setLayerType(View.LAYER_TYPE_HARDWARE, null);
             loadWorld();
+            refreshCutouts();
         }
 
         void setCallbacks(Callbacks value) { callbacks = value; }
@@ -350,6 +409,28 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         String getFriendName() { return friendName; }
         void setFriendName(String value) { friendName = value; saveWorld(); invalidate(); }
         void clearFriends() { friends.clear(); saveWorld(); invalidate(); }
+
+        void refreshCutouts() {
+            cutouts.clear();
+            try {
+                JSONArray saved = new JSONArray(prefs.getString("cutouts", "[]"));
+                File folder = new File(appContext.getFilesDir(), "cutouts");
+                for (int i = 0; i < saved.length(); i++) {
+                    JSONObject item = saved.getJSONObject(i);
+                    String fileName = item.optString("file", "");
+                    File imageFile = new File(folder, fileName);
+                    if (!imageFile.isFile()) continue;
+                    Bitmap bitmap = BitmapFactory.decodeFile(imageFile.getAbsolutePath());
+                    if (bitmap == null) continue;
+                    cutouts.add(new CapturedObject(item.optString("name", "Предмет"), fileName, bitmap));
+                }
+            } catch (Exception ignored) { cutouts.clear(); }
+            for (int i = 0; i < objectSlots.length; i++) objectSlots[i] = i < cutouts.size() ? i : -1;
+            if (cutouts.isEmpty()) selectedObject = 0;
+            else selectedObject = clampInt(selectedObject, 0, cutouts.size() - 1);
+            cutoutScroll = clampInt(cutoutScroll, 0, Math.max(0, cutouts.size() - 1));
+            invalidate();
+        }
 
         void startSensors() {
             if (sensorRegistered || sensorManager == null) return;
@@ -495,11 +576,20 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                             (float)o.getDouble("x"), (float)o.getDouble("y"),
                             (float)o.getDouble("z")));
                 }
+                JSONArray savedObjects = new JSONArray(prefs.getString("placed_objects", "[]"));
+                for (int i = 0; i < savedObjects.length(); i++) {
+                    JSONObject o = savedObjects.getJSONObject(i);
+                    placedObjects.add(new PlacedObject(o.optString("n", "Предмет"),
+                            o.optString("f", ""), (float)o.getDouble("x"),
+                            (float)o.getDouble("y"), (float)o.getDouble("z"),
+                            (float)o.optDouble("w", 0.85)));
+                }
                 xp = prefs.getInt("xp", 0);
             } catch (Exception ignored) {
                 blocks.clear();
                 mobs.clear();
                 friends.clear();
+                placedObjects.clear();
             }
         }
 
@@ -523,6 +613,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     o.put("n", f.name); o.put("x", f.x); o.put("y", f.y); o.put("z", f.z);
                     savedFriends.put(o);
                 }
+                JSONArray savedObjects = new JSONArray();
+                for (PlacedObject item : placedObjects) {
+                    JSONObject o = new JSONObject();
+                    o.put("n", item.name); o.put("f", item.file);
+                    o.put("x", item.x); o.put("y", item.y); o.put("z", item.z);
+                    o.put("w", item.widthMeters);
+                    savedObjects.put(o);
+                }
                 prefs.edit()
                     .putFloat("player_x", playerX)
                     .putFloat("player_z", playerZ)
@@ -530,6 +628,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     .putString("blocks", savedBlocks.toString())
                     .putString("mobs", savedMobs.toString())
                     .putString("friends", savedFriends.toString())
+                    .putString("placed_objects", savedObjects.toString())
                     .putInt("xp", xp)
                     .apply();
             } catch (Exception ignored) {}
@@ -546,6 +645,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             updateGame();
             drawWorld(c, w, h);
             drawHud(c, w, h);
+            drawCaptureButton(c, w);
             drawBottomPanel(c, w, h);
 
             if (!cameraReady) {
@@ -639,6 +739,31 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 drawLabel(c, friend.name, point.x, point.y - 18*density,
                         10*density, Color.WHITE, 0xdd28372c);
             }
+
+            List<PlacedObject> orderedObjects = new ArrayList<>(placedObjects);
+            Collections.sort(orderedObjects, (a,b) -> Float.compare(distanceToPlayer(b.x,b.z), distanceToPlayer(a.x,a.z)));
+            for (PlacedObject item : orderedObjects) {
+                CapturedObject source = findCutout(item.file);
+                if (source == null || source.bitmap == null) continue;
+                ScreenPoint point = project(item.x, item.y, item.z, w);
+                if (!point.visible || point.distance > MAX_DISTANCE) continue;
+                float objectWidth = clamp(item.widthMeters * focalX / Math.max(0.35f, point.distance), 18*density, 280*density);
+                float aspect = (float)source.bitmap.getHeight() / Math.max(1, source.bitmap.getWidth());
+                float objectHeight = objectWidth * aspect;
+                if (point.y < -objectHeight || point.y > h+objectHeight) continue;
+                item.left=point.x-objectWidth*0.5f;
+                item.right=point.x+objectWidth*0.5f;
+                item.top=point.y-objectHeight*0.5f;
+                item.bottom=point.y+objectHeight*0.5f;
+                objectPaint.setAlpha(255);
+                c.drawBitmap(source.bitmap, null, new RectF(item.left,item.top,item.right,item.bottom), objectPaint);
+                if (objectWidth > 42*density) drawLabel(c,item.name,point.x,item.bottom+10*density,7.5f*density,Color.WHITE,0xaa17231b);
+            }
+        }
+
+        private CapturedObject findCutout(String fileName) {
+            for (CapturedObject item : cutouts) if (item.fileName.equals(fileName)) return item;
+            return null;
         }
 
         private ScreenPoint project(float worldX, float worldY, float worldZ, float width) {
@@ -701,15 +826,27 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             c.drawLine(cx,cy+3*density,cx,cy+7*density,p);
         }
 
+        private void drawCaptureButton(Canvas c, float w) {
+            float left=w-128*density, top=82*density, right=w-10*density, bottom=121*density;
+            p.setColor(0xee176b55);
+            c.drawRoundRect(left,top,right,bottom,11*density,11*density,p);
+            p.setColor(0xff9affd9);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(1.2f*density);
+            c.drawRoundRect(left,top,right,bottom,11*density,11*density,p);
+            p.setStyle(Paint.Style.FILL);
+            drawText(c,"✂ ВЫРЕЗАТЬ",(left+right)*0.5f,top+25*density,9*density,Color.WHITE,true);
+        }
+
         private void drawBottomPanel(Canvas c, float w, float h) {
             float top = h - 226*density;
             p.setColor(0xef101913);
             c.drawRoundRect(7*density, top, w-7*density, h-7*density,
                     15*density,15*density,p);
 
-            String[] tabs = {"БЛОКИ","МОБЫ","ДРУЗЬЯ"};
-            float tabWidth = (w-26*density)/3f;
-            for (int i=0;i<3;i++) {
+            String[] tabs = {"БЛОКИ","МОБЫ","ДРУЗЬЯ","ВЫРЕЗКИ"};
+            float tabWidth = (w-26*density)/4f;
+            for (int i=0;i<4;i++) {
                 float x=13*density+i*tabWidth;
                 p.setColor(mode==i ? 0xff3e8248 : 0xff29372e);
                 c.drawRoundRect(x,top+7*density,x+tabWidth-4*density,top+39*density,
@@ -729,6 +866,34 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                         8.8f*density,0xffffc9aa,true);
                 drawText(c,"Коснись места в кадре — поставь табличку",
                         w*0.5f,rowY+65*density,7.8f*density,0xffd4e1d6,true);
+            } else if (mode == 3) {
+                int count = Math.min(5, Math.max(1, (int)((w-32*density)/(56*density))));
+                float cell = (w-26*density)/count;
+                if (cutouts.isEmpty()) {
+                    drawText(c, "Нет вырезок — нажми ✂ ВЫРЕЗАТЬ сверху", w*0.5f, rowY+31*density,
+                            8*density, 0xffd4e1d6, true);
+                } else {
+                    for (int i=0; i<count; i++) {
+                        int index = cutoutScroll+i;
+                        if (index >= cutouts.size()) break;
+                        float x = 13*density+i*cell;
+                        CapturedObject item = cutouts.get(index);
+                        p.setColor(index==selectedObject ? 0xff537d4b : 0xff26362d);
+                        c.drawRoundRect(x,rowY,x+cell-3*density,rowY+51*density,6*density,6*density,p);
+                        if (item.bitmap != null) {
+                            float maxW=cell*0.60f, maxH=29*density;
+                            float ratio=Math.min(maxW/item.bitmap.getWidth(), maxH/item.bitmap.getHeight());
+                            float iw=item.bitmap.getWidth()*ratio, ih=item.bitmap.getHeight()*ratio;
+                            objectPaint.setAlpha(255);
+                            c.drawBitmap(item.bitmap, null, new RectF(x+(cell-iw)*0.5f,rowY+2*density+(maxH-ih)*0.5f,
+                                    x+(cell+iw)*0.5f,rowY+2*density+(maxH+ih)*0.5f), objectPaint);
+                        }
+                        String label=item.name.length()>8?item.name.substring(0,7)+"…":item.name;
+                        drawText(c,label,x+cell*0.5f,rowY+45*density,6.6f*density,0xfff4f6f2,true);
+                    }
+                    if (cutoutScroll>0) drawText(c,"‹",8*density,rowY+34*density,19*density,Color.WHITE,true);
+                    if (cutoutScroll+count<cutouts.size()) drawText(c,"›",w-8*density,rowY+34*density,19*density,Color.WHITE,true);
+                }
             } else {
                 String[] list = mode==0 ? BLOCKS : MOBS;
                 int count = Math.min(6,Math.max(1,(int)((w-32*density)/(56*density))));
@@ -760,7 +925,17 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                         5*density,5*density,p);
                 if (mode==0) drawMiniCube(c,x+slot*0.5f,hotY+23*density,18*density,BLOCK_COLORS[blockSlots[i]]);
                 else if (mode==1) drawMiniMob(c,x+slot*0.5f,hotY+26*density,0.25f*density,MOB_COLORS[mobSlots[i]]);
-                else drawText(c,"★",x+slot*0.5f,hotY+32*density,14*density,0xffffd66c,true);
+                else if (mode==2) drawText(c,"★",x+slot*0.5f,hotY+32*density,14*density,0xffffd66c,true);
+                else if (objectSlots[i]>=0 && objectSlots[i]<cutouts.size()) {
+                    Bitmap icon=cutouts.get(objectSlots[i]).bitmap;
+                    if (icon!=null) {
+                        float scale=Math.min(24*density/icon.getWidth(),24*density/icon.getHeight());
+                        float iw=icon.getWidth()*scale, ih=icon.getHeight()*scale;
+                        objectPaint.setAlpha(255);
+                        c.drawBitmap(icon,null,new RectF(x+(slot-iw)*0.5f,hotY+10*density+(28*density-ih)*0.5f,
+                                x+(slot+iw)*0.5f,hotY+10*density+(28*density+ih)*0.5f),objectPaint);
+                    }
+                }
                 drawText(c,""+(i+1),x+slot*0.5f,hotY+48*density,
                         6.5f*density,0xffe9eee9,true);
             }
@@ -950,7 +1125,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             float wy=CAMERA_HEIGHT+(float)Math.tan(elevation)*dist;
             wy=clamp(wy,0.04f,4.5f);
 
-            if (mode != 2 && punchMobAt(x, y)) {
+            if (mode <= 1 && punchMobAt(x, y)) {
                 saveWorld();
                 invalidate();
                 return;
@@ -971,12 +1146,39 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     mobs.add(new WorldMob(selectedMob,wx,wz));
                     setStatus(MOBS[selectedMob]+" появился и идёт к тебе");
                 } else setStatus("Слишком много мобов рядом");
-            } else {
+            } else if (mode == 2) {
                 friends.add(new FriendTag(friendName,wx,wy,wz));
                 setStatus("Метка «"+friendName+"» закреплена в твоём мире");
+            } else {
+                PlacedObject existing = findPlacedObjectAt(x, y);
+                if (existing != null) {
+                    placedObjects.remove(existing);
+                    xp++;
+                    setStatus("✦ «"+existing.name+"» возвращён в инвентарь  +1 XP");
+                } else if (selectedObject >= 0 && selectedObject < cutouts.size()) {
+                    CapturedObject item = cutouts.get(selectedObject);
+                    placedObjects.add(new PlacedObject(item.name, item.fileName, wx, wy, wz, 0.85f));
+                    setStatus("✦ «"+item.name+"» поставлен в реальном мире");
+                } else {
+                    setStatus("Сначала вырежи любой предмет кнопкой ✂ сверху");
+                }
             }
             saveWorld();
             invalidate();
+        }
+
+        private PlacedObject findPlacedObjectAt(float x,float y) {
+            PlacedObject best=null;
+            float bestDistance=Float.MAX_VALUE;
+            for (PlacedObject item : placedObjects) {
+                if (x>=item.left && x<=item.right && y>=item.top && y<=item.bottom) {
+                    float dx=x-(item.left+item.right)*0.5f;
+                    float dy=y-(item.top+item.bottom)*0.5f;
+                    float d=dx*dx+dy*dy;
+                    if (d<bestDistance) { bestDistance=d; best=item; }
+                }
+            }
+            return best;
         }
 
         private WorldBlock findBlockAt(float x,float y) {
@@ -1038,6 +1240,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             }
             if(e.getAction()!=android.view.MotionEvent.ACTION_UP) return true;
 
+            if (y >= 80*density && y <= 128*density && x >= w-132*density) {
+                if (callbacks != null) callbacks.captureObject();
+                return true;
+            }
+
             if(!cameraReady && y<panelTop && y>panelTop-100*density) {
                 if(callbacks!=null) callbacks.retryCamera();
                 return true;
@@ -1045,7 +1252,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
             if(y>=panelTop) {
                 if(y<panelTop+44*density) {
-                    mode=clampInt((int)((x-13*density)/((w-26*density)/3f)),0,2);
+                    mode=clampInt((int)((x-13*density)/((w-26*density)/4f)),0,3);
                     catalogScroll=0;
                     invalidate();return true;
                 }
@@ -1055,6 +1262,23 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     return true;
                 }
                 if(mode!=2 && y<panelTop+102*density) {
+                    if (mode == 3) {
+                        int count = Math.min(5, Math.max(1, (int)((w-32*density)/(56*density))));
+                        float cell = (w-26*density)/count;
+                        if (x < 17*density) cutoutScroll = Math.max(0, cutoutScroll-1);
+                        else if (x > w-17*density) cutoutScroll = Math.min(Math.max(0, cutouts.size()-count), cutoutScroll+1);
+                        else if (!cutouts.isEmpty()) {
+                            int index = cutoutScroll + (int)((x-13*density)/cell);
+                            if (index >= 0 && index < cutouts.size()) {
+                                selectedObject = index;
+                                selectedSlot = index % 9;
+                                objectSlots[selectedSlot] = index;
+                            }
+                        } else {
+                            setStatus("Сначала нажми ✂ ВЫРЕЗАТЬ и обведи предмет пальцем");
+                        }
+                        invalidate(); return true;
+                    }
                     String[] list=mode==0?BLOCKS:MOBS;
                     int count=Math.min(6,Math.max(1,(int)((w-32*density)/(56*density))));
                     float cell=(w-26*density)/count;
@@ -1075,6 +1299,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     selectedSlot=slot;
                     if(mode==0)selectedBlock=blockSlots[slot];
                     if(mode==1)selectedMob=mobSlots[slot];
+                    if(mode==3 && objectSlots[slot]>=0 && objectSlots[slot]<cutouts.size()) selectedObject=objectSlots[slot];
                     invalidate();return true;
                 }
                 if(y>=panelTop+164*density) {
@@ -1128,6 +1353,19 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
         @Override protected void onFinishInflate() { super.onFinishInflate(); }
 
+        static final class CapturedObject {
+            final String name, fileName;
+            final Bitmap bitmap;
+            CapturedObject(String n, String f, Bitmap b) { name=n; fileName=f; bitmap=b; }
+        }
+        static final class PlacedObject {
+            final String name, file;
+            final float x,y,z,widthMeters;
+            float left,top,right,bottom;
+            PlacedObject(String n,String f,float px,float py,float pz,float width) {
+                name=n; file=f; x=px; y=py; z=pz; widthMeters=width;
+            }
+        }
         static final class WorldBlock {
             final int type; final float x,y,z;
             float lastScreenX,lastScreenY,lastScreenSize;
