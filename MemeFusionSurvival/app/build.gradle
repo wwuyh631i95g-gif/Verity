@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.verity.memefusion'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.verity.memefusion'
+        minSdk 26
+        targetSdk 28
+        versionCode 1
+        versionName '1.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    // If the supplied optional texture archive is present, unpack it into app assets.
+    sourceSets {
+        main.assets.srcDir "$buildDir/generated/memeAssets"
+    }
+}
+
+def memeAssetArchive = file('src/main/assets_bundle.zip')
+if (memeAssetArchive.exists()) {
+    tasks.register('unpackMemeAssets', Copy) {
+        from zipTree(memeAssetArchive)
+        into "$buildDir/generated/memeAssets"
+    }
+    tasks.named('preBuild').configure { dependsOn 'unpackMemeAssets' }
+}
