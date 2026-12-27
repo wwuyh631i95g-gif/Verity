@@ -1,36 +1,23 @@
-# MemeFusion Survival — Verity Android
+# Мемный хаос 2 — Verity Android
 
-A landscape Android arcade prototype combining the visual themes and supplied images from the user's meme collage: Golden Freddy, Plants vs. Zombies-style lane defense, GTA-inspired money/stars HUD, Minecraft hunger and hearts, chess, Minesweeper, Pac-Man, Mario-style Lucky Blocks, a Brawl Stars-inspired super button, and a Clash Royale-style lane boss.
+Отдельная версия игры для Android с новым идентификатором пакета `com.verity.memefusion.v2`, поэтому она устанавливается рядом с первой сборкой.
 
-## Build
+## Что обновлено
 
-- Android Studio / Gradle 8.9
-- Android SDK 35
-- Java 17
-- `gradle :app:assembleDebug`
+- Убран фон Backrooms и удалены подключения старого текстурного набора.
+- Поле, растения, существа, герой, контейнеры, энергетические паёк и хранитель отрисовываются собственной графикой Canvas; сетевые/импортируемые текстуры не требуются.
+- Вместо оружейного действия используются бесконтактные сигналы и защитный импульс.
+- Вкладка «Сапёр» теперь использует классическую механику: 8×8 клеток, 10 мин, числа показывают количество мин среди восьми окружающих клеток, пустые клетки раскрывают соседнюю область, длительное нажатие ставит флажок, первое открытие не может проиграть, попадание на мину открывает поле и завершает раунд.
+- Каждый законный ход белой фигуры шахмат запускает открытие клетки Сапёра по координатам клетки назначения. Если там мина, фигура, сделавшая ход, исчезает с шахматной доски.
+- Добавлены счётчик мин, таймер, флажки и перезапуск поля.
+- Мультиплеер остаётся LAN-прототипом: позиция и здоровье второго исследователя отображаются, но волны и мини-игры не синхронизируются полностью.
 
-The project targets Android 8.0+ (API 26) and runs on Android 14. The GitHub Actions workflow builds the debug APK.
+## Сборка
 
-## Controls
+Gradle 8.9, Java 17, Android SDK 35:
 
-- Left virtual stick: move Golden Freddy.
-- Right virtual stick: choose the lane to aim at.
-- ATTACK: fire a stylised pea-energy shot (or use the crowbar after switching tools).
-- ULTA: a Shelly-inspired sweeping energy burst; it charges when enemies are defeated.
-- SHOP: buy a Lucky Block, receive a random plant, then tap a lane to plant it.
-- COLLECT: eat dropped rotten flesh to restore hunger and a heart.
-- CHESS and SAPER tabs: complete both mini-games; Pac-Man occasionally eats a chess piece and can be stunned.
-- Alarm: turn off the 10-second alert. At the one-minute warning, rewind the timer before the 10-second deadline.
-- Ronaldo / knight / X7 events: tap ATTACK before they reach the player. The seventh star triggers the X7 danger event.
+```bash
+gradle :app:assembleDebug
+```
 
-## Win condition
-
-Defeat 18 zombies, complete at least 12 player chess moves, reveal all 20 safe Minesweeper cells, defeat the lane King, and survive the hazards.
-
-## Multiplayer prototype
-
-The room code is `HOST_IP:43777`. Both phones must be on the same Wi-Fi network. The current prototype synchronizes the second Golden Freddy's position/health so the other player appears in the arena. Enemy waves, plant placement, and mini-game state are still local to each device; this is not yet a full shared-world online mode.
-
-## Asset note
-
-Supplied user textures were cropped/resized and stored in `app/src/main/assets_bundle.zip` locally as WebP. The repository keeps the binary sprite pack optional. After installing the APK, download the supplied `assets_bundle.zip`, open the game menu, tap `ИМПОРТ ТЕКСТУР`, and select the ZIP in Android's file picker. The app copies the ZIP into its private app storage, loads the WebP sprites, and keeps them for later launches. No broad storage permission is requested. The product-page rifle image and watermarked stock images were not used; the attack is a custom arcade energy projectile, the airdrop is drawn in-game, and Pac-Man is a clean pixel sprite.
+Основная сборка GitHub Actions публикует APK как артефакт workflow.
