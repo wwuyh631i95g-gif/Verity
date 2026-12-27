@@ -16,6 +16,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.InputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 
 public class MainActivity extends Activity implements GameView.HostActions {
     private static final int REQUEST_TEXTURE_PACK = 740;
@@ -32,6 +35,7 @@ public class MainActivity extends Activity implements GameView.HostActions {
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         setContentView(gameView);
+        loadSavedTexturePack();
     }
 
     @Override public void showMultiplayerDialog() {
@@ -104,12 +108,28 @@ public class MainActivity extends Activity implements GameView.HostActions {
         if (requestCode == REQUEST_TEXTURE_PACK && resultCode == RESULT_OK && data != null) {
             Uri uri = data.getData();
             if (uri == null) return;
-            try (InputStream input = getContentResolver().openInputStream(uri)) {
+            File destination = new File(getFilesDir(), "assets_bundle.zip");
+            try (InputStream input = getContentResolver().openInputStream(uri);
+                 FileOutputStream output = new FileOutputStream(destination)) {
                 if (input == null) throw new IllegalStateException("File stream unavailable");
-                gameView.importTexturePack(input);
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
             } catch (Exception e) {
-                Toast.makeText(this, "Не удалось прочитать ZIP с текстурами.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "Не удалось сохранить ZIP с текстурами.", Toast.LENGTH_LONG).show();
+                return;
             }
+            loadSavedTexturePack();
+        }
+    }
+
+    private void loadSavedTexturePack() {
+        File saved = new File(getFilesDir(), "assets_bundle.zip");
+        if (!saved.isFile() || saved.length() == 0) return;
+        try (InputStream input = new FileInputStream(saved)) {
+            gameView.importTexturePack(input);
+        } catch (Exception e) {
+            Toast.makeText(this, "Не удалось загрузить сохранённые текстуры.", Toast.LENGTH_LONG).show();
         }
     }
 
