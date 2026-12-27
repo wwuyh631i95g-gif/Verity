@@ -10,12 +10,10 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.EditText;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 public class MainActivity extends Activity implements GameView.HostActions {
-    private static final int REQUEST_TEXTURE_PACK = 740;
     private GameView gameView;
     private LanLink lanLink;
 
@@ -29,7 +27,6 @@ public class MainActivity extends Activity implements GameView.HostActions {
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         setContentView(gameView);
-        loadSavedTexturePack();
     }
 
     @Override public void showMultiplayerDialog() {
@@ -45,7 +42,7 @@ public class MainActivity extends Activity implements GameView.HostActions {
             String code = lanLink.startHost();
             gameView.setLanLink(lanLink);
             TextView info = new TextView(this);
-            info.setText("Код комнаты (одна Wi-Fi сеть):\n\n" + code + "\n\nОтправь его другу. Когда он подключится, нажми «Начать игру».\nОба игрока управляют своими Фредди на общей арене.");
+            info.setText("Код комнаты (одна Wi-Fi сеть):\n\n" + code + "\n\nОтправь его другу. Когда он подключится, нажми «Начать игру».\nОба игрока управляют своими исследователями на общей арене.");
             info.setTextSize(18); info.setPadding(35, 25, 35, 25);
             new AlertDialog.Builder(this).setTitle("Комната создана").setView(info)
                     .setPositiveButton("Начать игру", (d, w) -> gameView.beginMultiplayer())
