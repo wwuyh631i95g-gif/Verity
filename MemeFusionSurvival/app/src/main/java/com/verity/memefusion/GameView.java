@@ -23,6 +23,7 @@ import java.util.Random;
 public class GameView extends View {
     public interface HostActions {
         void showMultiplayerDialog();
+        void requestTextureImport();
     }
 
     private static final float W = 1600f, H = 900f;
@@ -73,6 +74,40 @@ public class GameView extends View {
 
     public void setLanLink(LanLink link) { this.lanLink = link; }
     public void beginMultiplayer() { startGame(true); }
+
+    /** Imports the user's sprite pack through Android's document picker without storage permissions. */
+    public void importTexturePack(java.io.InputStream input) {
+        int loaded = 0;
+        try (java.util.zip.ZipInputStream zip = new java.util.zip.ZipInputStream(input)) {
+            java.util.zip.ZipEntry entry;
+            byte[] buffer = new byte[8192];
+            while ((entry = zip.getNextEntry()) != null) {
+                if (entry.isDirectory()) continue;
+                String path = entry.getName();
+                int slash = path.lastIndexOf('/');
+                String name = slash >= 0 ? path.substring(slash + 1) : path;
+                String lower = name.toLowerCase(java.util.Locale.ROOT);
+                if (!(lower.endsWith(".webp") || lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg"))) {
+                    continue;
+                }
+                java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                int count;
+                while ((count = zip.read(buffer)) != -1) bytes.write(buffer, 0, count);
+                byte[] data = bytes.toByteArray();
+                Bitmap decoded = BitmapFactory.decodeByteArray(data, 0, data.length);
+                if (decoded != null) {
+                    images.put(name, decoded);
+                    loaded++;
+                }
+            }
+            toast = loaded > 0 ? "Загружено текстур: " + loaded + ". Перезапусти раунд для полного обновления." :
+                    "В архиве не найдены подходящие изображения.";
+        } catch (Exception e) {
+            toast = "Не удалось импортировать текстуры. Выбери ZIP-пакет Verity.";
+        }
+        toastTime = 6f;
+        invalidate();
+    }
 
     public GameView(Context context, HostActions actions) {
         super(context);
@@ -307,8 +342,8 @@ public class GameView extends View {
         text(c, "Мультижанровое выживание: растения, шахматы и сапёр", 800, 450, 21, 0xFFE1EAF0, false, Paint.Align.CENTER);
         button(c, 650, 505, 950, 585, "ИГРАТЬ", 0xFF2E9957);
         button(c, 650, 610, 950, 690, "МУЛЬТИПЛЕЕР", 0xFF326DAD);
-        text(c, "Поворотный экран • управление касанием • сохранение не требуется", 800, 760, 18, 0xFFCFD8DC, false, Paint.Align.CENTER);
-        text(c, "В игре есть мультяшные атаки и мемные скримеры без реалистичного оружия.", 800, 795, 17, 0xFFCFD8DC, false, Paint.Align.CENTER);
+        button(c, 650, 715, 950, 785, "ИМПОРТ ТЕКСТУР", 0xFF8A642B);
+        text(c, "Для оригинальных спрайтов скачай assets_bundle.zip и импортируй его.", 800, 832, 18, 0xFFCFD8DC, false, Paint.Align.CENTER);
     }
 
     private void drawGame(Canvas c) {
@@ -694,6 +729,7 @@ public class GameView extends View {
         if (screen == 0 && action == MotionEvent.ACTION_UP) {
             if (hit(x,y,650,505,950,585)) startGame(false);
             else if (hit(x,y,650,610,950,690) && hostActions != null) hostActions.showMultiplayerDialog();
+            else if (hit(x,y,650,715,950,785) && hostActions != null) hostActions.requestTextureImport();
             return true;
         }
         if ((screen == 2 || screen == 3) && action == MotionEvent.ACTION_UP) {
