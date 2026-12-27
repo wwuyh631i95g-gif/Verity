@@ -5,6 +5,8 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
@@ -13,8 +15,10 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.InputStream;
 
 public class MainActivity extends Activity implements GameView.HostActions {
+    private static final int REQUEST_TEXTURE_PACK = 740;
     private GameView gameView;
     private LanLink lanLink;
 
@@ -35,6 +39,18 @@ public class MainActivity extends Activity implements GameView.HostActions {
         new AlertDialog.Builder(this).setTitle("Мультиплеер по Wi-Fi").setItems(choices, (d, which) -> {
             if (which == 0) createRoom(); else joinRoom();
         }).setNegativeButton("Отмена", null).show();
+    }
+
+    @Override public void requestTextureImport() {
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("*/*");
+        pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed"});
+        try {
+            startActivityForResult(pick, REQUEST_TEXTURE_PACK);
+        } catch (Exception e) {
+            Toast.makeText(this, "Не удалось открыть выбор файлов.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void createRoom() {
@@ -82,5 +98,20 @@ public class MainActivity extends Activity implements GameView.HostActions {
     }
 
     private void closeLan() { if (lanLink != null) { lanLink.close(); lanLink = null; } }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_TEXTURE_PACK && resultCode == RESULT_OK && data != null) {
+            Uri uri = data.getData();
+            if (uri == null) return;
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) throw new IllegalStateException("File stream unavailable");
+                gameView.importTexturePack(input);
+            } catch (Exception e) {
+                Toast.makeText(this, "Не удалось прочитать ZIP с текстурами.", Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
     @Override protected void onDestroy() { closeLan(); super.onDestroy(); }
 }
