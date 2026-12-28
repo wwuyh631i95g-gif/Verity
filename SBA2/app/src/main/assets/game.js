@@ -378,7 +378,6 @@ function endBAction() {
             actionTimer = 0.52;
             diveTimer = 0.52;
             verticalVelocity = Math.min(verticalVelocity, -2.4);
-            moveBoostTimer = 0.55;
         }
         return;
     }
@@ -1079,7 +1078,7 @@ function checkPortalProximity() {
         if (dy < 3.2 && d < best) { best = d; nearestPortal = portal; }
     });
     portalNearby = best < 3.1;
-    $("portalLabel").style.display = portalNearby ? "block" : "none";
+    $("portalLabel").style.display = (portalNearby || brotherNearby) ? "block" : "none";
     if (brotherNearby) $("portalLabel").textContent = "ЭХО БРАТА РЯДОМ · НАЖМИ B";
     else if (portalNearby && nearestPortal && nearestPortal.targetIndex >= 0) {
         $("portalLabel").textContent = "ПОРТАЛ · " + availableLevels[nearestPortal.targetIndex].definition.name;
