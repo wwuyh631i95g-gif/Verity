@@ -84,9 +84,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG_NAME="sba2-echoes-0.1.0-build-$GITHUB_RUN_NUMBER"
+          TAG_NAME="sba2-echoes-0.2.0-build-$GITHUB_RUN_NUMBER"
           gh release create "$TAG_NAME" \
             SBA2/app/build/outputs/apk/debug/app-debug.apk \
             --repo "$GITHUB_REPOSITORY" \
-            --title "SBA2 — Эхо Ядра 0.1.0" \
+            --title "SBA2 — Эхо Ядра 0.2.0" \
             --notes "Android prototype APK. Import your own authorized GLB map ZIP from inside the app."
