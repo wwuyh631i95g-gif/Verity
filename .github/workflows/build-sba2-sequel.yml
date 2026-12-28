@@ -46,6 +46,9 @@ jobs:
           cp /tmp/three/package/examples/js/loaders/GLTFLoader.js SBA2/app/src/main/assets/vendor/
           cp /tmp/jszip/package/dist/jszip.min.js SBA2/app/src/main/assets/vendor/
 
+      - name: Check JavaScript syntax
+        run: node --check SBA2/app/src/main/assets/game.js
+
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -64,7 +67,7 @@ jobs:
           APK="SBA2/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           unzip -t "$APK"
-          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep "package: name='com.verity.sba2' versionCode='1' versionName='0.1.0'"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep "package: name='com.verity.sba2' versionCode='2' versionName='0.2.0'"
           sha256sum "$APK"
           ls -lh "$APK"
 
