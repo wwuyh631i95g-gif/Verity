@@ -12,13 +12,18 @@ if (!T || !T.GLTFLoader || !window.JSZip) {
 
 const LEVELS = [
     {key:"hub_world", name:"Центральный мир", match:"hub_world"},
-    {key:"level_1", name:"Первая локация", match:"level_1_by_cheburek"},
+    {key:"level_1", name:"Первая долина", match:"level_1_by_cheburek"},
     {key:"snow_valley", name:"Снежная долина", match:"snow_valley"},
+    {key:"observatory", name:"Обсерватория семи звёзд", match:"sba2_seven_stars_observatory"},
     {key:"mole_mines", name:"Шахты кротов", match:"mole_mines"},
+    {key:"root_city", name:"Затерянный город под корнями", match:"sba2_rootbound_lost_city"},
     {key:"desert", name:"Пустыня Бимотепа", match:"beemothep_desert"},
-    {key:"hive", name:"Улей", match:"_hive"},
-    {key:"arcade", name:"Аркада", match:"_arcade"},
+    {key:"zero_lab", name:"Лаборатория нулевого света", match:"sba2_zero_light_laboratory"},
     {key:"giant_house", name:"Большой дом", match:"giant_house"},
+    {key:"hive", name:"Улей", match:"_hive"},
+    {key:"drowned_archive", name:"Затонувший Архив", match:"sba2_drowned_archive"},
+    {key:"sky_islands", name:"Осколки Неба", match:"sba2_shattered_sky_islands"},
+    {key:"arcade", name:"Аркада", match:"_arcade"},
     {key:"backrooms", name:"Закулисье", match:"backrooms"},
     {key:"climb", name:"Испытание восхождением", match:"climb_challenge"},
     {key:"unknown", name:"Неизвестный мир", match:"unknown_world"},
@@ -31,13 +36,17 @@ let archive = null, archiveName = "", playerEntry = null;
 let availableLevels = [], currentLevelIndex = -1, itemKeyForCurrentLoad = "";
 let coins = Number(localStorage.getItem("sba2_coins") || 0);
 const STORY_CHAPTERS = [
-    {key:"hub_world", title:"Глава 1 · Тихий звон", intro:"Праздник в центральном мире уже закончился. В старом портале вдруг звучит знакомая мелодия Кернела. Шика замечает, что спасённые медвежата слышат её во сне. Найди три первых эхо-осколка."},
-    {key:"level_1", title:"Глава 2 · Город, который помнит", intro:"В старой долине жители вспоминают события, которых никогда не было. Среди знакомых улиц появились светящиеся следы. Собери осколки и выясни, кто оставил сигнал."},
-    {key:"snow_valley", title:"Глава 3 · Лёд под снегом", intro:"Снежная долина хранит запись о первом сигнале. Снегопад повторяет один и тот же миг, а следы ведут к закрытой лаборатории. Шика просит проверить её находки."},
-    {key:"mole_mines", title:"Глава 4 · Гул глубины", intro:"В шахтах слышен поезд, которого нет на рельсах. Кроты нашли подземную сеть старых резонаторов. Три осколка должны показать, куда уходит сигнал."},
-    {key:"desert", title:"Глава 5 · Миражи Бимотепа", intro:"Пустынные руины показывают воспоминания о Кернеле. На стенах изображён не источник силы, а замок, удерживающий нечто под Ульем. Голос брата просит не открывать последнюю дверь."},
-    {key:"giant_house", title:"Глава 6 · Дом отражений", intro:"В огромном доме знакомые комнаты меняются местами. Медвежата видят разные версии одного и того же дня. Собери осколки, чтобы восстановить карту старого Улья."},
-    {key:"hive", title:"Глава 7 · Последний резонанс", intro:"Под тронным залом Улья скрыт Архив Эха. Фиолетовый мёд оказался следствием повреждённой системы памяти мира, а Кернел — её ключом. Последняя запись брата оставляет Баарену выбор."}
+    {key:"hub_world", title:"Глава 1 · Тихий звон", intro:"Праздник в Центральном мире прерывается тремя нотами старого портала. Шика замечает, что спасённые медвежата видят один и тот же сон. Найди первые три эхо-осколка и выясни, откуда пришёл сигнал."},
+    {key:"level_1", title:"Глава 2 · Город, который помнит", intro:"Знакомые жители помнят события, которых не было. На старых улицах появляются светящиеся следы, а возле черепашьего домика найден знак семи звёзд. Собери осколки и найди путь к снежному перевалу."},
+    {key:"snow_valley", title:"Глава 3 · Лёд под снегом", intro:"Снежная долина зациклилась на одном и том же мгновении. В шахтёрском туннеле обнаружена старая канатная дорога, ведущая к заброшенной обсерватории."},
+    {key:"observatory", title:"Глава 4 · Обсерватория семи звёзд", intro:"На вершине горы телескоп показывает не звёзды, а карту подземных корней. Семь механизмов повторяют мелодию Кернела. Когда последний механизм оживает, открывается вход в забытые шахты."},
+    {key:"mole_mines", title:"Глава 5 · Гул глубины", intro:"Кроты нашли резонатор, который передаёт сигнал через камень. За обрушенным тоннелем скрывается древний город, построенный внутри гигантского дерева."},
+    {key:"root_city", title:"Глава 6 · Город под корнями", intro:"Хранители корневого города рассказывают, что Архив Эха существовал задолго до Улья. Один из корней ведёт к механизму, спрятанному под пустыней Бимотепа."},
+    {key:"desert", title:"Глава 7 · Миражи Бимотепа", intro:"В пустыне открывается древний лифт. Фрески показывают, что Кернел был ключом к системе памяти, а не первопричиной фиолетового мёда. Лифт опускается в лабораторию нулевого света."},
+    {key:"zero_lab", title:"Глава 8 · Лаборатория нулевого света", intro:"В лаборатории обнаружены записи брата Баарена. Он пытался остановить сбой Архива, но оставил последнюю часть кода в Большом доме."},
+    {key:"giant_house", title:"Глава 9 · Дом отражений", intro:"Комнаты Большого дома показывают разные версии одного дня. В старой игрушке найден план Улья, а на обороте — отметка о тайном проходе под тронным залом."},
+    {key:"hive", title:"Глава 10 · Последний резонанс", intro:"Под Ульем обнаружен проход, о котором не знала даже Королева пчёл. За ним лежит затонувшая библиотека, где хранятся воспоминания всего королевства."},
+    {key:"drowned_archive", title:"Глава 11 · Затонувший Архив", intro:"В глубине Архива Баарен встречает фиолетовое эхо своего брата. Последняя запись объясняет, почему система памяти сломалась. Теперь предстоит решить: восстановить связь или запечатать ядро."}
 ];
 let activeStoryIndex = -1;
 let storyProgressIndex = Math.max(0, Math.min(STORY_CHAPTERS.length - 1,
@@ -45,6 +54,14 @@ let storyProgressIndex = Math.max(0, Math.min(STORY_CHAPTERS.length - 1,
 let echoShards = [];
 let echoesFound = 0;
 let jumpsUsed = 0;
+let waterZones = [], climbZones = [];
+let wallContactTimer = 0, lastBPress = 0, bHoldStart = 0, bHeld = false, aHeld = false;
+let actionMode = "", actionTimer = 0, longJumpTimer = 0, diveTimer = 0, stompActive = false;
+let brotherEcho = null, brotherNearby = false;
+let skinIndex = Math.max(0, Math.min(4, Number(localStorage.getItem("sba2_skin") || 0)));
+let saveSlotIndex = Math.max(0, Math.min(2, Number(localStorage.getItem("sba2_active_slot") || 0)));
+let cameraSensitivity = 0.006, lastCameraTap = 0, challengeStartedAt = 0;
+let impactEffect = null;
 
 let moveX = 0, moveZ = 0, joyPointer = null, lookPointer = null;
 let lastLookX = 0, lastLookY = 0, yaw = 0.18;
@@ -153,9 +170,11 @@ function onStoryLevelLoaded(key) {
     if (activeStoryIndex >= 0) {
         storyProgressIndex = Math.max(storyProgressIndex, activeStoryIndex);
         localStorage.setItem("sba2_story_index", String(storyProgressIndex));
+        saveProgress();
         spawnEchoShards();
         const chapter = STORY_CHAPTERS[activeStoryIndex];
         $("hint").textContent = chapter.title + " · собери 3 эхо-осколка";
+        spawnBrotherEcho();
         const introKey = "sba2_intro_" + key;
         if (!localStorage.getItem(introKey)) {
             localStorage.setItem(introKey, "1");
@@ -169,12 +188,13 @@ function onStoryLevelLoaded(key) {
         echoShards = [];
         echoesFound = 0;
         $("hint").textContent = "Свободное исследование · выбери портал или карту";
+        if (itemKeyForCurrentLoad === "arcade" || itemKeyForCurrentLoad === "climb") challengeStartedAt = performance.now();
         syncEchoHud();
     }
 }
 function showStoryPanel() {
     if (activeStoryIndex < 0) {
-        openPanel("Эхо Ядра · кампания", "Это новая фанатская история после событий оригинала. Основные главы проходят через Центральный мир, старую долину, Снежную долину, шахты, пустыню, Большой дом и Улей. Импортируй свой ZIP с картами, чтобы начать.", "ПОНЯТНО");
+        openPanel("Эхо Ядра · кампания", "Это новая фанатская история после событий оригинала. Путь проходит через знакомые регионы и пять новых миров: Обсерваторию, город под корнями, лабораторию, Затонувший Архив и небесные острова. Импортируй объединённый набор карт и собирай по три эхо-осколка в каждой сюжетной главе.", "ПОНЯТНО");
         return;
     }
     const chapter = STORY_CHAPTERS[activeStoryIndex];
@@ -187,6 +207,7 @@ function showStoryPanel() {
 function finishStoryEnding(mode) {
     localStorage.setItem("sba2_campaign_complete", "1");
     localStorage.setItem("sba2_ending", mode);
+    saveProgress();
     const text = mode === "restore"
         ? "Баарен восстанавливает связь Архива. Воспоминания жителей возвращаются, а последний голос брата наконец затихает. В глубине остаётся один новый сигнал — продолжение ещё впереди."
         : "Баарен запечатывает Архив. Мир больше не зависит от Кернела, но часть воспоминаний остаётся внутри. На рассвете Шика находит новую карту.";
@@ -200,7 +221,183 @@ function setCoins(value) {
     coins = value;
     $("coins").textContent = String(coins);
     localStorage.setItem("sba2_coins", String(coins));
+    saveProgress();
 }
+
+const SKIN_TINTS = [0xffffff, 0x9bd5ff, 0xc49aff, 0xffd36b, 0x9fe2b5];
+let playerBaseMaterials = [];
+function saveProgress() {
+    try {
+        const data = {
+            coins:coins,
+            storyIndex:storyProgressIndex,
+            campaignComplete:localStorage.getItem("sba2_campaign_complete") === "1",
+            ending:localStorage.getItem("sba2_ending") || "",
+            skinIndex:skinIndex
+        };
+        localStorage.setItem("sba2_slot_" + saveSlotIndex, JSON.stringify(data));
+        localStorage.setItem("sba2_active_slot", String(saveSlotIndex));
+    } catch (e) { console.warn("Save slot could not be written", e); }
+}
+function switchSaveSlot() {
+    saveProgress();
+    saveSlotIndex = (saveSlotIndex + 1) % 3;
+    let data = null;
+    try { data = JSON.parse(localStorage.getItem("sba2_slot_" + saveSlotIndex) || "null"); } catch (e) {}
+    if (data) {
+        coins = Number(data.coins) || 0;
+        storyProgressIndex = Math.max(0, Math.min(STORY_CHAPTERS.length - 1, Number(data.storyIndex) || 0));
+        skinIndex = Math.max(0, Math.min(4, Number(data.skinIndex) || 0));
+        localStorage.setItem("sba2_coins", String(coins));
+        localStorage.setItem("sba2_story_index", String(storyProgressIndex));
+        localStorage.setItem("sba2_campaign_complete", data.campaignComplete ? "1" : "0");
+        localStorage.setItem("sba2_ending", data.ending || "");
+        applySkin();
+    } else {
+        coins = 0;
+        storyProgressIndex = 0;
+        localStorage.setItem("sba2_coins", "0");
+        localStorage.setItem("sba2_story_index", "0");
+        localStorage.setItem("sba2_campaign_complete", "0");
+        localStorage.removeItem("sba2_ending");
+    }
+    $("coins").textContent = String(coins);
+    localStorage.setItem("sba2_active_slot", String(saveSlotIndex));
+    say("Выбран слот сохранения " + (saveSlotIndex + 1) + " из 3");
+}
+function applySkin() {
+    const tint = new T.Color(SKIN_TINTS[skinIndex]);
+    playerBaseMaterials.forEach(function (item) {
+        if (!item.material || !item.baseColor) return;
+        item.material.color.copy(item.baseColor).multiply(tint);
+    });
+    localStorage.setItem("sba2_skin", String(skinIndex));
+    if ($("skinButton")) $("skinButton").textContent = ["КОСТЮМ: ОРИГИНАЛ","КОСТЮМ: ЛЁД","КОСТЮМ: ЭХО","КОСТЮМ: ЗОЛОТО","КОСТЮМ: ЛЕС"][skinIndex];
+}
+function cycleSkin() {
+    skinIndex = (skinIndex + 1) % SKIN_TINTS.length;
+    applySkin();
+    saveProgress();
+    say("Новый цвет костюма выбран");
+}
+function openSettingsPanel() {
+    openPanel(
+        "СОХРАНЕНИЕ И НАСТРОЙКИ",
+        "Слот: " + (saveSlotIndex + 1) + "/3. Чувствительность камеры: " + cameraSensitivity.toFixed(3) +
+        ". Управление: слева джойстик, справа A — прыжок, B — действие. Двойной тап по правой части экрана возвращает камеру за спину.",
+        "СМЕНИТЬ СЛОТ",
+        switchSaveSlot,
+        "ЧУВСТВИТЕЛЬНОСТЬ КАМЕРЫ",
+        function () {
+            cameraSensitivity = cameraSensitivity >= 0.009 ? 0.004 : cameraSensitivity + 0.001;
+            say("Чувствительность камеры: " + cameraSensitivity.toFixed(3));
+        }
+    );
+}
+function spawnBrotherEcho() {
+    if (brotherEcho) { scene.remove(brotherEcho); brotherEcho = null; }
+    brotherNearby = false;
+    if (itemKeyForCurrentLoad !== "drowned_archive") return;
+    const source = playerModel || fallbackBear;
+    if (!source) return;
+    const group = new T.Group();
+    const clone = source.clone(true);
+    clone.traverse(function (obj) {
+        if (!obj.isMesh || !obj.material) return;
+        if (Array.isArray(obj.material)) {
+            obj.material = obj.material.map(m => {
+                const c = m.clone();
+                if (c.color) c.color.setHex(0x8150be);
+                if (c.emissive) c.emissive.setHex(0x230b39);
+                return c;
+            });
+        } else {
+            obj.material = obj.material.clone();
+            if (obj.material.color) obj.material.color.setHex(0x8150be);
+            if (obj.material.emissive) obj.material.emissive.setHex(0x230b39);
+        }
+    });
+    group.add(clone);
+    group.position.set(spawnPoint.x + 5.2, spawnPoint.y, spawnPoint.z - 3.5);
+    group.userData.baseY = group.position.y;
+    scene.add(group);
+    brotherEcho = group;
+}
+function updateBrotherEcho() {
+    if (!brotherEcho) { brotherNearby = false; return; }
+    brotherEcho.position.y = brotherEcho.userData.baseY + Math.sin(animationTime * 2.0) * 0.08;
+    brotherEcho.rotation.y = Math.sin(animationTime * 0.7) * 0.15;
+    const dx = player.position.x - brotherEcho.position.x;
+    const dz = player.position.z - brotherEcho.position.z;
+    brotherNearby = dx*dx + dz*dz < 11.5 && Math.abs(player.position.y - brotherEcho.position.y) < 3.0;
+}
+function speakToBrother() {
+    openPanel(
+        "БРАТ БААРЕНА · ЭХО",
+        "«Я не создавал Кернел. Я пытался удержать память мира, когда Архив начал разрушаться. Прости, что оставил тебе только предупреждение. Решение теперь за тобой».",
+        "Я ВЫСЛУШАЛ",
+        null,
+        "ЗАПИСЬ В ЖУРНАЛ",
+        function () { localStorage.setItem("sba2_brother_record", "1"); say("Запись брата добавлена в журнал"); }
+    );
+}
+function makeImpactEffect() {
+    if (!scene || !player) return;
+    if (impactEffect) { scene.remove(impactEffect); impactEffect = null; }
+    const ring = new T.Mesh(
+        new T.TorusGeometry(0.65, 0.055, 7, 24),
+        new T.MeshBasicMaterial({color:0x9aeaf0, transparent:true, opacity:0.9})
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(player.position.x, player.position.y + 0.08, player.position.z);
+    scene.add(ring);
+    impactEffect = ring;
+}
+function isPlayerInWater() {
+    return waterZones.some(function (zone) {
+        return player.position.x >= zone.min.x && player.position.x <= zone.max.x
+            && player.position.z >= zone.min.z && player.position.z <= zone.max.z
+            && player.position.y < zone.max.y + 1.25 && player.position.y > zone.min.y - 1.1;
+    });
+}
+function startBAction() {
+    if (paused) return;
+    bHeld = true;
+    bHoldStart = performance.now();
+    lastBPress = bHoldStart;
+}
+function endBAction() {
+    if (!bHeld) return;
+    bHeld = false;
+    if (paused) return;
+    if (portalNearby && onGround) { interactPortal(); return; }
+    if (brotherNearby && onGround) { speakToBrother(); return; }
+    if (!onGround) {
+        if (!stompActive) {
+            actionMode = "dive";
+            actionTimer = 0.52;
+            diveTimer = 0.52;
+            verticalVelocity = Math.min(verticalVelocity, -2.4);
+            moveBoostTimer = 0.55;
+        }
+        return;
+    }
+    actionMode = "punch";
+    actionTimer = 0.3;
+    makeImpactEffect();
+}
+function saveChallengeTime() {
+    if (!challengeStartedAt) return;
+    const seconds = (performance.now() - challengeStartedAt) / 1000;
+    challengeStartedAt = 0;
+    const key = "sba2_best_" + itemKeyForCurrentLoad;
+    const previous = Number(localStorage.getItem(key) || 0);
+    if (!previous || seconds < previous) {
+        localStorage.setItem(key, seconds.toFixed(2));
+        say("Новый рекорд испытания: " + seconds.toFixed(2) + " сек.");
+    } else say("Время испытания: " + seconds.toFixed(2) + " сек.");
+}
+
 function makeMaterial(color, roughness) {
     return new T.MeshStandardMaterial({color:color, roughness:roughness === undefined ? 0.88 : roughness});
 }
@@ -235,6 +432,10 @@ function clearWorld() {
     portalItems = [];
     colliders = [];
     groundMeshes = [];
+    waterZones = [];
+    climbZones = [];
+    if (brotherEcho) { scene.remove(brotherEcho); brotherEcho = null; }
+    brotherNearby = false;
     collisionGrid.clear();
     mixer = null;
     nearestPortal = null;
@@ -364,6 +565,20 @@ function attachPlayer(model) {
     playerModel = model;
     fallbackBear = null;
     savedBearParts = {};
+    playerBaseMaterials = [];
+    model.traverse(function (obj) {
+        if (!obj.isMesh || !obj.material) return;
+        if (Array.isArray(obj.material)) {
+            obj.material = obj.material.map(function (material) {
+                const clone = material.clone();
+                playerBaseMaterials.push({material:clone, baseColor:clone.color ? clone.color.clone() : new T.Color(0xffffff)});
+                return clone;
+            });
+        } else {
+            obj.material = obj.material.clone();
+            playerBaseMaterials.push({material:obj.material, baseColor:obj.material.color ? obj.material.color.clone() : new T.Color(0xffffff)});
+        }
+    });
     model.updateMatrixWorld(true);
     const bounds = new T.Box3().setFromObject(model);
     const size = bounds.getSize(new T.Vector3());
@@ -380,6 +595,7 @@ function attachPlayer(model) {
         if (part) savedBearParts[name] = {node:part, x:part.rotation.x, z:part.rotation.z};
     });
     player.add(model);
+    applySkin();
 }
 function restoreFallbackBear() {
     const bear = createBearFallback();
@@ -715,6 +931,15 @@ function collectWorldObjects(content) {
         }
     });
 
+    worldRoot.traverse(function (obj) {
+        if (!obj.isMesh || !obj.geometry) return;
+        const name = (obj.name || "").toLowerCase();
+        const box = new T.Box3().setFromObject(obj);
+        if (box.isEmpty()) return;
+        if (/water|river|pool|lake|underwater/i.test(name)) waterZones.push({min:box.min.clone(),max:box.max.clone()});
+        if (/climbable|vine|ladder|rope|climb_surface/i.test(name)) climbZones.push({min:box.min.clone(),max:box.max.clone()});
+    });
+
     if (!groundMeshes.length && itemKeyForCurrentLoad !== "characters") {
         const fallbackFloor = new T.Mesh(
             new T.PlaneGeometry(Math.max(22, mapSize.x + 2), Math.max(22, mapSize.z + 2)),
@@ -788,10 +1013,47 @@ function sampleGround(x, z) {
     return null;
 }
 function jump() {
-    if (paused || (!onGround && jumpsUsed >= 2)) return;
-    jumpsUsed++;
-    verticalVelocity = jumpsUsed === 1 ? 6.4 : 5.7;
-    onGround = false;
+    if (paused) return;
+    const now = performance.now();
+    const moving = Math.hypot(moveX, moveZ) > 0.18;
+    if (isPlayerInWater()) {
+        verticalVelocity = 3.5;
+        onGround = false;
+        actionMode = "swim";
+        actionTimer = 0.25;
+        return;
+    }
+    if (onGround) {
+        const longJump = (now - lastBPress < 360) && moving;
+        jumpsUsed = 1;
+        verticalVelocity = longJump ? 5.9 : 6.4;
+        longJumpTimer = longJump ? 0.78 : 0;
+        actionMode = longJump ? "longjump" : "jump";
+        actionTimer = 0.3;
+        onGround = false;
+        return;
+    }
+    if (wallContactTimer > 0) {
+        verticalVelocity = 7.1;
+        player.position.x -= Math.cos(yaw) * 1.15;
+        player.position.z += Math.sin(yaw) * 1.15;
+        jumpsUsed = Math.min(2, jumpsUsed + 1);
+        wallContactTimer = 0;
+        actionMode = "walljump";
+        actionTimer = 0.42;
+        return;
+    }
+    if (jumpsUsed < 2) {
+        jumpsUsed++;
+        verticalVelocity = 5.7;
+        actionMode = "doublejump";
+        actionTimer = 0.34;
+        onGround = false;
+        return;
+    }
+    // Holding A after the second jump briefly slows the fall like a small glide.
+    aHeld = true;
+    actionMode = "glide";
 }
 function collectCoins() {
     coinItems.forEach(function (coin) {
@@ -818,12 +1080,13 @@ function checkPortalProximity() {
     });
     portalNearby = best < 3.1;
     $("portalLabel").style.display = portalNearby ? "block" : "none";
-    if (portalNearby && nearestPortal && nearestPortal.targetIndex >= 0) {
+    if (brotherNearby) $("portalLabel").textContent = "ЭХО БРАТА РЯДОМ · НАЖМИ B";
+    else if (portalNearby && nearestPortal && nearestPortal.targetIndex >= 0) {
         $("portalLabel").textContent = "ПОРТАЛ · " + availableLevels[nearestPortal.targetIndex].definition.name;
     } else {
-        $("portalLabel").textContent = "ПОРТАЛ РЯДОМ · НАЖМИ «ПОРТАЛ»";
+        $("portalLabel").textContent = "ПОРТАЛ РЯДОМ · НАЖМИ B";
     }
-    $("interact").style.opacity = portalNearby ? "1" : "0.66";
+    $("interact").style.opacity = portalNearby || brotherNearby ? "1" : "0.88";
 }
 function interactPortal() {
     if (!portalNearby || currentLevelIndex < 0 || !availableLevels.length) {
@@ -858,6 +1121,7 @@ function interactPortal() {
             return;
         }
     }
+    if (itemKeyForCurrentLoad === "arcade" || itemKeyForCurrentLoad === "climb") saveChallengeTime();
     const linked = nearestPortal && Number.isFinite(nearestPortal.targetIndex) ? nearestPortal.targetIndex : -1;
     const next = linked >= 0 ? linked : (currentLevelIndex + 1) % availableLevels.length;
     $("locationSelect").value = String(next);
@@ -866,16 +1130,36 @@ function interactPortal() {
 function update(dt) {
     if (mixer) mixer.update(dt);
     animationTime += dt;
+    if (actionTimer > 0) actionTimer = Math.max(0, actionTimer - dt);
+    if (longJumpTimer > 0) longJumpTimer = Math.max(0, longJumpTimer - dt);
+    if (diveTimer > 0) diveTimer = Math.max(0, diveTimer - dt);
+    if (wallContactTimer > 0) wallContactTimer = Math.max(0, wallContactTimer - dt);
+    if (actionTimer === 0 && actionMode !== "glide") actionMode = "";
+    const inWater = isPlayerInWater();
     let x = moveX, z = moveZ;
     const length = Math.hypot(x, z);
     if (length > 1) { x /= length; z /= length; }
-    const speed = 5.2;
+    const speed = inWater ? 2.75 : (longJumpTimer > 0 || diveTimer > 0 ? 7.4 : 5.2);
     const stepX = x * speed * dt;
     const stepZ = z * speed * dt;
     const nextX = player.position.x + Math.cos(yaw) * stepX + Math.sin(yaw) * stepZ;
     const nextZ = player.position.z - Math.sin(yaw) * stepX + Math.cos(yaw) * stepZ;
     if (!collidesAt(nextX, player.position.z, player.position.y)) player.position.x = nextX;
+    else if (!onGround) wallContactTimer = 0.24;
     if (!collidesAt(player.position.x, nextZ, player.position.y)) player.position.z = nextZ;
+    else if (!onGround) wallContactTimer = 0.24;
+
+    if (bHeld && !onGround && !stompActive && performance.now() - bHoldStart > 330) {
+        stompActive = true;
+        actionMode = "stomp";
+        actionTimer = 0.9;
+        diveTimer = 0;
+        verticalVelocity = -15.5;
+    }
+    if (aHeld && !onGround && jumpsUsed >= 2 && verticalVelocity < 0 && !stompActive) {
+        verticalVelocity = Math.max(verticalVelocity, -1.6);
+        actionMode = "glide";
+    }
 
     const floor = sampleGround(player.position.x, player.position.z);
     if (floor === null) {
@@ -885,7 +1169,8 @@ function update(dt) {
     }
 
     if (!onGround) {
-        verticalVelocity -= 15.5 * dt;
+        if (inWater) verticalVelocity = Math.max(-2.2, verticalVelocity - 3.0 * dt);
+        else verticalVelocity -= stompActive ? 32.0 * dt : 15.5 * dt;
         player.position.y += verticalVelocity * dt;
         const landing = sampleGround(player.position.x, player.position.z);
         if (landing !== null && verticalVelocity <= 0 && player.position.y <= landing + 0.16
@@ -894,6 +1179,16 @@ function update(dt) {
             verticalVelocity = 0;
             onGround = true;
             jumpsUsed = 0;
+            if (stompActive) {
+                stompActive = false;
+                verticalVelocity = 7.9;
+                onGround = false;
+                jumpsUsed = 1;
+                actionMode = "stompboost";
+                actionTimer = 0.55;
+                makeImpactEffect();
+                say("Удар о землю · усиленный отскок!");
+            }
         }
     }
 
@@ -904,9 +1199,17 @@ function update(dt) {
         verticalVelocity = 0;
         onGround = true;
         jumpsUsed = 0;
+        stompActive = false;
+        actionMode = "";
         say("Возврат к точке появления");
     }
 
+    if (impactEffect) {
+        impactEffect.scale.multiplyScalar(1.035);
+        impactEffect.material.opacity = Math.max(0, impactEffect.material.opacity - dt * 1.8);
+        if (impactEffect.material.opacity <= 0.02) { scene.remove(impactEffect); impactEffect = null; }
+    }
+    updateBrotherEcho();
     const walking = Math.abs(x) + Math.abs(z) > 0.12;
     if (walking) {
         const desired = Math.atan2(x, -z) + yaw;
@@ -929,6 +1232,19 @@ function update(dt) {
             playerModel.position.y = baseY + (walking ? Math.abs(Math.sin(animationTime * 10)) * 0.045
                     : Math.sin(animationTime * 2) * 0.01);
             playerModel.rotation.z = walking ? Math.sin(animationTime * 10) * 0.025 : 0;
+            playerModel.rotation.x = actionMode === "dive" ? -0.75
+                : actionMode === "stomp" ? 0.85
+                : actionMode === "longjump" ? -0.35
+                : actionMode === "glide" ? -0.2
+                : actionMode === "punch" ? 0.12 : 0;
+            Object.keys(savedBearParts).forEach(function (name) {
+                const part = savedBearParts[name];
+                if (actionMode === "punch" && name.indexOf("arm") === 0) {
+                    part.node.rotation.x = part.x - 0.8;
+                } else if (actionMode === "stomp" && name.indexOf("leg") === 0) {
+                    part.node.rotation.x = part.x + 0.55;
+                }
+            });
         }
     }
     collectCoins();
@@ -1035,6 +1351,13 @@ function setupControls() {
 
     $("game").addEventListener("pointerdown", function (event) {
         if (event.clientX < window.innerWidth * 0.38) return;
+        const now = performance.now();
+        if (now - lastCameraTap < 320) {
+            yaw = 0.18;
+            cameraDistance = 5.7;
+            say("Камера возвращена за спину Баарена");
+        }
+        lastCameraTap = now;
         lookPointer = event.pointerId;
         lastLookX = event.clientX;
         lastLookY = event.clientY;
@@ -1044,7 +1367,7 @@ function setupControls() {
         if (lookPointer !== event.pointerId || paused) return;
         const dx = event.clientX - lastLookX;
         const dy = event.clientY - lastLookY;
-        yaw -= dx * 0.006;
+        yaw -= dx * cameraSensitivity;
         cameraDistance = Math.max(3.2, Math.min(8.5, cameraDistance + dy * 0.012));
         lastLookX = event.clientX;
         lastLookY = event.clientY;
@@ -1054,10 +1377,26 @@ function setupControls() {
             if (lookPointer === event.pointerId) lookPointer = null;
         });
     });
-    $("jump").addEventListener("pointerdown", function (event) { event.preventDefault(); jump(); });
-    $("interact").addEventListener("pointerdown", function (event) { event.preventDefault(); interactPortal(); });
+    $("jump").addEventListener("pointerdown", function (event) {
+        event.preventDefault();
+        aHeld = true;
+        try { $("jump").setPointerCapture(event.pointerId); } catch (e) {}
+        jump();
+    });
+    ["pointerup","pointercancel","lostpointercapture"].forEach(function (type) {
+        $("jump").addEventListener(type, function () { aHeld = false; });
+    });
+    $("interact").addEventListener("pointerdown", function (event) {
+        event.preventDefault();
+        try { $("interact").setPointerCapture(event.pointerId); } catch (e) {}
+        startBAction();
+    });
+    ["pointerup","pointercancel","lostpointercapture"].forEach(function (type) {
+        $("interact").addEventListener(type, endBAction);
+    });
     $("importButton").addEventListener("click", function () { $("fileInput").click(); });
-    $("settingsButton").addEventListener("click", setDebug);
+    $("settingsButton").addEventListener("click", openSettingsPanel);
+    if ($("skinButton")) $("skinButton").addEventListener("click", cycleSkin);
     if ($("storyButton")) $("storyButton").addEventListener("click", showStoryPanel);
     $("locationSelect").addEventListener("change", function () {
         const value = Number($("locationSelect").value);
