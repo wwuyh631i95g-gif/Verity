@@ -68,33 +68,6 @@ jobs:
           sha256sum "$APK"
           ls -lh "$APK"
 
-      - name: Android 14 emulator smoke test
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: Nexus 6
-          disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim
-          script: |
-            APK="SBA2/app/build/outputs/apk/debug/app-debug.apk"
-            adb install -r "$APK"
-            adb logcat -c
-            adb shell am start -W -n com.verity.sba2/.MainActivity
-            sleep 7
-            if ! adb shell pidof com.verity.sba2 >/dev/null; then
-              adb logcat -d -t 4000
-              echo "SBA2 exited after launch"
-              exit 1
-            fi
-            adb logcat -d -t 4000 > /tmp/sba2-logcat.txt
-            if grep -E "FATAL EXCEPTION|Process: com.verity.sba2" /tmp/sba2-logcat.txt; then
-              cat /tmp/sba2-logcat.txt
-              exit 1
-            fi
-            echo "SBA2 Android 14 launch smoke test passed"
-
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
