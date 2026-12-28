@@ -62,13 +62,14 @@ let skinIndex = Math.max(0, Math.min(4, Number(localStorage.getItem("sba2_skin")
 let saveSlotIndex = Math.max(0, Math.min(2, Number(localStorage.getItem("sba2_active_slot") || 0)));
 let cameraSensitivity = 0.006, lastCameraTap = 0, challengeStartedAt = 0;
 let impactEffect = null;
+let cutsceneState = null;
 
 let moveX = 0, moveZ = 0, joyPointer = null, lookPointer = null;
 let lastLookX = 0, lastLookY = 0, yaw = 0.18;
 let verticalVelocity = 0, onGround = true, paused = false, debugMode = false;
 let animationTime = 0, portalNearby = false, nearestPortal = null;
 let coinItems = [], portalItems = [], portalVisuals = [], colliders = [], groundMeshes = [];
-let collisionGrid = new Map(), cameraDistance = 5.7, worldSize = 90, toastTimer = 0;
+let collisionGrid = new Map(), cameraDistance = 8.2, worldSize = 110, toastTimer = 0;
 let savedBearParts = {}, spawnPoint = new T.Vector3(0, 0, 7);
 const cellSize = 4;
 const clockRay = new T.Raycaster();
@@ -95,7 +96,7 @@ function syncEchoHud() {
     const counter = $("echoes");
     if (counter) counter.textContent = echoesFound + "/" + (activeStoryIndex >= 0 ? 3 : 0);
     const storyButton = $("storyButton");
-    if (storyButton) storyButton.textContent = activeStoryIndex >= 0 ? "СЮЖЕТ · " + (activeStoryIndex + 1) + "/7" : "СЮЖЕТ";
+    if (storyButton) storyButton.textContent = activeStoryIndex >= 0 ? "СЮЖЕТ · " + (activeStoryIndex + 1) + "/11" : "СЮЖЕТ";
 }
 function spawnEchoShards() {
     echoShards = [];
@@ -180,7 +181,7 @@ function onStoryLevelLoaded(key) {
             localStorage.setItem(introKey, "1");
             setTimeout(function () {
                 if (activeStoryIndex >= 0 && STORY_CHAPTERS[activeStoryIndex].key === key) {
-                    openPanel(chapter.title, chapter.intro, "НАЧАТЬ ГЛАВУ");
+                    openPanel(chapter.title, chapter.intro, "НАЧАТЬ ГЛАВУ", function () { startChapterCutscene(key); });
                 }
             }, 250);
         }
@@ -192,6 +193,100 @@ function onStoryLevelLoaded(key) {
         syncEchoHud();
     }
 }
+
+const CHAPTER_CINEMATICS = {
+    hub_world: "Баарен замечает, как старый портал вспыхивает тремя нотами.",
+    level_1: "На знакомой улице появляются чужие воспоминания.",
+    snow_valley: "Лёд замирает, словно время остановилось.",
+    observatory: "Телескоп поворачивается к звёздной карте под землёй.",
+    mole_mines: "Резонатор отвечает гулом из глубины шахты.",
+    root_city: "Древние корни начинают светиться в ответ на присутствие Баарена.",
+    desert: "Фреска открывает скрытый лифт под песком.",
+    zero_lab: "Реактор загорается, и на экране появляется запись брата.",
+    giant_house: "Игрушка раскрывает план тайного прохода.",
+    hive: "Под тронным залом открывается забытая дверь.",
+    drowned_archive: "В глубине воды появляется фиолетовое эхо брата."
+};
+function startChapterCutscene(key) {
+    if (!playerModel || !Object.keys(savedBearParts).length) return;
+    const storageKey = "sba2_cutscene_" + key;
+    if (localStorage.getItem(storageKey) === "1") return;
+    localStorage.setItem(storageKey, "1");
+    const parts = {};
+    Object.keys(savedBearParts).forEach(function (name) {
+        const node = savedBearParts[name].node;
+        parts[name] = {x:node.rotation.x, y:node.rotation.y, z:node.rotation.z};
+    });
+    cutsceneState = {
+        key:key, elapsed:0, duration:3.6,
+        playerPosition:player.position.clone(),
+        playerYaw:player.rotation.y,
+        modelRotation:playerModel.rotation.clone(),
+        modelPosition:playerModel.position.clone(),
+        parts:parts
+    };
+    paused = true;
+    const caption = $("cinematicCaption");
+    if (caption) {
+        caption.textContent = CHAPTER_CINEMATICS[key] || "Баарен осматривает новую область.";
+        caption.style.display = "block";
+    }
+}
+function updateChapterCutscene(dt) {
+    if (!cutsceneState) return;
+    const state = cutsceneState;
+    state.elapsed = Math.min(state.duration, state.elapsed + dt);
+    const t = state.elapsed / state.duration;
+    const pulse = Math.sin(Math.PI * t);
+    const ease = t * t * (3 - 2 * t);
+    player.position.copy(state.playerPosition);
+    player.rotation.y = state.playerYaw + pulse * 0.38;
+    if (playerModel) {
+        playerModel.rotation.x = state.modelRotation.x - pulse * 0.12;
+        playerModel.rotation.y = state.modelRotation.y;
+        playerModel.rotation.z = state.modelRotation.z + pulse * 0.025;
+        Object.keys(state.parts).forEach(function (name) {
+            const saved = state.parts[name], part = savedBearParts[name];
+            if (!part || !part.node) return;
+            part.node.rotation.set(saved.x, saved.y, saved.z);
+            if (name.indexOf("arm") === 0) {
+                part.node.rotation.x = saved.x - pulse * 0.7;
+                part.node.rotation.z = saved.z + (name === "arm_l_4" ? pulse * 0.22 : -pulse * 0.22);
+            } else if (name === "head_14") {
+                part.node.rotation.x = saved.x - pulse * 0.14;
+            } else if (name.indexOf("leg") === 0) {
+                part.node.rotation.x = saved.x + pulse * 0.12;
+            }
+        });
+    }
+    const cameraYaw = yaw + 0.45 - ease * 0.16;
+    const distance = Math.max(4.2, cameraDistance - pulse * 2.0);
+    const desiredCamera = new T.Vector3(
+        player.position.x + Math.sin(cameraYaw) * distance,
+        player.position.y + 1.75 + pulse * 0.2,
+        player.position.z + Math.cos(cameraYaw) * distance
+    );
+    camera.position.lerp(desiredCamera, 0.16);
+    camera.lookAt(player.position.x, player.position.y + 0.62, player.position.z);
+    if (state.elapsed >= state.duration) {
+        player.position.copy(state.playerPosition);
+        player.rotation.y = state.playerYaw;
+        if (playerModel) {
+            playerModel.rotation.copy(state.modelRotation);
+            playerModel.position.copy(state.modelPosition);
+        }
+        Object.keys(state.parts).forEach(function (name) {
+            const saved = state.parts[name], part = savedBearParts[name];
+            if (part && part.node) part.node.rotation.set(saved.x, saved.y, saved.z);
+        });
+        cutsceneState = null;
+        const caption = $("cinematicCaption");
+        if (caption) caption.style.display = "none";
+        paused = false;
+        say("Сцена завершена · исследуй локацию");
+    }
+}
+
 function showStoryPanel() {
     if (activeStoryIndex < 0) {
         openPanel("Эхо Ядра · кампания", "Это новая фанатская история после событий оригинала. Путь проходит через знакомые регионы и пять новых миров: Обсерваторию, город под корнями, лабораторию, Затонувший Архив и небесные острова. Импортируй объединённый набор карт и собирай по три эхо-осколка в каждой сюжетной главе.", "ПОНЯТНО");
@@ -487,25 +582,42 @@ function addColliderBox(x, z, rx, rz, minY, maxY) {
     colliders.push({minX:x-rx, maxX:x+rx, minZ:z-rz, maxZ:z+rz, minY:minY, maxY:maxY});
 }
 function addPortalAt(position, targetIndex, source) {
+    // Reuse portal art already present in the GLB instead of drawing a second
+    // oversized ring on top of it.
+    if (source) {
+        let baseNode = null;
+        if (typeof source.traverse === "function") {
+            source.traverse(function (obj) {
+                if (!baseNode && /portal_base_art/i.test(obj.name || "")) baseNode = obj;
+            });
+        }
+        const box = new T.Box3().setFromObject(baseNode || source);
+        const point = position.clone();
+        if (!box.isEmpty()) {
+            const center = box.getCenter(new T.Vector3());
+            point.set(center.x, box.max.y, center.z);
+        }
+        portalItems.push({position:point, visual:null,
+            targetIndex:Number.isFinite(targetIndex) ? targetIndex : -1, source:source});
+        return;
+    }
+    // A small fallback marker is only needed for external maps without portal artwork.
     const group = new T.Group();
     const ring = new T.Mesh(
-        new T.TorusGeometry(1.02, 0.085, 10, 30),
-        new T.MeshStandardMaterial({color:0x5de6df, emissive:0x147a91, emissiveIntensity:1.05, metalness:0.35, roughness:0.22})
+        new T.TorusGeometry(0.52, 0.045, 8, 24),
+        new T.MeshStandardMaterial({color:0x70deda, emissive:0x14586a, emissiveIntensity:0.55, metalness:0.2, roughness:0.35})
     );
-    ring.position.set(position.x, position.y + 1.2, position.z);
+    ring.position.set(position.x, position.y + 0.62, position.z);
     group.add(ring);
-    const base = new T.Mesh(new T.CylinderGeometry(1.14, 1.27, 0.18, 24), makeMaterial(0x395b68, 0.45));
-    base.position.set(position.x, position.y + 0.08, position.z);
+    const base = new T.Mesh(new T.CylinderGeometry(0.62, 0.68, 0.1, 20), makeMaterial(0x395b68, 0.5));
+    base.position.set(position.x, position.y + 0.05, position.z);
     group.add(base);
-    const glow = new T.PointLight(0x4fe9eb, 1.3, 5);
-    glow.position.set(position.x, position.y + 1.25, position.z + 0.2);
-    group.add(glow);
     group.userData.portalRing = ring;
-    group.userData.baseY = position.y + 1.2;
+    group.userData.baseY = position.y + 0.62;
     scene.add(group);
     portalVisuals.push(group);
     portalItems.push({position:position.clone(), visual:group,
-        targetIndex:Number.isFinite(targetIndex) ? targetIndex : -1, source:source || null});
+        targetIndex:Number.isFinite(targetIndex) ? targetIndex : -1, source:null});
 }
 function createBearFallback() {
     const root = new T.Group();
@@ -582,14 +694,14 @@ function attachPlayer(model) {
     const bounds = new T.Box3().setFromObject(model);
     const size = bounds.getSize(new T.Vector3());
     const height = Math.max(0.01, size.y);
-    model.scale.setScalar(1.55 / height);
+    model.scale.setScalar(0.95 / height);
     model.updateMatrixWorld(true);
     const fitted = new T.Box3().setFromObject(model);
     model.position.y -= fitted.min.y;
     model.userData.baseY = model.position.y;
     model.rotation.y = Math.PI;
     model.traverse(function (obj) { if (obj.isMesh) { obj.frustumCulled = true; obj.castShadow = false; obj.receiveShadow = true; } });
-    ["arm_l_4","arm_r_10","leg_l_18","leg_r_22"].forEach(function (name) {
+    ["arm_l_4","arm_r_10","leg_l_18","leg_r_22","head_14","foot_l_26","foot_r_27"].forEach(function (name) {
         const part = model.getObjectByName(name);
         if (part) savedBearParts[name] = {node:part, x:part.rotation.x, z:part.rotation.z};
     });
@@ -630,6 +742,7 @@ async function loadPlayerFromArchive() {
 }
 async function importArchive(fileOrBlob, name) {
     paused = true;
+    window.sba2ArchiveLoading = true;
     setLoading("Открываю ZIP с 3D-моделями…", 3);
     try {
         archive = await window.JSZip.loadAsync(fileOrBlob, {
@@ -647,6 +760,7 @@ async function importArchive(fileOrBlob, name) {
             if (entry) availableLevels.push({definition:level, entry:entry, index:index});
         });
         if (!availableLevels.length) throw new Error("В ZIP не найдены GLB-карты SBA");
+        window.sba2ArchiveLoading = false;
         const select = $("locationSelect");
         select.innerHTML = "";
         availableLevels.forEach(function (item, index) {
@@ -664,20 +778,28 @@ async function importArchive(fileOrBlob, name) {
         say("ZIP подключён: " + availableLevels.length + " локаций");
     } catch (error) {
         console.error(error);
+        window.sba2ArchiveLoading = false;
         paused = false;
-        setLoading("Не удалось открыть ZIP. Выбери исходный архив SBA.", 0);
+        setLoading("Не удалось открыть ZIP. Проверь архив или выбери другой.", 0);
+        $("importButton").style.display = "inline-block";
         say(error && error.message ? error.message : "Ошибка импорта ZIP");
     }
 }
 async function loadSavedArchive() {
-    if (archive) return;
+    if (archive || window.sba2ArchiveLoading) return;
+    window.sba2ArchiveLoading = true;
     try {
         const response = await fetch("https://appassets.androidplatform.net/archive.zip", {cache:"no-store"});
-        if (!response.ok) return;
+        if (!response.ok) throw new Error("HTTP " + response.status);
         const blob = await response.blob();
-        if (blob.size > 0) await importArchive(blob, "Сохранённый архив");
+        if (!blob.size) throw new Error("Пустой архив карт");
+        window.sba2ArchiveLoading = false;
+        await importArchive(blob, "Встроенные оригинальные карты");
     } catch (error) {
-        console.warn("Saved archive is not available", error);
+        window.sba2ArchiveLoading = false;
+        console.warn("Bundled archive is not available", error);
+        setLoading("Не удалось автоматически открыть карты. Нажми «ИМПОРТ КАРТ» и выбери ZIP.", 0);
+        $("importButton").style.display = "inline-block";
     }
 }
 window.loadSavedArchive = loadSavedArchive;
@@ -716,9 +838,8 @@ async function loadLevel(index) {
         if (originalBounds.isEmpty()) throw new Error("Пустая GLB-сцена");
         const originalSize = originalBounds.getSize(new T.Vector3());
         const originalCenter = originalBounds.getCenter(new T.Vector3());
-        // Map exports have different spans. Normalize each original scene into a
-        // consistent third-person play space; the bear uses its own 1.55 m scale.
-        const scale = Math.min(1, 48 / Math.max(originalSize.x, originalSize.z, 1));
+        // Give imported scenes more breathing room in the camera view.
+        const scale = Math.min(1, 66 / Math.max(originalSize.x, originalSize.z, 1));
 
         worldRoot = new T.Group();
         worldRoot.scale.setScalar(scale);
@@ -766,7 +887,7 @@ async function loadLevel(index) {
         yaw = 0.18;
         renderer.setClearColor(0x8cc7dc, 1);
         scene.background = new T.Color(0x8cc7dc);
-        scene.fog = new T.Fog(0x8cc7dc, 20, 72);
+        scene.fog = new T.Fog(0x8cc7dc, 28, 125);
         hideLoading();
         paused = false;
         say("Локация загружена: " + item.definition.name);
@@ -923,9 +1044,13 @@ function collectWorldObjects(content) {
         const box = new T.Box3().setFromObject(obj);
         if (box.isEmpty()) return;
         const size = box.getSize(new T.Vector3());
-        const looksLikeFloor = /ground|terrain|floor|grass|sand|snow|road|path|platform|land|bridge|walkway|island/i.test(name);
-        if ((looksLikeFloor && size.x > 1 && size.z > 1 && size.y < 3.0)
-                || (size.x > 4 && size.z > 4 && size.y < 0.55)) {
+        const looksLikeFloor = /ground|terrain|floor|grass|sand|snow|road|path|platform|land|bridge|walkway|island|stairs|steps/i.test(name);
+        if ((looksLikeFloor && size.x > 0.8 && size.z > 0.8 && size.y < 8.0)
+                || (size.x > 3.5 && size.z > 3.5 && size.y < 0.8)) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach(function (mat) {
+                if (mat && "side" in mat) { mat.side = T.DoubleSide; mat.needsUpdate = true; }
+            });
             groundMeshes.push(obj);
         }
     });
@@ -951,15 +1076,53 @@ function collectWorldObjects(content) {
         worldBounds.expandByObject(fallbackFloor);
     }
 }
+function findGroundAt(x, z, referenceY, maxDrop) {
+    if (!groundMeshes.length) return null;
+    clockRay.set(new T.Vector3(x, referenceY + 10, z), down);
+    clockRay.near = 0;
+    clockRay.far = maxDrop + 10;
+    const hits = clockRay.intersectObjects(groundMeshes, false);
+    let best = null, bestDelta = Infinity;
+    for (let i = 0; i < hits.length; i++) {
+        const y = hits[i].point.y;
+        if (y > referenceY + 1.5 || y < referenceY - maxDrop) continue;
+        const delta = Math.abs(y - referenceY);
+        if (delta < bestDelta) { best = hits[i]; bestDelta = delta; }
+    }
+    return best ? best.point.y : null;
+}
 function chooseSpawn(content) {
     if (!Number.isFinite(spawnPoint.x) || !Number.isFinite(spawnPoint.y) || !Number.isFinite(spawnPoint.z)) {
         spawnPoint.set(0, 0, 0);
     }
-    if (groundMeshes.length) {
-        const ray = new T.Raycaster();
-        ray.set(new T.Vector3(spawnPoint.x, spawnPoint.y + 8, spawnPoint.z), down);
-        const hits = ray.intersectObjects(groundMeshes, false);
-        if (hits.length && hits[0].point.y <= spawnPoint.y + 8) spawnPoint.y = hits[0].point.y;
+    const original = spawnPoint.clone();
+    const floor = findGroundAt(spawnPoint.x, spawnPoint.z, spawnPoint.y, 24);
+    if (floor !== null) { spawnPoint.y = floor; return; }
+    const offsets = [
+        [1.5,0],[-1.5,0],[0,1.5],[0,-1.5],
+        [3,0],[-3,0],[0,3],[0,-3],
+        [3,3],[-3,3],[3,-3],[-3,-3],
+        [5,0],[-5,0],[0,5],[0,-5]
+    ];
+    let nearest = null, nearestScore = Infinity;
+    offsets.forEach(function (offset) {
+        const y = findGroundAt(original.x + offset[0], original.z + offset[1], original.y, 24);
+        if (y === null) return;
+        const score = Math.hypot(offset[0], offset[1]) + Math.abs(y - original.y) * 0.15;
+        if (score < nearestScore) {
+            nearestScore = score;
+            nearest = {x:original.x + offset[0], z:original.z + offset[1], y:y};
+        }
+    });
+    if (nearest) spawnPoint.set(nearest.x, nearest.y, nearest.z);
+    else {
+        const rescue = new T.Mesh(new T.PlaneGeometry(10, 10),
+            new T.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0, depthWrite:false, side:T.DoubleSide}));
+        rescue.rotation.x = -Math.PI / 2;
+        rescue.position.set(spawnPoint.x, spawnPoint.y - 0.02, spawnPoint.z);
+        worldRoot.add(rescue);
+        groundMeshes.push(rescue);
+        spawnPoint.y = rescue.position.y;
     }
 }
 function buildCollisionGrid() {
@@ -992,9 +1155,9 @@ function collidesAt(x, z, y) {
             if (!list) continue;
             for (let i = 0; i < list.length; i++) {
                 const b = list[i];
-                if (y + 1.4 < b.minY || y > b.maxY - 0.08) continue;
-                if (x + 0.43 > b.minX && x - 0.43 < b.maxX
-                        && z + 0.43 > b.minZ && z - 0.43 < b.maxZ) return true;
+                if (y + 0.95 < b.minY || y > b.maxY - 0.08) continue;
+                if (x + 0.29 > b.minX && x - 0.29 < b.maxX
+                        && z + 0.29 > b.minZ && z - 0.29 < b.maxZ) return true;
             }
         }
     }
@@ -1002,21 +1165,22 @@ function collidesAt(x, z, y) {
 }
 function sampleGround(x, z) {
     if (!worldRoot || !groundMeshes.length) return null;
-    clockRay.set(new T.Vector3(x, player.position.y + 4.5, z), down);
+    clockRay.set(new T.Vector3(x, player.position.y + 2.8, z), down);
+    clockRay.near = 0;
+    clockRay.far = 7.5;
     const hits = clockRay.intersectObjects(groundMeshes, false);
-    if (!hits.length) return null;
     for (let i = 0; i < hits.length; i++) {
         const y = hits[i].point.y;
-        if (y <= player.position.y + 0.9 && y >= player.position.y - 5.5) return y;
+        if (y <= player.position.y + 0.32 && y >= player.position.y - 4.6) return y;
     }
     return null;
 }
 function jump() {
-    if (paused) return;
+    if (paused || cutsceneState) return;
     const now = performance.now();
     const moving = Math.hypot(moveX, moveZ) > 0.18;
     if (isPlayerInWater()) {
-        verticalVelocity = 3.5;
+        verticalVelocity = 2.8;
         onGround = false;
         actionMode = "swim";
         actionTimer = 0.25;
@@ -1025,7 +1189,7 @@ function jump() {
     if (onGround) {
         const longJump = (now - lastBPress < 360) && moving;
         jumpsUsed = 1;
-        verticalVelocity = longJump ? 5.9 : 6.4;
+        verticalVelocity = longJump ? 4.25 : 4.8;
         longJumpTimer = longJump ? 0.78 : 0;
         actionMode = longJump ? "longjump" : "jump";
         actionTimer = 0.3;
@@ -1033,7 +1197,7 @@ function jump() {
         return;
     }
     if (wallContactTimer > 0) {
-        verticalVelocity = 7.1;
+        verticalVelocity = 5.15;
         player.position.x -= Math.cos(yaw) * 1.15;
         player.position.z += Math.sin(yaw) * 1.15;
         jumpsUsed = Math.min(2, jumpsUsed + 1);
@@ -1044,7 +1208,7 @@ function jump() {
     }
     if (jumpsUsed < 2) {
         jumpsUsed++;
-        verticalVelocity = 5.7;
+        verticalVelocity = 4.35;
         actionMode = "doublejump";
         actionTimer = 0.34;
         onGround = false;
@@ -1138,7 +1302,7 @@ function update(dt) {
     let x = moveX, z = moveZ;
     const length = Math.hypot(x, z);
     if (length > 1) { x /= length; z /= length; }
-    const speed = inWater ? 2.75 : (longJumpTimer > 0 || diveTimer > 0 ? 7.4 : 5.2);
+    const speed = inWater ? 2.0 : (longJumpTimer > 0 || diveTimer > 0 ? 5.0 : 3.55);
     const stepX = x * speed * dt;
     const stepZ = z * speed * dt;
     const nextX = player.position.x + Math.cos(yaw) * stepX + Math.sin(yaw) * stepZ;
@@ -1153,7 +1317,7 @@ function update(dt) {
         actionMode = "stomp";
         actionTimer = 0.9;
         diveTimer = 0;
-        verticalVelocity = -15.5;
+        verticalVelocity = -11.2;
     }
     if (aHeld && !onGround && jumpsUsed >= 2 && verticalVelocity < 0 && !stompActive) {
         verticalVelocity = Math.max(verticalVelocity, -1.6);
@@ -1169,18 +1333,18 @@ function update(dt) {
 
     if (!onGround) {
         if (inWater) verticalVelocity = Math.max(-2.2, verticalVelocity - 3.0 * dt);
-        else verticalVelocity -= stompActive ? 32.0 * dt : 15.5 * dt;
+        else verticalVelocity -= stompActive ? 25.0 * dt : 14.5 * dt;
         player.position.y += verticalVelocity * dt;
         const landing = sampleGround(player.position.x, player.position.z);
         if (landing !== null && verticalVelocity <= 0 && player.position.y <= landing + 0.16
-                && player.position.y >= landing - 1.8) {
+                && player.position.y >= landing - 1.25) {
             player.position.y = landing;
             verticalVelocity = 0;
             onGround = true;
             jumpsUsed = 0;
             if (stompActive) {
                 stompActive = false;
-                verticalVelocity = 7.9;
+                verticalVelocity = 5.65;
                 onGround = false;
                 jumpsUsed = 1;
                 actionMode = "stompboost";
@@ -1191,7 +1355,7 @@ function update(dt) {
         }
     }
 
-    if (player.position.y < spawnPoint.y - 28 || !Number.isFinite(player.position.y)
+    if (player.position.y < spawnPoint.y - 20 || !Number.isFinite(player.position.y)
             || (worldBounds && (player.position.x < worldBounds.min.x - 12 || player.position.x > worldBounds.max.x + 12
             || player.position.z < worldBounds.min.z - 12 || player.position.z > worldBounds.max.z + 12))) {
         player.position.copy(spawnPoint);
@@ -1219,29 +1383,43 @@ function update(dt) {
         fallbackBear.userData.arms.forEach((part, i) => { part.rotation.x = i === 0 ? swing : -swing; });
         fallbackBear.userData.legs.forEach((part, i) => { part.rotation.x = i === 0 ? -swing : swing; });
     } else {
-        const swing = walking ? Math.sin(animationTime * 10) * 0.36 : 0;
+        const swing = walking ? Math.sin(animationTime * 9.5) * 0.42 : 0;
         Object.keys(savedBearParts).forEach(function (name) {
             const part = savedBearParts[name];
             const arm = name.indexOf("arm") === 0;
-            const sign = (name.indexOf("_r_") !== -1) ? -1 : 1;
-            part.node.rotation.x = part.x + swing * sign * (arm ? 1 : -1);
+            const leg = name.indexOf("leg") === 0 || name.indexOf("foot") === 0;
+            const sign = (name.indexOf("_r_") !== -1 || name.indexOf("foot_r") === 0) ? -1 : 1;
+            if (arm || leg) part.node.rotation.x = part.x + swing * sign * (arm ? 1 : -1);
         });
         if (playerModel) {
             const baseY = Number.isFinite(playerModel.userData.baseY) ? playerModel.userData.baseY : 0;
-            playerModel.position.y = baseY + (walking ? Math.abs(Math.sin(animationTime * 10)) * 0.045
-                    : Math.sin(animationTime * 2) * 0.01);
-            playerModel.rotation.z = walking ? Math.sin(animationTime * 10) * 0.025 : 0;
-            playerModel.rotation.x = actionMode === "dive" ? -0.75
-                : actionMode === "stomp" ? 0.85
-                : actionMode === "longjump" ? -0.35
-                : actionMode === "glide" ? -0.2
-                : actionMode === "punch" ? 0.12 : 0;
+            const bob = walking ? Math.abs(Math.sin(animationTime * 9.5)) * 0.035 : Math.sin(animationTime * 2.1) * 0.012;
+            playerModel.position.y = baseY + bob;
+            playerModel.rotation.z = walking ? Math.sin(animationTime * 9.5) * 0.022 : 0;
+            playerModel.rotation.x = actionMode === "dive" ? -0.62
+                : actionMode === "stomp" ? 0.72
+                : actionMode === "longjump" ? -0.28
+                : actionMode === "glide" ? -0.16
+                : actionMode === "punch" ? 0.10
+                : actionMode === "swim" ? -0.12 : 0;
             Object.keys(savedBearParts).forEach(function (name) {
                 const part = savedBearParts[name];
-                if (actionMode === "punch" && name.indexOf("arm") === 0) {
-                    part.node.rotation.x = part.x - 0.8;
-                } else if (actionMode === "stomp" && name.indexOf("leg") === 0) {
-                    part.node.rotation.x = part.x + 0.55;
+                if (name === "head_14") {
+                    part.node.rotation.x = part.x + Math.sin(animationTime * 2.2) * 0.045;
+                    return;
+                }
+                if (name.indexOf("arm") === 0) {
+                    if (actionMode === "punch") part.node.rotation.x = part.x - 1.0;
+                    else if (actionMode === "dive") part.node.rotation.x = part.x + 0.55;
+                    else if (actionMode === "stomp") part.node.rotation.x = part.x + 0.28;
+                    else if (actionMode === "glide" || actionMode === "longjump" || actionMode === "jump" || actionMode === "doublejump") {
+                        part.node.rotation.x = part.x - 0.42;
+                        part.node.rotation.z = part.z + (name === "arm_l_4" ? 0.28 : -0.28);
+                    } else if (actionMode === "swim") {
+                        part.node.rotation.x = part.x + Math.sin(animationTime * 8) * 0.48;
+                    }
+                } else if ((name.indexOf("leg") === 0 || name.indexOf("foot") === 0) && actionMode === "stomp") {
+                    part.node.rotation.x = part.x + 0.48;
                 }
             });
         }
@@ -1263,15 +1441,15 @@ function update(dt) {
 function updateCamera(dt) {
     const targetX = player.position.x + Math.sin(yaw) * cameraDistance;
     const targetZ = player.position.z + Math.cos(yaw) * cameraDistance;
-    let targetY = player.position.y + 2.7;
+    const targetY = player.position.y + 1.85;
     let distance = cameraDistance;
     const midX = (player.position.x + targetX) * 0.5;
     const midZ = (player.position.z + targetZ) * 0.5;
-    if (collidesAt(midX, midZ, player.position.y + 1.4)) distance = 3.8;
+    if (collidesAt(midX, midZ, player.position.y + 0.72)) distance = 5.1;
     const px = player.position.x + Math.sin(yaw) * distance;
     const pz = player.position.z + Math.cos(yaw) * distance;
-    camera.position.lerp(new T.Vector3(px, targetY, pz), Math.min(1, dt*6));
-    camera.lookAt(player.position.x, player.position.y + 1.02, player.position.z);
+    camera.position.lerp(new T.Vector3(px, targetY, pz), Math.min(1, dt*5.5));
+    camera.lookAt(player.position.x, player.position.y + 0.66, player.position.z);
 }
 function resize() {
     if (!renderer) return;
@@ -1279,13 +1457,15 @@ function resize() {
     const height = Math.max(1, window.innerHeight);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 0.9));
     renderer.setSize(width, height, false);
 }
 function loop() {
     requestAnimationFrame(loop);
     const dt = Math.min(0.04, clock.getDelta());
-    if (!paused) {
+    if (cutsceneState) {
+        updateChapterCutscene(dt);
+    } else if (!paused) {
         update(dt);
         updateCamera(dt);
     }
@@ -1353,7 +1533,7 @@ function setupControls() {
         const now = performance.now();
         if (now - lastCameraTap < 320) {
             yaw = 0.18;
-            cameraDistance = 5.7;
+            cameraDistance = 8.2;
             say("Камера возвращена за спину Баарена");
         }
         lastCameraTap = now;
@@ -1367,7 +1547,7 @@ function setupControls() {
         const dx = event.clientX - lastLookX;
         const dy = event.clientY - lastLookY;
         yaw -= dx * cameraSensitivity;
-        cameraDistance = Math.max(3.2, Math.min(8.5, cameraDistance + dy * 0.012));
+        cameraDistance = Math.max(4.5, Math.min(11.0, cameraDistance + dy * 0.014));
         lastLookX = event.clientX;
         lastLookY = event.clientY;
     });
@@ -1456,15 +1636,15 @@ async function importStandaloneGlbs(files) {
 function setup() {
     try {
         renderer = new T.WebGLRenderer({canvas:$("game"), antialias:false, alpha:false, powerPreference:"high-performance"});
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 0.9));
         renderer.setSize(window.innerWidth, window.innerHeight, false);
         renderer.outputEncoding = T.sRGBEncoding;
         renderer.shadowMap.enabled = false;
         scene = new T.Scene();
         scene.background = new T.Color(0x8cc7dc);
-        scene.fog = new T.Fog(0x8cc7dc, 18, 68);
-        camera = new T.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.08, 100);
-        camera.position.set(0, 4, 8);
+        scene.fog = new T.Fog(0x8cc7dc, 24, 105);
+        camera = new T.PerspectiveCamera(58, window.innerWidth/window.innerHeight, 0.08, 180);
+        camera.position.set(0, 3.2, 8.2);
         scene.add(new T.HemisphereLight(0xeaf7ff, 0x66714d, 1.35));
         const sun = new T.DirectionalLight(0xfff0d7, 1.05);
         sun.position.set(-8, 18, 11);
@@ -1475,15 +1655,18 @@ function setup() {
         loader = new T.GLTFLoader();
         player = new T.Group();
         scene.add(player);
-        restoreFallbackBear();
-        player.position.copy(spawnPoint);
         clock = new T.Clock();
         setCoins(coins);
-        makeFallbackWorld();
         setupControls();
         window.addEventListener("resize", resize, {passive:true});
-        hideLoading();
-        say("Игровая площадка готова. Подключи архив с картами.");
+        // Do not display the obsolete tutorial plane before the real Hub loads.
+        setLoading("Загружаю оригинальные карты и модель Баарена…", 12);
+        setTimeout(function () {
+            if (!archive && !window.sba2ArchiveLoading) {
+                setLoading("Не удалось автоматически открыть карты. Нажми «ИМПОРТ КАРТ», чтобы выбрать ZIP.", 0);
+                $("importButton").style.display = "inline-block";
+            }
+        }, 45000);
         requestAnimationFrame(loop);
     } catch (error) {
         console.error(error);

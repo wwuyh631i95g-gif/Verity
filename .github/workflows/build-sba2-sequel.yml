@@ -67,14 +67,14 @@ jobs:
           APK="SBA2/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           unzip -t "$APK"
-          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep "package: name='com.verity.sba2' versionCode='2' versionName='0.2.0'"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep "package: name='com.verity.sba2' versionCode='3' versionName='0.3.0'"
           sha256sum "$APK"
           ls -lh "$APK"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SBA2-Echoes-of-the-Kernel-0.1.0-APK
+          name: SBA2-Echoes-of-the-Kernel-0.3.0-APK
           path: SBA2/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
@@ -88,5 +88,5 @@ jobs:
           gh release create "$TAG_NAME" \
             SBA2/app/build/outputs/apk/debug/app-debug.apk \
             --repo "$GITHUB_REPOSITORY" \
-            --title "SBA2 — Эхо Ядра 0.2.0" \
-            --notes "Android prototype APK. Import your own authorized GLB map ZIP from inside the app."
+            --title "SBA2 — Эхо Ядра 0.3.0 · исправления камеры, размера и коллизий" \
+            --notes "Prototype APK. The final direct-download build embeds the map archive; the CI artifact is used as the signed build base."
