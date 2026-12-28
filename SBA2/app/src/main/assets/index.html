@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101d26">
-<title>Super Bear Adventure II — Эхо Ядра</title>
+<title>Super Bear Adventure II — Эхо Ядра 0.2</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;color:#fff;font-family:Arial,sans-serif;touch-action:none}
@@ -21,8 +21,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;col
 #stick{position:absolute;width:42%;height:42%;left:29%;top:29%;border-radius:50%;background:#e8c35eea;border:2px solid #fff;pointer-events:none;box-shadow:0 3px 12px #0008}
 #buttons{position:absolute;right:17px;bottom:17px;display:flex;gap:9px;align-items:flex-end;pointer-events:auto}
 .control{min-width:68px;height:68px;padding:0 9px;border-radius:50%;border:2px solid #ffffffd0;background:#1e5060e8;color:white;font-size:11px;font-weight:900;touch-action:none;box-shadow:0 4px 12px #0005}
-#jump{width:82px;height:82px;background:#d88b2ce8;font-size:12px}
-#interact{width:78px;height:78px;background:#268e83e8}
+#jump{width:82px;height:82px;background:#d88b2ce8;font-size:20px;line-height:1.0}
+#interact{width:78px;height:78px;background:#268e83e8;font-size:20px;line-height:1.0}
+.control small{display:block;font-size:9px;letter-spacing:.2px;margin-top:3px}
 #loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#08131bef;border:1px solid #ffffff40;border-radius:18px;padding:17px 20px;font-weight:800;text-align:center;max-width:86vw;line-height:1.45}
 #toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);padding:9px 13px;border-radius:12px;background:#10232bed;font-size:12px;opacity:0;transition:opacity .2s;white-space:nowrap;max-width:88vw;overflow:hidden;text-overflow:ellipsis}
 #panel{display:none;position:absolute;inset:0;background:#050d14cc;pointer-events:auto;align-items:center;justify-content:center}
@@ -47,16 +48,16 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101d26;col
 <div id="hud">
  <div id="brand" class="pill">🐻 SUPER BEAR ADVENTURE II · ЭХО ЯДРА</div>
  <div id="stats"><div class="pill">🪙 <span id="coins">0</span></div><div class="pill">✦ <span id="echoes">0/0</span></div><div class="pill">📍 <span id="area">Площадка</span></div></div>
- <div id="hint" class="pill">Новая история после финала · собери 3 эхо-осколка и активируй портал</div>
+ <div id="hint" class="pill">Джойстик · свайп камеры · A прыжок · B действие / взаимодействие</div>
  <div id="topButtons">
   <button id="importButton" class="smallButton">ИМПОРТ КАРТ</button><button id="storyButton" class="smallButton">СЮЖЕТ</button>
   <select id="locationSelect" aria-label="Локация"><option value="-1">Учебная площадка</option></select>
-  <button id="settingsButton" class="smallButton">ОТЛАДКА</button>
+  <button id="skinButton" class="smallButton">КОСТЮМ</button><button id="settingsButton" class="smallButton">НАСТРОЙКИ</button>
  </div>
  <input id="fileInput" type="file" accept=".zip,.glb,application/zip,model/gltf-binary" multiple>
  <div id="joystick"><div id="stick"></div></div>
- <div id="buttons"><button class="control" id="interact">ПОРТАЛ</button><button class="control" id="jump">ПРЫЖОК</button></div>
- <div id="portalLabel">ПОРТАЛ РЯДОМ · НАЖМИ «ПОРТАЛ»</div>
+ <div id="buttons"><button class="control" id="jump">A<br><small>ПРЫЖОК</small></button><button class="control" id="interact">B<br><small>ДЕЙСТВИЕ</small></button></div>
+ <div id="portalLabel">ПОРТАЛ РЯДОМ · НАЖМИ B</div>
  <div id="loading">Запускаю 3D-карты Super Bear Adventure…<div id="progress"><div id="progressBar"></div></div></div>
  <div id="toast"></div>
  <div id="panel"><div id="panelCard"><h2 id="panelTitle">Мод-режим</h2><p id="panelText"></p><button class="panelAction" id="panelPrimary">ПРОДОЛЖИТЬ</button><button class="panelAction" id="panelSecondary">ЗАКРЫТЬ</button></div></div>
