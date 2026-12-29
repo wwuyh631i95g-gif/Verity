@@ -1,0 +1,91 @@
+name: Build Verity InfiniteCraft — 4 Android APKs
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - "InfiniteCraft/**"
+      - ".github/workflows/build-infinite-craft.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK 35
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build all four variants
+        run: gradle -p InfiniteCraft --no-daemon --stacktrace clean assembleDebug
+
+      - name: Verify APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          COUNT=0
+          for APK in InfiniteCraft/app/build/outputs/apk/*/debug/*.apk; do
+            test -s "$APK"
+            unzip -t "$APK" >/dev/null
+            "$BT/zipalign" -c 4 "$APK"
+            "$BT/apksigner" verify "$APK"
+            "$BT/aapt" dump badging "$APK" | head -n 2
+            sha256sum "$APK"
+            ls -lh "$APK"
+            COUNT=$((COUNT + 1))
+          done
+          test "$COUNT" -eq 4
+
+      - name: Upload four installable APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: Verity-InfiniteCraft-4-APKs-Android14
+          path: InfiniteCraft/app/build/outputs/apk/*/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Android 14 launch smoke test for all variants
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim
+          script: |
+            set -euo pipefail
+            BT="$ANDROID_HOME/build-tools/35.0.0"
+            for APK in InfiniteCraft/app/build/outputs/apk/*/debug/*.apk; do
+              PKG=$("$BT/aapt" dump badging "$APK" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
+              adb install -r "$APK"
+              adb logcat -c
+              adb shell am start -W -n "$PKG/com.verity.infinitecraft.MainActivity"
+              sleep 5
+              if ! adb shell pidof "$PKG" >/dev/null; then
+                adb logcat -d -t 4000
+                echo "App did not stay alive: $PKG"
+                exit 1
+              fi
+              adb uninstall "$PKG"
+            done
+            echo "All four InfiniteCraft variants launched on Android 14."
