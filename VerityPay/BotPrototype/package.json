@@ -1,0 +1,13 @@
+{
+  "name": "verity-pay-bot-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Демонстрационный Telegram-бот Verity Pay без реальных платежей",
+  "scripts": {
+    "start": "node bot.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
