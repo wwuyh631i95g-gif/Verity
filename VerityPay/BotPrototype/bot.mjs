@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-// Читаем локальный .env. Сам файл .env исключён из Git через .gitignore.
+// Локальный .env содержит секрет и исключён из Git через .gitignore.
 const envPath = resolve(process.cwd(), ".env");
 if (existsSync(envPath)) {
   for (const rawLine of readFileSync(envPath, "utf8").split(/\r?\n/)) {
@@ -48,19 +48,48 @@ async function sendText(chatId, text) {
   });
 }
 
+const previewProducts = {
+  livingdesk_season_pack: {
+    title: "Живой стол — сезонные наборы",
+    description: "Дополнительные оригинальные сезонные темы и визуальные эффекты."
+  },
+  livingdesk_pet_pack: {
+    title: "Живой стол — дополнительные питомцы",
+    description: "Дополнительные оригинальные варианты питомцев и их оформления."
+  },
+  livingdesk_dock_themes: {
+    title: "Живой стол — темы стеклянного дока",
+    description: "Дополнительные цветовые и визуальные темы для дока."
+  }
+};
+
 async function handleMessage(message) {
   if (!message?.chat?.id || typeof message.text !== "string") return;
 
   const chatId = message.chat.id;
-  const command = message.text.trim().split(/\s+/)[0].split("@")[0].toLowerCase();
+  const text = message.text.trim();
+  const parts = text.split(/\s+/);
+  const command = (parts[0] || "").split("@")[0].toLowerCase();
+  const startPayload = parts[1] || "";
 
   if (command === "/start") {
+    const product = previewProducts[startPayload];
+    if (product) {
+      await sendText(
+        chatId,
+        `🛍 ${product.title}\n\n${product.description}\n\n` +
+        "Приложение: LivingDesk / Живой стол.\n\n" +
+        "Статус: предварительная карточка товара. Оплата Telegram Stars и выдача покупки пока выключены. " +
+        "Не отправляй деньги и не присылай коды. Когда платёжный сервер и правила распространения будут проверены, карточка сможет перейти к настоящей оплате."
+      );
+      return;
+    }
+
     await sendText(
       chatId,
-      "Привет! Это Verity Pay — общий магазин дополнений для проектов Verity.\n\n" +
-      "Сейчас бот работает только в демонстрационном режиме: реальные платежи и выдача покупок отключены. " +
-      "Ничего оплачивать не нужно.\n\n" +
-      "Команды:\n/catalog — посмотреть статус каталога\n/paysupport — помощь по оплатам\n/help — справка"
+      "Привет! Это Verity Pay — общий каталог дополнений для приложений Verity.\n\n" +
+      "Сейчас бот работает в предварительном режиме: он показывает карточки товаров, но не принимает оплату и не выдаёт покупки.\n\n" +
+      "Команды:\n/catalog — каталог подключённых карточек\n/paysupport — помощь\n/terms — условия предварительного режима\n/help — справка"
     );
     return;
   }
@@ -68,7 +97,13 @@ async function handleMessage(message) {
   if (command === "/catalog") {
     await sendText(
       chatId,
-      "Каталог Verity готовится. Это пока демонстрация, поэтому доступных товаров и кнопок оплаты ещё нет."
+      "КАРТОЧКИ VERITY PAY\n\n" +
+      "Живой стол / LivingDesk:\n" +
+      "• Сезонные наборы — доступна карточка предварительного просмотра\n" +
+      "• Дополнительные питомцы — доступна карточка предварительного просмотра\n" +
+      "• Темы стеклянного дока — доступна карточка предварительного просмотра\n\n" +
+      "Остальные проекты подключаются отдельно. Список из 30 проектов — это план работ, а не список уже продаваемых товаров.\n\n" +
+      "Оплата и выдача покупок пока выключены."
     );
     return;
   }
@@ -76,7 +111,22 @@ async function handleMessage(message) {
   if (command === "/paysupport") {
     await sendText(
       chatId,
-      "Платежи пока отключены и бот не принимает деньги. Не отправляйте сюда банковские данные, пароли, токены или коды подтверждения."
+      "Поддержка Verity Pay\n\n" +
+      "Сейчас платежи отключены, поэтому бот не списывает Stars и не выдаёт покупки. " +
+      "Не присылай сюда пароли, токены, банковские данные или коды подтверждения.\n\n" +
+      "Для вопросов по проекту используй README в репозитории Verity."
+    );
+    return;
+  }
+
+  if (command === "/terms") {
+    await sendText(
+      chatId,
+      "Условия предварительного режима Verity Pay\n\n" +
+      "1. Бот показывает только описания тестовых карточек товаров.\n" +
+      "2. Оплата, продажа, выдача кодов и разблокировка функций выключены.\n" +
+      "3. Не отправляй деньги и не передавай секреты бота.\n" +
+      "4. Переход к реальным продажам возможен только после проверки правил платформ, поддержки и возвратов, а также надлежащего оформления владельца продаж законным взрослым представителем."
     );
     return;
   }
@@ -84,13 +134,14 @@ async function handleMessage(message) {
   if (command === "/help") {
     await sendText(
       chatId,
-      "Verity Pay — демонстрационный бот. Сейчас он проверяет только связь с Telegram. " +
-      "Покупки, платежи, промокоды и разблокировка функций ещё не реализованы."
+      "Verity Pay — бот предварительного каталога.\n\n" +
+      "/start — главное меню\n/catalog — карточки товаров\n/paysupport — поддержка\n/terms — условия\n/help — эта справка\n\n" +
+      "Сейчас бот не принимает платежи и не разблокирует платные функции."
     );
     return;
   }
 
-  await sendText(chatId, "Бот Verity Pay пока находится в разработке. Напиши /help.");
+  await sendText(chatId, "Команда не распознана. Напиши /help.");
 }
 
 async function main() {
@@ -100,8 +151,9 @@ async function main() {
   await telegram("setMyCommands", {
     commands: [
       { command: "start", description: "Начать работу" },
-      { command: "catalog", description: "Статус каталога" },
-      { command: "paysupport", description: "Помощь по оплатам" },
+      { command: "catalog", description: "Посмотреть каталог" },
+      { command: "paysupport", description: "Помощь" },
+      { command: "terms", description: "Условия предварительного режима" },
       { command: "help", description: "Справка" }
     ]
   });
