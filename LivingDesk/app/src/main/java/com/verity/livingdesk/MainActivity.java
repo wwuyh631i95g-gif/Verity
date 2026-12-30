@@ -295,7 +295,27 @@ public final class MainActivity extends Activity {
         addText(games, "Android не даёт стороннему приложению нажимать «паузу» внутри чужой игры. Здесь есть собственный таймер и быстрый запуск игр.", 11, 0xFF98A7CB, false);
         root.addView(games, spaceTop(12));
 
-        TextView footer = text("ЖИВОЙ СТОЛ 1.0  •  Honor X8b / Android 14\nРаботает локально. Интернет и регистрация не нужны.", 10, 0xFF66769A, false);
+        LinearLayout premium = panel();
+        addText(premium, "09  /  VERITY PAY — ПРЕМИУМ", 11, 0xFFB6C7FF, true);
+        addText(premium, "Дополнительные наборы для Живого стола. Основные функции приложения остаются бесплатными.", 13, 0xFFC1CBE2, false);
+        addText(premium, "• Сезонные наборы и дополнительные эффекты\n• Дополнительные оригинальные питомцы\n• Темы оформления стеклянного дока", 12, 0xFFD0D8EF, false);
+
+        Button seasonPack = button("Сезонные наборы — открыть в Telegram", null);
+        seasonPack.setOnClickListener(v -> openVerityPay("livingdesk_season_pack"));
+        premium.addView(seasonPack, spaceTop(9));
+
+        Button petPack = button("Дополнительные питомцы — открыть в Telegram", null);
+        petPack.setOnClickListener(v -> openVerityPay("livingdesk_pet_pack"));
+        premium.addView(petPack, spaceTop(7));
+
+        Button dockPack = button("Темы дока — открыть в Telegram", null);
+        dockPack.setOnClickListener(v -> openVerityPay("livingdesk_dock_themes"));
+        premium.addView(dockPack, spaceTop(7));
+
+        addText(premium, "ПРЕДВАРИТЕЛЬНЫЙ РЕЖИМ: бот показывает карточку товара, но оплата и разблокировка ещё выключены. Ничего оплачивать не нужно.", 11, 0xFFFFD58A, false);
+        root.addView(premium, spaceTop(12));
+
+        TextView footer = text("ЖИВОЙ СТОЛ 1.1 • VERITY PAY PREVIEW  •  Honor X8b / Android 14\nРаботает локально. Интернет и регистрация не нужны.", 10, 0xFF66769A, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(22), 0, dp(5));
         root.addView(footer);
@@ -550,6 +570,36 @@ public final class MainActivity extends Activity {
                     }
                 })
                 .setNegativeButton("Закрыть", null)
+                .show();
+    }
+
+    private void openVerityPay(String productId) {
+        Uri telegramUri = Uri.parse("tg://resolve?domain=VerityPayOfficialBot&start=" + productId);
+        Intent telegramIntent = new Intent(Intent.ACTION_VIEW, telegramUri);
+        if (telegramIntent.resolveActivity(getPackageManager()) != null) {
+            try {
+                startActivity(telegramIntent);
+                return;
+            } catch (Exception ignored) { }
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Для покупки необходим Telegram")
+                .setMessage("Карточки дополнений Verity Pay открываются в Telegram. Установи Telegram и вернись сюда. Сейчас это предварительный режим: оплата ещё выключена.")
+                .setPositiveButton("УСТАНОВИТЬ TELEGRAM", (dialog, which) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW,
+                                Uri.parse("market://details?id=org.telegram.messenger")));
+                    } catch (Exception storeError) {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW,
+                                    Uri.parse("https://telegram.org/android")));
+                        } catch (Exception ignored) {
+                            Toast.makeText(this, "Не удалось открыть страницу Telegram", Toast.LENGTH_LONG).show();
+                        }
+                    }
+                })
+                .setNegativeButton("ОТМЕНА", null)
                 .show();
     }
 
