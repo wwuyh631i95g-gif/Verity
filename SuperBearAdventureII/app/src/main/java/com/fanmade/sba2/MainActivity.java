@@ -651,7 +651,11 @@ public class MainActivity extends Activity {
                 if(ax*ax+az*az<16&&Math.abs(py-world.portalY)<3){
                     hint=(echoes>=3&&questDone)?"Портал открыт · нажми B":(!questDone?"Восстанови механизм главы: "+QUEST_TITLE[currentLevel]:"Эхо-фрагменты: "+echoes+"/3");
                     if(bDown&&echoes>=3&&questDone){selectLevel(1);return;}
-                }else if(cutscene<=0&&len<.1f)hint=swimming?"Плавание · A — всплыть":"Ищи монеты, осколки и друзей";
+                }else if(cutscene<=0&&len<.1f){
+                    if(swimming)hint="Плавание · A — всплыть";
+                    else if(!questDone)hint="Активируй печати в порядке: "+(questStage+1)+"/3 · B";
+                    else hint="Ищи три эхо-фрагмента, секреты и друзей";
+                }
             }
             if(aDown&&bDown&&!onGround&&flightEnergy>0){flightEnergy=Math.max(0,flightEnergy-dt);vy=Math.max(vy,3.0f);hint="Полёт · запас энергии "+(int)(flightEnergy*10)+"%";}else if(!aDown||onGround){flightEnergy=Math.min(3.0f,flightEnergy+dt*.42f);}
             for(float[] p:particles){p[0]+=p[3]*dt;p[1]-=dt*1.6f;p[2]+=p[4]*dt;}
@@ -753,20 +757,15 @@ public class MainActivity extends Activity {
             }
         }
         void drawQuestObject(){
-            float x=QUEST_X[currentLevel],z=QUEST_Z[currentLevel];
-            int tex=questDone?whiteTex:(vfxTexture==0?whiteTex:vfxTexture);
-            part(cubeMesh,x,.35f,z,3.8f,.7f,3.8f,0,0,0,whiteTex);
-            part(ringMesh,x,1.1f,z,1.8f,1.8f,.3f,90,time*32,0,tex);
-            part(sphereGold,x,1.8f+(float)Math.sin(time*2.2f)*.16f,z,.48f,.62f,.48f,0,time*48,0,tex);
-            if(currentLevel%4==0){
-                part(cubeMesh,x-1.6f,1.0f,z,.22f,1.8f,.22f,0,0,0,whiteTex);
-                part(cubeMesh,x+1.6f,1.0f,z,.22f,1.8f,.22f,0,0,0,whiteTex);
-            }else if(currentLevel%4==1){
-                part(ringMesh,x,2.1f,z,1.2f,1.2f,.22f,90,-time*40,0,tex);
-            }else if(currentLevel%4==2){
-                part(sphereBlue,x,2.45f+(float)Math.sin(time*1.7f)*.15f,z,.22f,.55f,.22f,0,time*30,0,tex);
-            }else{
-                part(cubeMesh,x,2.0f,z,2.2f,.28f,.28f,0,time*30,0,whiteTex);
+            for(int i=0;i<3;i++){
+                float x=questNodeX(i),z=questNodeZ(i);
+                boolean next=!questDone&&i==QUEST_SEQUENCE[currentLevel][Math.min(questStage,2)];
+                int tex=next?(vfxTexture==0?whiteTex:vfxTexture):whiteTex;
+                float bob=next?(float)Math.sin(time*2.6f)*.18f:0;
+                part(cubeMesh,x,.28f,z,3.4f,.56f,3.4f,0,0,0,whiteTex);
+                part(ringMesh,x,.82f+bob,z,1.05f,1.05f,.24f,90,time*(next?48:18)*(i%2==0?1:-1),0,tex);
+                part(sphereGold,x,1.25f+bob,z,.30f,.42f,.30f,0,time*35+i*70,0,tex);
+                if(questDone)part(sphereGreen,x,1.58f,z,.16f,.16f,.16f,0,0,0,whiteTex);
             }
         }
         void drawGadget(){
