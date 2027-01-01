@@ -1,0 +1,1 @@
+Runtime format fix: all integer and float fields in world.wld now use the same big-endian byte order expected by Android DataInputStream. Previous build-11 was compile-verified only, not runtime-verified.
