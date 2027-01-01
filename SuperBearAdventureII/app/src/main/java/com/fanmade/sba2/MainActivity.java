@@ -413,6 +413,8 @@ public class MainActivity extends Activity {
                 aDown=down;
             }else{
                 if(down&&!bDown){
+                    if(activateQuestConsole()){bDown=true;return;}
+                    if(activateToy()){bDown=true;return;}
                     if(aDown){if(onGround)performLongJump();else performAirDash();}
                     else if(onGround){punchTime=.32f;hint="Удар";rescueNearbyFriend();}
                     else {dashTime=.45f;vy=Math.min(vy,-1.7f);hint="Нырок";}
@@ -479,6 +481,7 @@ public class MainActivity extends Activity {
             sphereBrown=makeSphere(.43f,.25f,.12f);sphereCream=makeSphere(.88f,.72f,.48f);sphereBlack=makeSphere(.04f,.035f,.03f);
             sphereGold=makeSphere(1f,.72f,.12f);sphereBlue=makeSphere(.22f,.7f,.95f);sphereGreen=makeSphere(.28f,.72f,.27f);
             ringMesh=makeTorus();cubeMesh=makeCube();
+            for(int i=0;i<16;i++){toyCubes[i]=makeCubeTile(i);toyRings[i]=makeTorusTile(i);}
             loadWorld(currentLevel);loadSkinTexture();
         }
         @Override public void onSurfaceChanged(GL10 gl,int width,int height){GLES20.glViewport(0,0,width,height);Matrix.perspectiveM(projection,0,52f,(float)width/Math.max(1,height),.1f,260f);}
@@ -505,7 +508,9 @@ public class MainActivity extends Activity {
                 int wc=in.readInt();world.water=new float[wc][5];for(int i=0;i<wc;i++)for(int j=0;j<5;j++)world.water[i][j]=in.readFloat();
                 in.close();
             }catch(Exception e){world=fallbackWorld();worldMesh=makeFallbackWorld();}
-            loadPages();loadVfxTexture();resetPlayer();hint="Исследуй "+NAMES[currentLevel]+": найди осколки и портал";
+            questDone=(questMask&(1<<currentLevel))!=0;
+            loadPages();loadVfxTexture();loadToyTexture();resetPlayer();
+            hint="Исследуй "+NAMES[currentLevel]+": найди три эхо-фрагмента и восстанови механизм";
             save();
             if(context instanceof MainActivity)((MainActivity)context).playTrack(currentLevel);
             
@@ -542,6 +547,22 @@ public class MainActivity extends Activity {
                 GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);
                 GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bmp,0);bmp.recycle();
             }catch(Exception ignored){vfxTexture=whiteTex;}
+        }
+        void loadToyTexture(){
+            try{
+                if(toyTexture!=0){int[] old={toyTexture};GLES20.glDeleteTextures(1,old,0);}
+                int[] id=new int[1];GLES20.glGenTextures(1,id,0);toyTexture=id[0];
+                android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
+                options.inSampleSize=2; // The shipped 4K material sheet is rendered at 2K on mobile.
+                android.graphics.Bitmap bmp=android.graphics.BitmapFactory.decodeStream(
+                    context.getAssets().open(String.format(Locale.US,"expansion/toys/world_%02d.jpg",currentLevel)),null,options);
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,toyTexture);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);
+                GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bmp,0);bmp.recycle();
+            }catch(Exception ignored){toyTexture=whiteTex;}
         }
         void loadSkinTexture(){loadSkinTexture(skin);}
         void loadSkinTexture(int skinNumber){
@@ -592,16 +613,16 @@ public class MainActivity extends Activity {
                 if(!easterEggFound&&secretDx*secretDx+secretDz*secretDz<5.5f){
                     easterEggFound=true;easterEggs++;hint="Пасхалка найдена! Скрытая статуя медвежонка.";save();
                 }
-                for(int i=0;i<3;i++)if(i>=echoes){
-                    float echoX=world.portalX+(float)Math.cos(i*Math.PI*2/3)*4.0f;
-                    float echoZ=world.portalZ+(float)Math.sin(i*Math.PI*2/3)*4.0f;
+                for(int i=0;i<3;i++)if(i==echoes){
+                    float echoX=ECHO_X[i];
+                    float echoZ=ECHO_Z[i];
                     float echoDx=px-echoX,echoDz=pz-echoZ,echoDy=py+1.0f-1.3f;
                     if(echoDx*echoDx+echoDz*echoDz<2.2f&&Math.abs(echoDy)<2.0f){echoes++;hint="Эхо-осколок собран: "+echoes+"/3";burst(0xFF9DEBFF);}
                 }
                 float ax=px-world.portalX,az=pz-world.portalZ;
                 if(ax*ax+az*az<16&&Math.abs(py-world.portalY)<3){
-                    hint=echoes>=3?"Портал открыт · нажми B":"Собери эхо-осколки: "+echoes+"/3";
-                    if(bDown&&echoes>=3){selectLevel(1);return;}
+                    hint=(echoes>=3&&questDone)?"Портал открыт · нажми B":(!questDone?"Восстанови механизм главы: "+QUEST_TITLE[currentLevel]:"Эхо-фрагменты: "+echoes+"/3");
+                    if(bDown&&echoes>=3&&questDone){selectLevel(1);return;}
                 }else if(cutscene<=0&&len<.1f)hint=swimming?"Плавание · A — всплыть":"Ищи монеты, осколки и друзей";
             }
             if(aDown&&bDown&&!onGround&&flightEnergy>0){flightEnergy=Math.max(0,flightEnergy-dt);vy=Math.max(vy,3.0f);hint="Полёт · запас энергии "+(int)(flightEnergy*10)+"%";}else if(!aDown||onGround){flightEnergy=Math.min(3.0f,flightEnergy+dt*.42f);}
@@ -622,6 +643,8 @@ public class MainActivity extends Activity {
             GLES20.glUniform1f(uTime,time);
             if(worldMesh!=null)draw(worldMesh,identity(),textures);
             drawCollectibles();
+            drawQuestObject();
+            drawGadget();
             drawFriends();
             drawPortal();
             drawEnemies();
@@ -679,8 +702,11 @@ public class MainActivity extends Activity {
                 part(sphereGold,secretX,.85f,50f,.35f,.48f,.35f,0,time*35,0,whiteTex);
                 part(sphereBrown,secretX,.42f,50f,.48f,.25f,.48f,0,0,0,whiteTex);
             }
-            for(int i=0;i<3;i++){float a=(float)(i*Math.PI*2/3);float x=world.portalX+(float)Math.cos(a)*4;float z=world.portalZ+(float)Math.sin(a)*4;
-                if(i>=echoes){float bob=(float)Math.sin(time*2+i)*.12f;part(sphereBlue,x,1.3f+bob,z,.24f,.38f,.24f,0,time*55,0,whiteTex);}}
+            for(int i=0;i<3;i++)if(i>=echoes){
+                float x=ECHO_X[i],z=ECHO_Z[i];float bob=(float)Math.sin(time*2+i)*.15f;
+                part(ringMesh,x,1.0f,z,.9f,.9f,.18f,90,time*28,0,whiteTex);
+                part(sphereBlue,x,1.45f+bob,z,.28f,.42f,.28f,0,time*55,0,whiteTex);
+            }
         }
         void drawFriends(){
             for(int i=0;i<3;i++)if(!friendsSaved[i]){
@@ -698,6 +724,88 @@ public class MainActivity extends Activity {
                 part(sphereBrown,fx+.24f,1.30f,fz,.11f,.13f,.10f,0,0,0,whiteTex);
             }
         }
+        void drawQuestObject(){
+            float x=QUEST_X[currentLevel],z=QUEST_Z[currentLevel];
+            int tex=questDone?whiteTex:(vfxTexture==0?whiteTex:vfxTexture);
+            part(cubeMesh,x,.35f,z,3.8f,.7f,3.8f,0,0,0,whiteTex);
+            part(ringMesh,x,1.1f,z,1.8f,1.8f,.3f,90,time*32,0,tex);
+            part(sphereGold,x,1.8f+(float)Math.sin(time*2.2f)*.16f,z,.48f,.62f,.48f,0,time*48,0,tex);
+            if(currentLevel%4==0){
+                part(cubeMesh,x-1.6f,1.0f,z,.22f,1.8f,.22f,0,0,0,whiteTex);
+                part(cubeMesh,x+1.6f,1.0f,z,.22f,1.8f,.22f,0,0,0,whiteTex);
+            }else if(currentLevel%4==1){
+                part(ringMesh,x,2.1f,z,1.2f,1.2f,.22f,90,-time*40,0,tex);
+            }else if(currentLevel%4==2){
+                part(sphereBlue,x,2.45f+(float)Math.sin(time*1.7f)*.15f,z,.22f,.55f,.22f,0,time*30,0,tex);
+            }else{
+                part(cubeMesh,x,2.0f,z,2.2f,.28f,.28f,0,time*30,0,whiteTex);
+            }
+        }
+        void drawGadget(){
+            if(toyTexture==0)return;
+            float x=TOY_X[currentLevel],z=TOY_Z[currentLevel];
+            int tile=currentLevel%16,tex=toyTexture;
+            Mesh body=toyCubes[tile],trim=toyCubes[(tile+3)%16],ring=toyRings[(tile+5)%16];
+            if(currentLevel==0){ // trampoline
+                part(body,x,.25f,z,8,.5f,6,0,0,0,tex);
+                for(float dx:new float[]{-3.5f,3.5f})for(float dz:new float[]{-2.5f,2.5f})part(trim,x+dx,1,z+dz,.35f,1.8f,.35f,0,0,0,tex);
+                part(ring,x,1.05f,z,3.2f,3.2f,.3f,90,time*8,0,tex);
+            }else if(currentLevel==1){ // wind fan
+                part(body,x,.9f,z,.65f,1.8f,.65f,0,0,0,tex);
+                part(sphereGold,x,2.0f,z,.55f,.55f,.55f,0,time*80,0,tex);
+                for(int i=0;i<4;i++)part(trim,x+(float)Math.cos(time*2+i*Math.PI/2)*1.5f,2.0f,z+(float)Math.sin(time*2+i*Math.PI/2)*1.5f,2.6f,.22f,.45f,0,time*35+i*90,0,tex);
+            }else if(currentLevel==2){ // carousel
+                part(ring,x,.45f,z,3.8f,3.8f,.35f,90,time*20,0,tex);
+                part(body,x,2.0f,z,.4f,3.5f,.4f,0,0,0,tex);
+                for(int i=0;i<6;i++){float a=i*Math.PI/3;part(trim,x+(float)Math.cos(a)*2.5f,1.35f,z+(float)Math.sin(a)*2.5f,1.0f,.9f,1.0f,0,time*18+i*60,0,tex);}
+            }else if(currentLevel==3){ // toy train
+                for(int i=0;i<3;i++){float zz=z-3+i*3;part(body,x,.55f,zz,3.8f,1.0f,2.1f,0,0,0,tex);part(trim,x,1.35f,zz,2.8f,.8f,1.7f,0,0,0,tex);for(float dx:new float[]{-1.1f,1.1f})part(sphereBlack,x+dx,.15f,zz-.9f,.35f,.35f,.35f,0,0,0,whiteTex);}
+            }else if(currentLevel==4){ // bubble fountain
+                part(body,x,.45f,z,4.0f,.9f,4.0f,0,0,0,tex);part(trim,x,1.8f,z,1.0f,2.6f,1.0f,0,0,0,tex);
+                for(int i=0;i<8;i++){float a=i*Math.PI/4;part(sphereBlue,x+(float)Math.cos(a)*2,2.0f+(float)Math.sin(time*2+i)*.5f,z+(float)Math.sin(a)*2,.34f,.34f,.34f,0,time*30,0,whiteTex);}
+            }else if(currentLevel==5){ // seesaw
+                part(sphereGold,x,.8f,z,.85f,.85f,.85f,0,0,0,whiteTex);part(body,x,1.35f,z,8,.38f,1.0f,0,0,(float)Math.sin(time*2)*8,tex);
+                part(trim,x-3.1f,1.7f,z,1.1f,.6f,1.2f,0,0,0,tex);part(trim,x+3.1f,1.7f,z,1.1f,.6f,1.2f,0,0,0,tex);
+            }else if(currentLevel==6){ // zipline
+                part(body,x-5,3,z,.45f,6,.45f,0,0,0,tex);part(body,x+5,3,z,.45f,6,.45f,0,0,0,tex);
+                part(trim,x,5.7f,z,10,.15f,.15f,0,0,0,tex);part(ring,x,4.6f,z,.7f,.7f,.25f,90,time*40,0,tex);
+            }else if(currentLevel==7){ // pinball table
+                part(body,x,.75f,z,8,1.5f,10,0,0,0,tex);
+                for(float dx:new float[]{-2.3f,0,2.3f})for(float dz:new float[]{-2.3f,2.3f})part(sphereGold,x+dx,1.7f,z+dz,.55f,.55f,.55f,0,time*40,0,tex);
+                part(ring,x,1.7f,z,2.4f,2.4f,.3f,90,time*25,0,tex);
+            }else if(currentLevel==8){ // balloon station
+                part(body,x,.5f,z,2.3f,1.0f,2.3f,0,0,0,tex);part(sphereBlue,x,4.0f+(float)Math.sin(time)*.15f,z,2.5f,3.1f,2.5f,0,0,0,tex);
+                part(trim,x,2.25f,z,.18f,2.0f,.18f,0,0,0,tex);
+            }else if(currentLevel==9){ // water slide
+                for(int i=0;i<6;i++)part(body,x-3+i,1.1f+i*.35f,z-i*.8f,1.35f,.35f,3.0f,0,0,-12,tex);
+            }else if(currentLevel==10){ // mini golf
+                part(body,x,.25f,z,11,.5f,9,0,0,0,tex);
+                for(int i=0;i<3;i++)part(ring,x-3+i*3,.65f,z-1+i*2,.7f,.7f,.18f,90,0,0,tex);
+            }else if(currentLevel==11){ // spring maze
+                for(int i=0;i<6;i++){float xx=x-4+(i%3)*4,zz=z-3+(i/3)*6;part(trim,xx,.9f,zz,1.3f,1.8f,1.3f,0,time*18+i*30,0,tex);part(sphereGold,xx,1.9f,zz,.55f,.35f,.55f,0,0,0,tex);}
+            }else if(currentLevel==12){ // music garden
+                for(int i=0;i<6;i++){float xx=x-3+(i%3)*3,zz=z-2+(i/3)*4;part(body,xx,.7f,zz,1.7f,1.4f,1.7f,0,0,0,tex);part(sphereGold,xx,1.55f,zz,.85f,.18f,.85f,0,time*30,0,tex);}
+            }else if(currentLevel==13){ // spinning top
+                part(ring,x,.4f,z,3.6f,3.6f,.3f,90,time*110,0,tex);part(sphereGold,x,2.3f,z,2.0f,2.8f,2.0f,0,time*65,0,tex);
+            }else if(currentLevel==14){ // kite launch
+                part(body,x,.8f,z,.45f,1.6f,.45f,0,0,0,tex);part(trim,x,5,z,4.2f,.25f,.25f,0,0,0,tex);
+                part(trim,x,5,z,.25f,4.2f,.25f,0,0,0,tex);part(ring,x,5,z,2.0f,2.0f,.2f,90,time*20,0,tex);
+            }else if(currentLevel==15){ // photo booth
+                part(body,x-3,2.5f,z,.45f,5,.45f,0,0,0,tex);part(body,x+3,2.5f,z,.45f,5,.45f,0,0,0,tex);
+                part(trim,x,5,z,6.5f,.5f,.6f,0,0,0,tex);part(sphereGold,x,2.4f,z+1,.65f,.65f,.65f,0,time*20,0,tex);
+            }else if(currentLevel==16){ // ring race
+                for(int i=0;i<4;i++)part(ring,x-5+i*3.3f,2.4f+i*.25f,z-3-i*2.3f,1.7f,2.2f,.22f,90,0,0,tex);
+            }else if(currentLevel==17){ // bowling
+                part(body,x,.25f,z,10,.5f,12,0,0,0,tex);
+                for(int row=0;row<3;row++)for(int col=0;col<3-row;col++)part(sphereCream,x+(col-(2-row)/2f)*1.5f,1.0f,z-4-row*1.4f,.4f,.9f,.4f,0,0,0,tex);
+            }else if(currentLevel==18){ // star projector
+                part(body,x,.6f,z,5,1.2f,5,0,0,0,tex);part(trim,x,3,z,.45f,5,.45f,0,0,0,tex);
+                for(int i=0;i<8;i++){float a=i*Math.PI/4;part(sphereGold,x+(float)Math.cos(a)*2.6f,3+(float)Math.sin(time*1.4f+i)*.3f,z+(float)Math.sin(a)*2.6f,.3f,.3f,.3f,0,time*30,0,tex);}
+            }else{ // balance beams
+                for(int i=0;i<6;i++)part(body,x-5+i*2,.65f+(i%2)*.45f,z,1.8f,1.1f+(i%2)*.9f,1.8f,0,0,0,tex);
+            }
+        }
+
         void drawPortal(){
             if(world==null)return;
             part(ringMesh,world.portalX,world.portalY+1.6f,world.portalZ,2.0f,2.6f,.35f,90,time*18,0,vfxTexture==0?whiteTex:vfxTexture);
@@ -727,6 +835,16 @@ public class MainActivity extends Activity {
         }
         float[] sph(float a,float b){return new float[]{(float)Math.sin(a)*(float)Math.cos(b),(float)Math.cos(a),(float)Math.sin(a)*(float)Math.sin(b)};}
         Mesh makeCube(){MeshBuilder mb=new MeshBuilder();mb.box(0,0,0,1,1,1,1,1);return new Mesh(mb.array());}
+        Mesh makeCubeTile(int tile){MeshBuilder mb=new MeshBuilder();mb.box(0,0,0,1,1,1,0,tile);return new Mesh(mb.array());}
+        Mesh makeTorusTile(int tile){
+            MeshBuilder mb=new MeshBuilder();int n=24,m=8;
+            for(int i=0;i<n;i++)for(int j=0;j<m;j++){
+                float a0=(float)(i*Math.PI*2/n),a1=(float)((i+1)*Math.PI*2/n);
+                float b0=(float)(j*Math.PI*2/m),b1=(float)((j+1)*Math.PI*2/m);
+                float[] p00=tor(a0,b0),p01=tor(a0,b1),p10=tor(a1,b0),p11=tor(a1,b1);
+                mb.tri(p00,p10,p11,1,.75f,.2f,0,tile);mb.tri(p00,p11,p01,1,.75f,.2f,0,tile);
+            }return new Mesh(mb.array());
+        }
         Mesh makeTorus(){
             MeshBuilder mb=new MeshBuilder();int n=24,m=8;
             for(int i=0;i<n;i++)for(int j=0;j<m;j++){
