@@ -491,10 +491,10 @@ public class MainActivity extends Activity {
                     float[] c=world.coins[i];float ax=px-c[0],ay=py+1-c[1],az=pz-c[2];
                     if(ax*ax+ay*ay+az*az<2.8f){collected.add(i);coins++;hint="Монета найдена";if(coins%8==0)rescued=Math.min(20,rescued+1);save();}
                 }
-                float[] sx={-22,22,-25,25};float[] sz={-22,-34,24,44};
+                float[] stickerX={-22,22,-25,25};float[] stickerZ={-22,-34,24,44};
                 for(int i=0;i<4;i++)if(!stickerCollected.contains(i)){
-                    float dx=px-sx[i],dz=pz-sz[i];
-                    if(dx*dx+dz*dz<3.0f){stickerCollected.add(i);stickers++;hint="Найден секретный стикер!";save();}
+                    float stickerDx=px-stickerX[i],stickerDz=pz-stickerZ[i];
+                    if(stickerDx*stickerDx+stickerDz*stickerDz<3.0f){stickerCollected.add(i);stickers++;hint="Найден секретный стикер!";save();}
                 }
                 float secretX=(currentLevel%2==0)?55f:-55f,secretZ=50f;
                 float secretDx=px-secretX,secretDz=pz-secretZ;
@@ -502,10 +502,10 @@ public class MainActivity extends Activity {
                     easterEggFound=true;easterEggs++;hint="Пасхалка найдена! Скрытая статуя медвежонка.";save();
                 }
                 for(int i=0;i<3;i++)if(i>=echoes){
-                    float sx=world.portalX+(float)Math.cos(i*Math.PI*2/3)*4.0f;
-                    float sz=world.portalZ+(float)Math.sin(i*Math.PI*2/3)*4.0f;
-                    float ax=px-sx,az=pz-sz,ay=py+1.0f-1.3f;
-                    if(ax*ax+az*az<2.2f&&Math.abs(ay)<2.0f){echoes++;hint="Эхо-осколок собран: "+echoes+"/3";burst(0xFF9DEBFF);}
+                    float echoX=world.portalX+(float)Math.cos(i*Math.PI*2/3)*4.0f;
+                    float echoZ=world.portalZ+(float)Math.sin(i*Math.PI*2/3)*4.0f;
+                    float echoDx=px-echoX,echoDz=pz-echoZ,echoDy=py+1.0f-1.3f;
+                    if(echoDx*echoDx+echoDz*echoDz<2.2f&&Math.abs(echoDy)<2.0f){echoes++;hint="Эхо-осколок собран: "+echoes+"/3";burst(0xFF9DEBFF);}
                 }
                 float ax=px-world.portalX,az=pz-world.portalZ;
                 if(ax*ax+az*az<16&&Math.abs(py-world.portalY)<3){
