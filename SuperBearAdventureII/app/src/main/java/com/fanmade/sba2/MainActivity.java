@@ -312,6 +312,8 @@ public class MainActivity extends Activity {
         float px=0,py=0,pz=6,vy=0,yaw=0,camYaw=0.35f,camPitch=.30f;
         float speed=7.2f, time=0, bTime=0, dashTime=0, glideTime=0, cutscene=7.5f, punchTime=0, stompTime=0;
         int jumps=0, echoes=0, selectedSkin=0;
+        volatile int requestedSkin=-1;
+        boolean[] friendsSaved=new boolean[3];
         boolean onGround=true,swimming=false,stomped=false;
         long lastSave=0;
         Set<Integer> collected=new HashSet<>();
@@ -337,9 +339,9 @@ public class MainActivity extends Activity {
         void setMove(float x,float y){moveX=x;moveY=y;}
         void look(float dx,float dy){camYaw+=dx*cameraSensitivity;camPitch=Math.max(.12f,Math.min(.62f,camPitch+dy*cameraSensitivity));}
         void selectLevel(int delta){requestedLevel=(currentLevel+delta+20)%20;}
-        void nextSkin(){skin=(skin+1)%24;prefs.edit().putInt("skin",skin).apply();loadSkinTexture();}
+        void nextSkin(){skin=(skin+1)%24;requestedSkin=skin;prefs.edit().putInt("skin",skin).apply();}
         void startCutscene(){cutscene=6.5f;}
-        void resetPlayer(){if(world!=null){px=world.spawnX;py=world.spawnY;pz=world.spawnZ;vy=0;}}
+        void resetPlayer(){if(world!=null){px=world.spawnX;py=world.spawnY;pz=world.spawnZ;vy=0;onGround=true;jumps=0;stomped=false;bTime=0;}}
         void button(String key,boolean down){
             if("A".equals(key)){
                 if(down&&!aDown){
@@ -351,11 +353,19 @@ public class MainActivity extends Activity {
             }else{
                 if(down&&!bDown){
                     if(aDown){if(onGround)performLongJump();else performAirDash();}
-                    else if(onGround){punchTime=.32f;hint="Удар";}
+                    else if(onGround){punchTime=.32f;hint="Удар";rescueNearbyFriend();}
                     else {dashTime=.45f;vy=Math.min(vy,-1.7f);hint="Нырок";}
                 }
                 bDown=down;
                 if(!down)bTime=0;
+            }
+        }
+        void rescueNearbyFriend(){
+            for(int i=0;i<3;i++)if(!friendsSaved[i]){
+                float fx=(float)Math.sin(i*1.7f+currentLevel)*9.0f;
+                float fz=-12.0f-i*14.0f;
+                float dx=px-fx,dz=pz-fz;
+                if(dx*dx+dz*dz<9.0f){friendsSaved[i]=true;rescued=Math.min(20,rescued+1);hint="Друг найден и освобождён!";save();return;}
             }
         }
         void performLongJump(){vy=7.1f;dashTime=.65f;onGround=false;jumps=Math.max(1,jumps);hint="Длинный прыжок";}
@@ -378,12 +388,13 @@ public class MainActivity extends Activity {
         @Override public void onDrawFrame(GL10 gl){
             long now=System.nanoTime();float dt=lastNs==0?.016f:Math.min(.04f,(now-lastNs)/1e9f);lastNs=now;time+=dt;
             if(requestedLevel!=-999){int n=requestedLevel;requestedLevel=-999;loadWorld(n);}
+            if(requestedSkin>=0){int n=requestedSkin;requestedSkin=-1;loadSkinTexture(n);}
             update(dt);
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
             drawScene();
         }
         void loadWorld(int index){
-            currentLevel=(index+20)%20;collected.clear();echoes=0;stomped=false;cutscene=7.5f;
+            currentLevel=(index+20)%20;collected.clear();echoes=0;stomped=false;friendsSaved=new boolean[3];cutscene=7.5f;
             try{
                 DataInputStream in=new DataInputStream(new BufferedInputStream(context.getAssets().open("worlds/"+IDS[currentLevel]+"/world.wld")));
                 int magic=in.readInt();if(magic!=0x53425732)throw new IOException("bad world");
@@ -400,7 +411,7 @@ public class MainActivity extends Activity {
             loadPages();resetPlayer();hint="Исследуй "+NAMES[currentLevel]+": найди осколки и портал";
             save();
             if(context instanceof MainActivity)((MainActivity)context).playTrack(currentLevel);
-            rescued=Math.max(rescued,Math.min(20,currentLevel));
+            
         }
         WorldData fallbackWorld(){
             WorldData w=new WorldData();w.platforms=new float[][]{{0,0,100,100,0}};w.coins=new float[20][3];
@@ -422,18 +433,20 @@ public class MainActivity extends Activity {
                 }catch(Exception ex){GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,textures[i]);GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_RGBA,1,1,0,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,ByteBuffer.allocateDirect(4).put(new byte[]{80,120,90,(byte)255}).position(0));}
             }
         }
-        void loadSkinTexture(){
-            // Skin pages are switched on demand. The selected page is sampled by the bear's material.
+        void loadSkinTexture(){loadSkinTexture(skin);}
+        void loadSkinTexture(int skinNumber){
+            // Skin pages are switched on the GL thread and sampled directly by the character shader.
             try{
+                if(skinTexture!=0&&skinTexture!=whiteTex){int[] old={skinTexture};GLES20.glDeleteTextures(1,old,0);}
                 int[] id=new int[1];GLES20.glGenTextures(1,id,0);skinTexture=id[0];
-                android.graphics.Bitmap bmp=android.graphics.BitmapFactory.decodeStream(context.getAssets().open(String.format(Locale.US,"core/skins/skin_%02d.jpg",skin%24)));
+                android.graphics.Bitmap bmp=android.graphics.BitmapFactory.decodeStream(context.getAssets().open(String.format(Locale.US,"core/skins/skin_%02d.jpg",skinNumber%24)));
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,skinTexture);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR);
                 GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR);GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bmp,0);bmp.recycle();
             }catch(Exception ignored){skinTexture=whiteTex;}
         }
         void update(float dt){
             if(world==null)return;
-            if(cutscene>0)cutscene=Math.max(0,cutscene-dt);
+            if(cutscene>0){cutscene=Math.max(0,cutscene-dt);hint=cutscene>5.0f?"Сцена: сигнал портала пробуждается…":cutscene>2.5f?"Сцена: Баарен замечает следы эхо…":"Сцена: впереди открывается новый путь…";}
             float ix=moveX,iz=moveY;float len=(float)Math.sqrt(ix*ix+iz*iz);if(len>1){ix/=len;iz/=len;}
             float forwardX=(float)Math.sin(camYaw),forwardZ=-(float)Math.cos(camYaw);
             float rightX=(float)Math.cos(camYaw),rightZ=(float)Math.sin(camYaw);
@@ -459,9 +472,17 @@ public class MainActivity extends Activity {
                     float[] c=world.coins[i];float ax=px-c[0],ay=py+1-c[1],az=pz-c[2];
                     if(ax*ax+ay*ay+az*az<2.8f){collected.add(i);coins++;hint="Монета найдена";if(coins%8==0)rescued=Math.min(20,rescued+1);save();}
                 }
+                for(int i=0;i<3;i++)if(i>=echoes){
+                    float sx=world.portalX+(float)Math.cos(i*Math.PI*2/3)*4.0f;
+                    float sz=world.portalZ+(float)Math.sin(i*Math.PI*2/3)*4.0f;
+                    float ax=px-sx,az=pz-sz,ay=py+1.0f-1.3f;
+                    if(ax*ax+az*az<2.2f&&Math.abs(ay)<2.0f){echoes++;hint="Эхо-осколок собран: "+echoes+"/3";burst(0xFF9DEBFF);}
+                }
                 float ax=px-world.portalX,az=pz-world.portalZ;
-                if(ax*ax+az*az<16&&Math.abs(py-world.portalY)<3){hint="Портал рядом · нажми B";if(bDown){selectLevel(1);return;}}
-                else if(cutscene<=0&&len<.1f)hint=swimming?"Плавание · A — всплыть":"Ищи монеты, осколки и портал";
+                if(ax*ax+az*az<16&&Math.abs(py-world.portalY)<3){
+                    hint=echoes>=3?"Портал открыт · нажми B":"Собери эхо-осколки: "+echoes+"/3";
+                    if(bDown&&echoes>=3){selectLevel(1);return;}
+                }else if(cutscene<=0&&len<.1f)hint=swimming?"Плавание · A — всплыть":"Ищи монеты, осколки и друзей";
             }
             if(aDown&&bDown&&!onGround){glideTime+=dt;vy=Math.max(vy,-.7f);hint="Планирование";}
             for(float[] p:particles){p[0]+=p[3]*dt;p[1]-=dt*1.6f;p[2]+=p[4]*dt;}
@@ -481,6 +502,7 @@ public class MainActivity extends Activity {
             GLES20.glUniform1f(uTime,time);
             if(worldMesh!=null)draw(worldMesh,identity(),textures);
             drawCollectibles();
+            drawFriends();
             drawPortal();
             drawEnemies();
             drawBear();
@@ -529,9 +551,20 @@ public class MainActivity extends Activity {
             for(int i=0;i<3;i++){float a=(float)(i*Math.PI*2/3);float x=world.portalX+(float)Math.cos(a)*4;float z=world.portalZ+(float)Math.sin(a)*4;
                 if(i>=echoes){float bob=(float)Math.sin(time*2+i)*.12f;part(sphereBlue,x,1.3f+bob,z,.24f,.38f,.24f,0,time*55,0,whiteTex);}}
         }
+        void drawFriends(){
+            for(int i=0;i<3;i++)if(!friendsSaved[i]){
+                float fx=(float)Math.sin(i*1.7f+currentLevel)*9.0f;
+                float fz=-12.0f-i*14.0f;
+                part(cubeMesh,fx,.62f,fz,.95f,1.25f,.95f,0,0,0,whiteTex);
+                part(sphereBrown,fx,.90f,fz,.31f,.42f,.29f,0,0,0,whiteTex);
+                part(sphereCream,fx,.82f,fz-.25f,.19f,.14f,.06f,0,0,0,whiteTex);
+                part(sphereBrown,fx-.24f,1.30f,fz,.11f,.13f,.10f,0,0,0,whiteTex);
+                part(sphereBrown,fx+.24f,1.30f,fz,.11f,.13f,.10f,0,0,0,whiteTex);
+            }
+        }
         void drawPortal(){
             if(world==null)return;
-            part(ringMesh,world.portalX,world.portalY+1.6f,world.portalZ,2.0f,2.6f,.35f,0,time*18,0,whiteTex);
+            part(ringMesh,world.portalX,world.portalY+1.6f,world.portalZ,2.0f,2.6f,.35f,90,time*18,0,whiteTex);
             part(sphereBlue,world.portalX,world.portalY+1.6f,world.portalZ,.12f,1.55f,.08f,0,0,0,whiteTex);
             part(sphereGold,world.portalX,world.portalY+.18f,world.portalZ,.9f,.15f,.7f,0,0,0,whiteTex);
         }
