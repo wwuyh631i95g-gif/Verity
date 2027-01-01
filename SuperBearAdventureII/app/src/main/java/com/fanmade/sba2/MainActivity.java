@@ -364,7 +364,11 @@ public class MainActivity extends Activity {
         volatile String hint="Двигайся, исследуй и ищи светящиеся осколки";
         float px=0,py=0,pz=6,vy=0,yaw=0,camYaw=0.35f,camPitch=.30f;
         float speed=7.2f, time=0, bTime=0, dashTime=0, glideTime=0, cutscene=7.5f, punchTime=0, stompTime=0;
-        int jumps=0, echoes=0, selectedSkin=0, questMask=0;\n        boolean questDone=false;\n        int toyTexture=0;\n        final Mesh[] toyCubes=new Mesh[16], toyRings=new Mesh[16];
+        int jumps=0, echoes=0, selectedSkin=0, questMask=0;
+        boolean questDone=false;
+        int questStage=0;
+        int toyTexture=0;
+        final Mesh[] toyCubes=new Mesh[16], toyRings=new Mesh[16];
         float flightEnergy=3.0f;
         volatile int requestedSkin=-1;
         boolean[] friendsSaved=new boolean[3];
