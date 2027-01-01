@@ -298,8 +298,61 @@ public class MainActivity extends Activity {
                 "Эхо-двигатель повторяет действия прошлого. Баарен должен пройти путь, не повторяя чужих ошибок.",
                 "Старый улей пуст, но пчелиные фонари продолжают светиться. За троном есть потайной ход.",
                 "Обсерватория показывает маршрут к ядру. Каждая звезда соответствует одному восстановленному миру.",
-                "В цитадели ядра сходятся все порталы. Последний осколок решит судьбу королевства."
         };
+        static final String[] NPC={"Шики, хранитель старой карты","Лида, смотрительница колоколов","Норр, проводник по стеклянным дюнам","Фенн, хранитель корней","Мокка, инженер-крот","Нэра, библиотекарь приливов","Бронт, смотритель жаровен","Рифф, разведчик облачных островов","Сильви, садовница ветров","Тикк, часовщик гавани","Мира, проводница отражений","Муру, хранитель грибного леса","Таро, старый корабельщик","Вейл, певец кристаллов","Астра, звёздный навигатор","Шики, исследователь испытаний","Смотритель Эха","Биби, пчелиная королева","Орин, хранитель обсерватории","Шики и друзья из восстановленных миров"};
+        static final String[] QUEST_TITLE={"Зажечь маяк долины","Вернуть голос семи колоколам","Настроить солнечное зеркало","Вырастить память-корень","Собрать рельсовый ключ","Вернуть страницу атласа","Разбудить три жаровни","Закрепить воздушные якоря","Вырастить мост из светосемян","Синхронизировать часы","Отличить отражение от настоящего пути","Найти дождевой звон","Поднять журнал капитана","Настроить кристальный резонатор","Составить звёздную карту","Пройти три старых испытания","Запустить обратную запись двигателя","Восстановить пчелиный маршрут","Собрать небесный циферблат","Собрать сеть порталов воедино"};
+        static final String[] QUEST_TEXT={
+            "Проведи свет от старого ветряка к четырём погасшим фонарям. На стене мельницы есть знак, которого нет на новых картах.",
+            "Найди колокольный ключ и разбуди механизм башни. Правильная мелодия складывается из семи коротких нот.",
+            "Поверни зеркало так, чтобы солнечный луч попал на стеклянный обелиск. В отражении появится знак часов.",
+            "Найди спящее семя под корнями домов и верни его в центральную клумбу. Оно помнит голоса жителей.",
+            "Переведи стрелки трёх шахтных стрелок на один маршрут. В вагонетке спрятана метка затонувшего архива.",
+            "Отыщи выпавшую страницу журнала порталов и поставь её на место. На полях отмечена забытая тестовая зона.",
+            "Разожги три безопасные сигнальные жаровни по краям кальдеры. Поднимающийся воздух укажет на небесный путь.",
+            "Соедини три якоря островов световыми мостами. Один из фрагментов несёт эмблему старого сада.",
+            "Посади светосемя в верхнем саду и напитай его водой из двух чаш. Мост вырастет к часовому порту.",
+            "Совмести три часовых циферблата, пока стрелки не покажут один и тот же момент.",
+            "Найди единственное отражение, которое не повторяет движения. Оно укажет на настоящую тропу и следы Тишины.",
+            "Собери дождевой звон из трёх частей. После дождя грибные тропы покажут сухой проход к докам.",
+            "Подними журнал капитана с палубы и прочитай отметку о грузе. Его доставляли к кристальному хребту.",
+            "Настрой резонатор на ноту из журнала. Каменные столбы ответят и откроют звёздный храм.",
+            "Соедини три созвездия с отметками на старой карте. Все двадцать порталов окажутся узлами одной сети.",
+            "Пройди полосу прыжков, воздушный маршрут и зал точности. Это не просто испытание: здесь калибровали первые порталы.",
+            "Включи три кольца записи в правильной последовательности. Двигатель покажет, кто первым нарушил сеть.",
+            "Верни пчёлам три световых ориентира. Их маршрут соединяет сад, обсерваторию и ядро.",
+            "Поставь звёздные линзы в правильные гнёзда. На небе появится последнее направление.",
+            "Восстанови три центральных узла и активируй главный портал. Каждый мир должен снова отвечать остальным."
+        };
+        static final String[] STORY_LINK={
+            "Первый знак указывает на снежную башню: сеть не сломалась сама по себе.",
+            "Седьмая нота совпадает с частотой стеклянного зеркала в пустыне.",
+            "На зеркале проступает чертёж корневого города и символ часов.",
+            "Семя хранит воспоминание о шахтёрах, которые увезли страницу в архив.",
+            "Старая запись направляет Баарена в затонувшую библиотеку.",
+            "Архив подтверждает: Мир испытаний был узлом калибровки, а не случайной комнатой.",
+            "Тёплый поток поднимает флаги на разорванных небесных островах.",
+            "На одном якоре вырезан знак семени из Небесного сада.",
+            "Светосемя раскрывает рисунок часовой шестерни.",
+            "Часы показывают место, которого нет на обычной карте: Зеркальное озеро.",
+            "В отражении впервые видна Тишина — пустое пятно между воспоминаниями.",
+            "Дождевой звон показывает канал к старым докам.",
+            "В журнале капитана указан груз: кристалл, настроенный на портальную частоту.",
+            "Резонатор открывает звёздную дверь.",
+            "Астра узнаёт координаты узла, который давно считали удалённым: Мир испытаний.",
+            "Испытания раскрывают исходную схему сети и последовательность сбоя.",
+            "Запись показывает: Тишина стирала связи между мирами, а не сами миры.",
+            "Пчелиные огни возвращают короткий путь к обсерватории.",
+            "Небесный циферблат направляет всех к цитадели ядра.",
+            "Сеть снова соединена. В восстановленных мирах остаются необязательные игры, секреты и маршруты для исследования."
+        };
+        static final String[] TOY_NAMES={"Пружинный батут","Ветряная карусель","Медвежья карусель","Игрушечный поезд","Фонтан пузырей","Качели-балансир","Воздушная зип-линия","Пинбольный стол","Воздушный шар","Водная горка","Мини-гольф","Пружинный лабиринт","Музыкальный сад","Гигантский волчок","Запуск воздушных змеев","Фотобудка","Полёт через кольца","Мини-боулинг","Звёздный проектор","Баланс-маршрут"};
+        static final String[] TOY_HINT={"Прыгни на полотно — оно подбросит тебя высоко.","Встань в центр потока — вентилятор зарядит планирование.","Прокатись по кругу и собери бонусные монеты.","Запусти игрушечный экспресс и получи ускорение.","Фонтан пузырей поднимет тебя и восстановит энергию полёта.","Наступи на край балансира — он отправит тебя в прыжок.","Используй трос, чтобы быстро пересечь площадку.","Отбей шар на столе и получи монетный бонус.","Воздушный шар мягко поднимет тебя над площадкой.","Скользни по горке и набери скорость.","Забей воображаемый лунный шар и получи три монеты.","Пружинные столбики устроят серию высоких подскоков.","Ударь по музыкальным барабанам и запусти световой всплеск.","Закрути волчок и получи короткое ускорение.","Поймай поток воздушного змея и восполни энергию.","Сделай памятный снимок — откроется дополнительная наклейка.","Пролетай через кольца и получи воздушный рывок.","Сбей кегли и получи монетный бонус.","Проектор устроит звёздный салют и восстановит энергию.","Пройди баланс-маршрут — он даст прыжковый импульс."};
+        static final float[] QUEST_X={22,-22,24,-24,18,-18,25,-25,19,-19,23,-23,27,-27,20,-20,22,-22,18,-18};
+        static final float[] QUEST_Z={-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35};
+        static final float[] TOY_X={38,-38,38,-38,38,-38,38,-38,38,-38,38,-38,38,-38,38,-38,38,-38,38,-38};
+        static final float[] TOY_Z={20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20};
+        static final float[] ECHO_X={-13,13,0};
+        static final float[] ECHO_Z={-14,-32,-48};
         final Context context;
         volatile float moveX, moveY;
         volatile boolean aDown,bDown;
@@ -311,7 +364,7 @@ public class MainActivity extends Activity {
         volatile String hint="Двигайся, исследуй и ищи светящиеся осколки";
         float px=0,py=0,pz=6,vy=0,yaw=0,camYaw=0.35f,camPitch=.30f;
         float speed=7.2f, time=0, bTime=0, dashTime=0, glideTime=0, cutscene=7.5f, punchTime=0, stompTime=0;
-        int jumps=0, echoes=0, selectedSkin=0;
+        int jumps=0, echoes=0, selectedSkin=0, questMask=0;\n        boolean questDone=false;\n        int toyTexture=0;\n        final Mesh[] toyCubes=new Mesh[16], toyRings=new Mesh[16];
         float flightEnergy=3.0f;
         volatile int requestedSkin=-1;
         boolean[] friendsSaved=new boolean[3];
@@ -332,20 +385,23 @@ public class MainActivity extends Activity {
         final float[][] particles=new float[100][5];
         int particleCursor=0;
         GameRenderer(Context c){context=c;prefs=c.getSharedPreferences("adventure_save",MODE_PRIVATE);
-            currentLevel=Math.max(0,Math.min(19,prefs.getInt("level",0))); coins=prefs.getInt("coins",0); rescued=prefs.getInt("rescued",0); stickers=prefs.getInt("stickers",0); easterEggs=prefs.getInt("easterEggs",0); skin=prefs.getInt("skin",0);
+            currentLevel=Math.max(0,Math.min(19,prefs.getInt("level",0))); coins=prefs.getInt("coins",0); rescued=prefs.getInt("rescued",0); stickers=prefs.getInt("stickers",0); easterEggs=prefs.getInt("easterEggs",0); skin=prefs.getInt("skin",0); questMask=prefs.getInt("questMask",0);
         }
         String getMapName(){return NAMES[currentLevel];}
         int getCoins(){return coins;}
         int getRescued(){return rescued;}
         int getStickers(){return stickers;}
         String getHint(){return hint;}
-        String[] storyText(){return new String[]{"Глава "+(currentLevel+1)+": "+NAMES[currentLevel],INTRO[currentLevel],
-                "Собери монеты и три эхо-осколка, помоги медвежатам и найди портал к следующему миру."};}
+        String[] storyText(){
+            return new String[]{"Глава "+(currentLevel+1)+": "+NAMES[currentLevel],
+                INTRO[currentLevel]+"\\n\\nВстреча: "+NPC[currentLevel]+".\\n\\n"+QUEST_TITLE[currentLevel]+": "+QUEST_TEXT[currentLevel],
+                "Связь с общей историей: "+STORY_LINK[currentLevel]+"\\n\\nСвободная активность (не относится к сюжету): "+TOY_NAMES[currentLevel]+". "+TOY_HINT[currentLevel]+"\\n\\nНайди три эхо-фрагмента и активируй механизм главы, затем портал откроется."};
+        }
         void setMove(float x,float y){moveX=x;moveY=y;}
         void look(float dx,float dy){camYaw+=dx*cameraSensitivity;camPitch=Math.max(.12f,Math.min(.62f,camPitch+dy*cameraSensitivity));}
         void selectLevel(int delta){requestedLevel=(currentLevel+delta+20)%20;}
         void nextSkin(){skin=(skin+1)%24;requestedSkin=skin;prefs.edit().putInt("skin",skin).apply();}
-        void startCutscene(){cutscene=6.5f;}
+        void startCutscene(){cutscene=8.0f;}
         void resetPlayer(){if(world!=null){px=world.spawnX;py=world.spawnY;pz=world.spawnZ;vy=0;onGround=true;jumps=0;stomped=false;bTime=0;}}
         void button(String key,boolean down){
             if("A".equals(key)){
@@ -376,7 +432,42 @@ public class MainActivity extends Activity {
         void performLongJump(){vy=7.1f;dashTime=.65f;onGround=false;jumps=Math.max(1,jumps);hint="Длинный прыжок";}
         void performAirDash(){dashTime=.58f;vy=Math.max(vy,1.8f);hint="Воздушный рывок";burst(0xFF9CEBFF);}
         void burst(int color){for(int i=0;i<18;i++){float a=(float)(Math.random()*Math.PI*2);particles[particleCursor++%particles.length]=new float[]{px,py+1,pz,(float)Math.cos(a)*2,(float)Math.sin(a)*2};}}
-        void save(){prefs.edit().putInt("level",currentLevel).putInt("coins",coins).putInt("rescued",rescued).putInt("stickers",stickers).putInt("easterEggs",easterEggs).putInt("skin",skin).apply();}
+        void save(){prefs.edit().putInt("level",currentLevel).putInt("coins",coins).putInt("rescued",rescued).putInt("stickers",stickers).putInt("easterEggs",easterEggs).putInt("skin",skin).putInt("questMask",questMask).apply();}
+        boolean nearPoint(float x,float z,float radius){float dx=px-x,dz=pz-z;return dx*dx+dz*dz<=radius*radius;}
+        boolean activateQuestConsole(){
+            if(!nearPoint(QUEST_X[currentLevel],QUEST_Z[currentLevel],4.6f))return false;
+            if(questDone){hint="Механизм главы уже восстановлен. Ищи три эхо-фрагмента.";return true;}
+            questDone=true;questMask|=(1<<currentLevel);
+            coins+=2;hint="Задача выполнена: "+QUEST_TITLE[currentLevel]+" · +2 монеты";
+            burst(0xFF9DEBFF);save();return true;
+        }
+        boolean activateToy(){
+            if(!nearPoint(TOY_X[currentLevel],TOY_Z[currentLevel],5.0f))return false;
+            switch(currentLevel){
+                case 0: vy=15.5f;onGround=false;jumps=0;break;
+                case 1: vy=8.5f;flightEnergy=3.0f;dashTime=.7f;onGround=false;break;
+                case 2: coins+=2;camYaw+=1.2f;burst(0xFFFFD98A);break;
+                case 3: dashTime=1.8f;pz-=2.0f;break;
+                case 4: vy=7.5f;flightEnergy=3.0f;onGround=false;burst(0xFFBDEBFF);break;
+                case 5: vy=14.0f;onGround=false;break;
+                case 6: pz-=9.0f;py+=2.0f;vy=3.5f;dashTime=1.1f;onGround=false;break;
+                case 7: vy=11.0f;coins++;onGround=false;break;
+                case 8: vy=6.8f;flightEnergy=3.0f;onGround=false;break;
+                case 9: pz-=6.0f;dashTime=2.0f;break;
+                case 10: coins+=3;burst(0xFFFFD98A);break;
+                case 11: vy=12.8f;onGround=false;jumps=0;break;
+                case 12: camYaw+=.85f;flightEnergy=3.0f;burst(0xFFBDEBFF);break;
+                case 13: dashTime=2.2f;yaw+=2.0f;break;
+                case 14: vy=7.8f;flightEnergy=3.0f;onGround=false;break;
+                case 15: stickers++;burst(0xFFFFD98A);break;
+                case 16: dashTime=1.7f;flightEnergy=3.0f;onGround=false;break;
+                case 17: coins+=2;burst(0xFFFFD98A);break;
+                case 18: flightEnergy=3.0f;vy=5.0f;onGround=false;burst(0xFFBDEBFF);break;
+                default: vy=10.5f;dashTime=.9f;onGround=false;break;
+            }
+            hint="Свободная активность: "+TOY_NAMES[currentLevel]+". "+TOY_HINT[currentLevel];
+            save();return true;
+        }
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config){
             GLES20.glClearColor(.50f,.76f,.91f,1);GLES20.glEnable(GLES20.GL_DEPTH_TEST);GLES20.glDisable(GLES20.GL_CULL_FACE);
             program=makeProgram();
