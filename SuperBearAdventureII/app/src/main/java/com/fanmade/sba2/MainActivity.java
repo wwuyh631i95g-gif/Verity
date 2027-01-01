@@ -348,6 +348,12 @@ public class MainActivity extends Activity {
         };
         static final String[] TOY_NAMES={"Пружинный батут","Ветряная карусель","Медвежья карусель","Игрушечный поезд","Фонтан пузырей","Качели-балансир","Воздушная зип-линия","Пинбольный стол","Воздушный шар","Водная горка","Мини-гольф","Пружинный лабиринт","Музыкальный сад","Гигантский волчок","Запуск воздушных змеев","Фотобудка","Полёт через кольца","Мини-боулинг","Звёздный проектор","Баланс-маршрут"};
         static final String[] TOY_HINT={"Прыгни на полотно — оно подбросит тебя высоко.","Встань в центр потока — вентилятор зарядит планирование.","Прокатись по кругу и собери бонусные монеты.","Запусти игрушечный экспресс и получи ускорение.","Фонтан пузырей поднимет тебя и восстановит энергию полёта.","Наступи на край балансира — он отправит тебя в прыжок.","Используй трос, чтобы быстро пересечь площадку.","Отбей шар на столе и получи монетный бонус.","Воздушный шар мягко поднимет тебя над площадкой.","Скользни по горке и набери скорость.","Забей воображаемый лунный шар и получи три монеты.","Пружинные столбики устроят серию высоких подскоков.","Ударь по музыкальным барабанам и запусти световой всплеск.","Закрути волчок и получи короткое ускорение.","Поймай поток воздушного змея и восполни энергию.","Сделай памятный снимок — откроется дополнительная наклейка.","Пролетай через кольца и получи воздушный рывок.","Сбей кегли и получи монетный бонус.","Проектор устроит звёздный салют и восстановит энергию.","Пройди баланс-маршрут — он даст прыжковый импульс."};
+        static final float[][] SKY_COLORS={
+            {.54f,.79f,.91f},{.65f,.78f,.91f},{.83f,.68f,.48f},{.32f,.53f,.45f},{.29f,.34f,.41f},
+            {.22f,.60f,.70f},{.37f,.29f,.28f},{.42f,.59f,.83f},{.61f,.78f,.78f},{.33f,.51f,.62f},
+            {.53f,.69f,.78f},{.31f,.48f,.39f},{.25f,.44f,.56f},{.57f,.72f,.85f},{.13f,.15f,.31f},
+            {.42f,.56f,.67f},{.20f,.24f,.33f},{.68f,.56f,.30f},{.16f,.19f,.36f},{.20f,.23f,.35f}
+        };
         static final String[] MEMORY_NAMES={
             "Старый листок с эмблемой долины","Снежный колокольчик из прежнего пути","Песочные часы первого перехода",
             "Корневой жетон лесного поселения","Шахтёрская лампа старой дороги","Коралловая закладка архива",
@@ -553,7 +559,7 @@ public class MainActivity extends Activity {
             drawScene();
         }
         void loadWorld(int index){
-            currentLevel=(index+20)%20;collected.clear();stickerCollected.clear();easterEggFound=false;echoes=0;flightEnergy=3.0f;stomped=false;friendsSaved=new boolean[3];cutscene=7.5f;
+            currentLevel=(index+20)%20;GLES20.glClearColor(SKY_COLORS[currentLevel][0],SKY_COLORS[currentLevel][1],SKY_COLORS[currentLevel][2],1.0f);collected.clear();stickerCollected.clear();easterEggFound=false;echoes=0;flightEnergy=3.0f;stomped=false;friendsSaved=new boolean[3];cutscene=7.5f;
             easterEggFound=(easterEggMask&(1<<currentLevel))!=0;
             questDone=(questMask&(1<<currentLevel))!=0;
             questStage=questDone?3:Math.max(0,Math.min(2,prefs.getInt("questStage_"+currentLevel,0)));
@@ -720,6 +726,7 @@ public class MainActivity extends Activity {
             drawBear();
             drawGuide();
             drawParticles();
+            drawWeather();
         }
         float[] identity(){Matrix.setIdentityM(model,0);return model;}
         void draw(Mesh mesh,float[] transform,int[] pages){
@@ -754,6 +761,27 @@ public class MainActivity extends Activity {
             part(sphereBrown,px-.25f,py+.12f+bob,pz+.03f,.23f,.16f,.30f,run,yaw,0,skinId);
             part(sphereBrown,px+.25f,py+.12f+bob,pz+.03f,.23f,.16f,.30f,-run,yaw,0,skinId);
             if(!onGround&&aDown&&bDown){part(sphereBlue,px-.7f,py+1.3f,pz+.3f,.50f,.07f,.25f,0,yaw,25,whiteTex);part(sphereBlue,px+.7f,py+1.3f,pz+.3f,.50f,.07f,.25f,0,yaw,-25,whiteTex);}
+        }
+        void drawWeather(){
+            for(int i=0;i<22;i++){
+                float phase=i*2.399f+time*(.22f+(currentLevel%4)*.06f);
+                float radius=5.0f+(i%5)*1.45f;
+                float drift=(i*1.73f+time*(.35f+(i%3)*.08f))%7.5f;
+                float x=px+(float)Math.cos(phase)*radius;
+                float z=pz+(float)Math.sin(phase)*radius;
+                float y=.35f+drift;
+                Mesh mote=(currentLevel==1||currentLevel==5||currentLevel==10||currentLevel==13)?sphereBlue:
+                    (currentLevel==0||currentLevel==3||currentLevel==8||currentLevel==11)?sphereGreen:
+                    (currentLevel==6||currentLevel==9||currentLevel==15||currentLevel==17)?sphereGold:sphereCream;
+                float size=(currentLevel%3==0)?.10f:.075f;
+                if(currentLevel==9||currentLevel==16||currentLevel==18||currentLevel==19){
+                    part(ringMesh,x,y,z,size*2.8f,size*2.8f,.035f,90,time*28+i*14,0,vfxTexture==0?whiteTex:vfxTexture);
+                }else if(currentLevel==1||currentLevel==5||currentLevel==10){
+                    part(mote,x,y,z,size,size*1.35f,size,0,time*18+i*24,0,whiteTex);
+                }else{
+                    part(mote,x,y,z,size*1.1f,size,size*1.1f,0,time*22+i*17,0,whiteTex);
+                }
+            }
         }
         void drawMemoryRelic(float x,float z){
             int glow=vfxTexture==0?whiteTex:vfxTexture;
