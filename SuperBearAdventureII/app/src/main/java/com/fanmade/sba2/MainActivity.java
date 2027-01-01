@@ -751,6 +751,80 @@ public class MainActivity extends Activity {
             part(sphereBrown,px+.25f,py+.12f+bob,pz+.03f,.23f,.16f,.30f,-run,yaw,0,skinId);
             if(!onGround&&aDown&&bDown){part(sphereBlue,px-.7f,py+1.3f,pz+.3f,.50f,.07f,.25f,0,yaw,25,whiteTex);part(sphereBlue,px+.7f,py+1.3f,pz+.3f,.50f,.07f,.25f,0,yaw,-25,whiteTex);}
         }
+        void drawMemoryRelic(float x,float z){
+            int glow=vfxTexture==0?whiteTex:vfxTexture;
+            part(cubeMesh,x,.16f,z,2.8f,.32f,2.8f,0,0,0,whiteTex);
+            part(ringMesh,x,.55f,z,1.35f,1.35f,.22f,90,time*24,0,glow);
+            switch(currentLevel){
+                case 0:
+                    part(sphereGreen,x,.95f+ (float)Math.sin(time*2)*.12f,z,.52f,.72f,.52f,0,time*18,0,whiteTex);
+                    for(int i=0;i<4;i++)part(cubeMesh,x-1.0f+i*.67f,1.55f,z,.12f,.8f,.12f,0,0,0,whiteTex);break;
+                case 1:
+                    part(sphereBlue,x,1.15f,z,.36f,.55f,.36f,0,0,0,whiteTex);
+                    for(int i=0;i<6;i++)part(cubeMesh,x+(float)Math.cos(i*Math.PI/3)*.95f,1.15f,z+(float)Math.sin(i*Math.PI/3)*.95f,.48f,.12f,.12f,0,i*60,0,whiteTex);break;
+                case 2:
+                    part(ringMesh,x,1.2f,z,.95f,.95f,.18f,90,-time*42,0,glow);
+                    part(sphereGold,x,1.2f,z,.28f,.42f,.28f,0,time*30,0,whiteTex);break;
+                case 3:
+                    part(cubeMesh,x,1.0f,z,.32f,1.5f,.32f,0,0,0,whiteTex);
+                    part(sphereGreen,x,1.85f,z,.72f,.42f,.72f,0,time*10,0,whiteTex);
+                    part(sphereGreen,x-.55f,1.35f,z,.32f,.32f,.32f,0,0,0,whiteTex);break;
+                case 4:
+                    part(cubeMesh,x,1.0f,z,1.7f,.45f,.9f,0,0,0,whiteTex);
+                    for(int i=-1;i<=1;i++)part(sphereBlack,x+i*.55f,.58f,z-.55f,.24f,.24f,.24f,0,0,0,whiteTex);
+                    part(sphereGold,x,1.55f,z,.34f,.34f,.34f,0,time*20,0,whiteTex);break;
+                case 5:
+                    for(int i=0;i<5;i++)part(sphereBlue,x+(float)Math.cos(i*Math.PI*2/5)*.8f,1.1f,z+(float)Math.sin(i*Math.PI*2/5)*.8f,.28f,.28f,.28f,0,time*22,0,whiteTex);
+                    part(sphereGold,x,1.2f,z,.28f,.28f,.28f,0,time*30,0,whiteTex);break;
+                case 6:
+                    part(sphereGold,x,1.0f,z,.45f,.65f,.45f,0,time*18,0,whiteTex);
+                    part(sphereBrown,x,.48f,z,.62f,.35f,.62f,0,0,0,whiteTex);
+                    part(ringMesh,x,1.75f,z,.75f,.75f,.16f,90,time*40,0,glow);break;
+                case 7:
+                    part(cubeMesh,x,1.0f,z,1.8f,.35f,1.8f,0,0,0,whiteTex);
+                    part(sphereBlue,x,1.65f,z,.42f,.5f,.42f,0,0,0,whiteTex);
+                    part(ringMesh,x,2.25f,z,1.0f,1.0f,.16f,90,time*30,0,glow);break;
+                case 8:
+                    part(sphereGreen,x,.98f,z,.4f,.55f,.4f,0,0,0,whiteTex);
+                    for(int i=0;i<5;i++)part(sphereGold,x+(float)Math.cos(i*Math.PI*2/5)*.9f,1.25f,z+(float)Math.sin(i*Math.PI*2/5)*.9f,.28f,.5f,.22f,0,i*72,0,whiteTex);break;
+                case 9:
+                    part(cubeMesh,x,1.1f,z,.35f,1.6f,.35f,0,0,0,whiteTex);
+                    for(int i=0;i<8;i++)part(cubeMesh,x+(float)Math.cos(i*Math.PI/4)*.85f,1.1f,z+(float)Math.sin(i*Math.PI/4)*.85f,.55f,.18f,.18f,0,i*45,0,whiteTex);break;
+                case 10:
+                    part(ringMesh,x,1.0f,z,1.15f,1.15f,.20f,90,time*38,0,glow);
+                    part(sphereBlue,x,1.0f,z,.20f,.30f,.20f,0,0,0,whiteTex);break;
+                case 11:
+                    part(cubeMesh,x,.75f,z,.25f,1.2f,.25f,0,0,0,whiteTex);
+                    part(sphereGreen,x,1.55f,z,.9f,.4f,.9f,0,0,0,whiteTex);break;
+                case 12:
+                    part(cubeMesh,x,.95f,z,1.6f,.45f,.7f,0,0,0,whiteTex);
+                    part(cubeMesh,x,1.65f,z,.2f,1.2f,.2f,0,0,0,whiteTex);
+                    part(ringMesh,x,1.9f,z,.7f,.7f,.14f,90,time*28,0,glow);break;
+                case 13:
+                    part(sphereBlue,x,1.25f,z,.36f,.7f,.36f,0,0,0,whiteTex);
+                    for(int i=0;i<4;i++)part(sphereBlue,x+(float)Math.cos(i*Math.PI/2)*.8f,1.0f,z+(float)Math.sin(i*Math.PI/2)*.8f,.28f,.5f,.28f,0,0,0,whiteTex);break;
+                case 14:
+                    part(sphereGold,x,1.2f,z,.45f,.45f,.45f,0,time*20,0,whiteTex);
+                    for(int i=0;i<8;i++)part(cubeMesh,x+(float)Math.cos(i*Math.PI/4)*1.0f,1.2f,z+(float)Math.sin(i*Math.PI/4)*1.0f,.18f,.18f,.18f,0,0,0,whiteTex);break;
+                case 15:
+                    part(cubeMesh,x,1.0f,z,1.8f,1.8f,.3f,0,0,0,whiteTex);
+                    part(cubeMesh,x,2.0f,z,1.8f,.25f,.3f,0,0,0,whiteTex);
+                    part(sphereGold,x,1.4f,z-.4f,.25f,.25f,.25f,0,0,0,whiteTex);break;
+                case 16:
+                    for(int i=0;i<3;i++)part(ringMesh,x,1.0f+i*.42f,z,.7f+i*.2f,.7f+i*.2f,.16f,90,time*(24+i*12),0,glow);break;
+                case 17:
+                    part(sphereGold,x,1.15f,z,.65f,.52f,.65f,0,0,0,whiteTex);
+                    for(int i=0;i<6;i++)part(cubeMesh,x+(float)Math.cos(i*Math.PI/3)*.7f,1.0f,z+(float)Math.sin(i*Math.PI/3)*.7f,.3f,.3f,.3f,0,0,0,whiteTex);break;
+                case 18:
+                    part(cubeMesh,x,.8f,z,.3f,1.3f,.3f,0,0,0,whiteTex);
+                    part(ringMesh,x,1.9f,z,1.0f,1.0f,.18f,90,time*20,0,glow);
+                    part(sphereGold,x,2.3f,z,.2f,.35f,.2f,0,0,0,whiteTex);break;
+                default:
+                    part(ringMesh,x,1.0f,z,1.1f,1.1f,.2f,90,time*42,0,glow);
+                    part(sphereGold,x,1.15f,z,.55f,.65f,.55f,0,time*25,0,whiteTex);
+                    part(sphereBlue,x,1.85f,z,.28f,.35f,.28f,0,0,0,whiteTex);break;
+            }
+        }
         void drawCollectibles(){
             if(world==null)return;
             for(int i=0;i<world.coins.length;i++)if(!collected.contains(i)){
@@ -764,10 +838,7 @@ public class MainActivity extends Activity {
                 part(sphereGold,sx[i],1.2f+bob,sz[i]-.16f,.12f,.12f,.06f,0,0,0,whiteTex);
             }
             float secretX=(currentLevel%2==0)?55f:-55f;
-            if(!easterEggFound){
-                part(sphereGold,secretX,.85f,50f,.35f,.48f,.35f,0,time*35,0,whiteTex);
-                part(sphereBrown,secretX,.42f,50f,.48f,.25f,.48f,0,0,0,whiteTex);
-            }
+            if(!easterEggFound)drawMemoryRelic(secretX,50f);
             for(int i=0;i<3;i++)if(i>=echoes){
                 float x=ECHO_X[i],z=ECHO_Z[i];float bob=(float)Math.sin(time*2+i)*.15f;
                 part(ringMesh,x,1.0f,z,.9f,.9f,.18f,90,time*28,0,whiteTex);
