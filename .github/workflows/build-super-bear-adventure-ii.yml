@@ -1,0 +1,85 @@
+name: Build standalone Bear Adventure II
+
+on:
+  push:
+    branches: [ sba2-reboot ]
+    paths:
+      - "SuperBearAdventureII/**"
+      - ".github/workflows/build-super-bear-adventure-ii.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Set up Python asset tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pillow numpy
+      - name: Generate the complete game resource pack
+        working-directory: SuperBearAdventureII
+        run: |
+          python tools/generate_pack.py
+          du -sh app/src/main/assets
+          test "$(du -sb app/src/main/assets | cut -f1)" -ge "$((420 * 1024 * 1024))"
+      - name: Verify generated world and material files
+        working-directory: SuperBearAdventureII
+        run: |
+          python - <<'PY'
+          import json, pathlib, struct
+          root=pathlib.Path("app/src/main/assets")
+          m=json.loads((root/"content_manifest.json").read_text())
+          assert len(m["worlds"]) == 20
+          for w in m["worlds"]:
+              p=root/"worlds"/w["id"]/"world.wld"
+              with p.open("rb") as f:
+                  magic,vertices=struct.unpack("<II",f.read(8))
+              assert magic==0x53425732 and vertices>60000
+              for page in w["pages"]: assert (p.parent/page).is_file()
+          print("20 worlds, meshes and material atlases verified")
+          PY
+      - name: Check Java source
+        run: |
+          test -s SuperBearAdventureII/app/src/main/java/com/fanmade/sba2/MainActivity.java
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build APK
+        working-directory: SuperBearAdventureII
+        run: |
+          gradle --no-daemon clean assembleDebug
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep "package: name='com.fanmade.sba2' versionCode='1' versionName='1.0.0'"
+          ls -lh "$APK"
+          sha256sum "$APK"
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bear-Adventure-II-1.0.0-Android-APK
+          path: SuperBearAdventureII/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish direct-download APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="bear-adventure-ii-1.0.0-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" SuperBearAdventureII/app/build/outputs/apk/debug/app-debug.apk             --repo "$GITHUB_REPOSITORY"             --title "Bear Adventure II 1.0.0 — standalone build"             --notes "Fresh standalone Android game project. 20 generated 3D worlds, mobile A/B controls, movement set, collectibles, portals, music and local progress. Experimental fan-made release."

@@ -1,0 +1,608 @@
+package com.fanmade.sba2;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.AssetFileDescriptor;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.media.MediaPlayer;
+import android.opengl.GLES20;
+import android.opengl.GLSurfaceView;
+import android.opengl.GLUtils;
+import android.opengl.Matrix;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
+
+public class MainActivity extends Activity {
+    private GameSurface surface;
+    private GameRenderer game;
+    private TextView mapLabel, coinLabel, hintLabel;
+    private Handler handler = new Handler(Looper.getMainLooper());
+    private MediaPlayer music;
+    private int musicTrack = -1;
+    private SharedPreferences prefs;
+    private final Runnable hudUpdater = new Runnable() {
+        @Override public void run() {
+            if (game != null) {
+                mapLabel.setText(game.getMapName());
+                coinLabel.setText("✦ " + game.getCoins() + "   ◈ " + game.getRescued() + "/20");
+                hintLabel.setText(game.getHint());
+            }
+            handler.postDelayed(this, 250);
+        }
+    };
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
+                View.SYSTEM_UI_FLAG_FULLSCREEN |
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        prefs = getSharedPreferences("adventure_save", MODE_PRIVATE);
+        buildScreen();
+        handler.post(hudUpdater);
+    }
+
+    private void buildScreen() {
+        FrameLayout root = new FrameLayout(this);
+        surface = new GameSurface(this);
+        game = surface.renderer;
+        root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setPadding(dp(9), dp(6), dp(9), dp(6));
+        top.setBackground(background(0xB914202B, 0x66FFFFFF, 14));
+        FrameLayout.LayoutParams topLp = new FrameLayout.LayoutParams(-2, dp(48), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        topLp.topMargin = dp(7);
+        root.addView(top, topLp);
+
+        Button back = makeButton("‹", 44);
+        Button next = makeButton("›", 44);
+        mapLabel = makeLabel("Зелёная долина");
+        coinLabel = makeLabel("✦ 0   ◈ 0/20");
+        Button story = makeButton("ИСТОРИЯ", 94);
+        Button skin = makeButton("СКИН", 64);
+        Button settings = makeButton("НАСТРОЙКИ", 106);
+        top.addView(back); top.addView(next);
+        top.addView(mapLabel, new LinearLayout.LayoutParams(dp(160), -2));
+        top.addView(coinLabel, new LinearLayout.LayoutParams(dp(118), -2));
+        top.addView(story); top.addView(skin); top.addView(settings);
+
+        back.setOnClickListener(v -> game.selectLevel(-1));
+        next.setOnClickListener(v -> game.selectLevel(1));
+        story.setOnClickListener(v -> showStory());
+        skin.setOnClickListener(v -> {
+            game.nextSkin();
+            Toast.makeText(this, "Костюм изменён", Toast.LENGTH_SHORT).show();
+        });
+        settings.setOnClickListener(v -> showSettings());
+
+        JoyPad joy = new JoyPad(this);
+        FrameLayout.LayoutParams joyLp = new FrameLayout.LayoutParams(dp(142), dp(142), Gravity.LEFT | Gravity.BOTTOM);
+        joyLp.leftMargin = dp(18); joyLp.bottomMargin = dp(18);
+        root.addView(joy, joyLp);
+        joy.setListener((x, y) -> game.setMove(x, y));
+
+        LinearLayout action = new LinearLayout(this);
+        action.setGravity(Gravity.CENTER);
+        action.setOrientation(LinearLayout.HORIZONTAL);
+        FrameLayout.LayoutParams actionLp = new FrameLayout.LayoutParams(-2, dp(100), Gravity.RIGHT | Gravity.BOTTOM);
+        actionLp.rightMargin = dp(20); actionLp.bottomMargin = dp(18);
+        root.addView(action, actionLp);
+        Button a = makeRound("A", 82, 0xFFE6A53B);
+        Button b = makeRound("B", 76, 0xFF2C9B89);
+        action.addView(a); action.addView(b);
+        bindHold(a, "A"); bindHold(b, "B");
+
+        hintLabel = makeLabel("Стик · обзор · A прыжок · B действие");
+        FrameLayout.LayoutParams hintLp = new FrameLayout.LayoutParams(-2, dp(34), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        hintLp.bottomMargin = dp(8);
+        root.addView(hintLabel, hintLp);
+
+        surface.setOnTouchListener(new View.OnTouchListener() {
+            float px, py;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                if (e.getPointerCount() > 1) return true;
+                if (e.getAction() == MotionEvent.ACTION_DOWN) { px=e.getX(); py=e.getY(); return true; }
+                if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                    float dx=e.getX()-px, dy=e.getY()-py; px=e.getX(); py=e.getY();
+                    if (Math.abs(dx)+Math.abs(dy)>1.5f) game.look(dx,dy);
+                    return true;
+                }
+                return true;
+            }
+        });
+        setContentView(root);
+    }
+
+    private void bindHold(Button button, String key) {
+        button.setOnTouchListener((v, e) -> {
+            if (e.getAction() == MotionEvent.ACTION_DOWN) { game.button(key, true); button.setScaleX(.92f); button.setScaleY(.92f); return true; }
+            if (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL) {
+                game.button(key, false); button.setScaleX(1f); button.setScaleY(1f); return true;
+            }
+            return true;
+        });
+    }
+
+    private void showStory() {
+        final String[] chapters = game.storyText();
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(chapters[0])
+                .setMessage(chapters[1] + "\n\n" + chapters[2])
+                .setPositiveButton("ПРОДОЛЖИТЬ", (d,w) -> game.startCutscene())
+                .setNegativeButton("ЗАКРЫТЬ", null)
+                .show();
+    }
+
+    private void showSettings() {
+        String[] options = {"Качество: " + (game.highQuality ? "высокое" : "обычное"),
+                "Чувствительность камеры", "Сбросить позицию", "Музыка: " + (music == null ? "выключена" : "включена")};
+        new android.app.AlertDialog.Builder(this).setTitle("Настройки приключения")
+                .setItems(options, (d, which) -> {
+                    if (which == 0) { game.highQuality = !game.highQuality; Toast.makeText(this, "Настройки графики обновлены", Toast.LENGTH_SHORT).show(); }
+                    else if (which == 1) { game.cameraSensitivity = game.cameraSensitivity > .006f ? .004f : .009f; }
+                    else if (which == 2) game.resetPlayer();
+                    else toggleMusic();
+                }).setNegativeButton("ГОТОВО", null).show();
+    }
+
+    private void toggleMusic() {
+        if (music != null && music.isPlaying()) { music.pause(); return; }
+        playTrack(game.currentLevel);
+    }
+
+    void playTrack(int index) {
+        if (musicTrack == index && music != null && music.isPlaying()) return;
+        musicTrack = index;
+        handler.post(() -> {
+            try {
+                if (music != null) { music.stop(); music.release(); music=null; }
+                AssetFileDescriptor afd = getAssets().openFd(String.format(Locale.US, "music/track_%02d.wav", index % 20));
+                music = new MediaPlayer();
+                music.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+                afd.close();
+                music.setLooping(true);
+                music.setVolume(.45f,.45f);
+                music.prepare();
+                music.start();
+            } catch (Exception ignored) { music = null; }
+        });
+    }
+
+    private Button makeButton(String text, int widthDp) {
+        Button b = new Button(this); b.setText(text); b.setTextColor(Color.WHITE);
+        b.setTextSize(10); b.setAllCaps(false); b.setPadding(dp(3),0,dp(3),0);
+        b.setBackground(background(0xE6294857,0x88FFFFFF,12));
+        b.setMinWidth(0); b.setMinimumWidth(dp(widthDp)); b.setMinimumHeight(dp(34));
+        return b;
+    }
+    private Button makeRound(String text, int size, int color) {
+        Button b = new Button(this); b.setText(text); b.setTextColor(Color.WHITE); b.setTextSize(21);
+        b.setPadding(0,0,0,0); b.setMinWidth(0); b.setMinimumWidth(dp(size)); b.setMinimumHeight(dp(size));
+        GradientDrawable gd = new GradientDrawable(); gd.setColor(color); gd.setShape(GradientDrawable.OVAL);
+        gd.setStroke(dp(2),0xEEFFFFFF); b.setBackground(gd); return b;
+    }
+    private TextView makeLabel(String text) {
+        TextView t = new TextView(this); t.setText(text); t.setTextColor(Color.WHITE);
+        t.setTextSize(11); t.setGravity(Gravity.CENTER); t.setPadding(dp(7),dp(6),dp(7),dp(6));
+        t.setBackground(background(0xB914202B,0x55FFFFFF,10)); return t;
+    }
+    private GradientDrawable background(int color,int stroke,int radius) {
+        GradientDrawable d = new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); d.setStroke(dp(1),stroke); return d;
+    }
+    private int dp(float v) { return (int)(v*getResources().getDisplayMetrics().density+.5f); }
+
+    @Override protected void onResume() { super.onResume(); if(surface!=null) surface.onResume(); }
+    @Override protected void onPause() {
+        if(game!=null) game.save();
+        if(surface!=null) surface.onPause();
+        if(music!=null) { try { music.pause(); } catch(Exception ignored){} }
+        super.onPause();
+    }
+    @Override protected void onDestroy() {
+        handler.removeCallbacks(hudUpdater);
+        if(music!=null) { music.release(); music=null; }
+        super.onDestroy();
+    }
+
+    interface MoveListener { void move(float x,float y); }
+    static class JoyPad extends View {
+        Paint p=new Paint(3); float cx,cy,r,knobX,knobY; MoveListener listener;
+        JoyPad(Context c){ super(c); setLayerType(View.LAYER_TYPE_SOFTWARE,null); }
+        void setListener(MoveListener l){listener=l;}
+        @Override protected void onDraw(Canvas c){
+            super.onDraw(c); cx=getWidth()/2f; cy=getHeight()/2f; r=Math.min(cx,cy)*.88f;
+            p.setColor(0x7710212B); c.drawCircle(cx,cy,r,p);
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(3); p.setColor(0xAAFFFFFF); c.drawCircle(cx,cy,r,p); p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFFE6C35E); c.drawCircle(knobX==0?cx:knobX,knobY==0?cy:knobY,r*.37f,p);
+            p.setColor(0xAAFFFFFF); p.setStyle(Paint.Style.STROKE); c.drawCircle(knobX==0?cx:knobX,knobY==0?cy:knobY,r*.37f,p); p.setStyle(Paint.Style.FILL);
+        }
+        @Override public boolean onTouchEvent(MotionEvent e){
+            float x=e.getX()-getWidth()/2f, y=e.getY()-getHeight()/2f, max=Math.min(getWidth(),getHeight())*.40f;
+            float len=(float)Math.sqrt(x*x+y*y); if(len>max){x*=max/len;y*=max/len;}
+            if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){x=0;y=0;}
+            knobX=getWidth()/2f+x; knobY=getHeight()/2f+y;
+            if(listener!=null) listener.move(x/max,-y/max);
+            invalidate(); return true;
+        }
+    }
+
+    static class GameSurface extends GLSurfaceView {
+        final GameRenderer renderer;
+        GameSurface(Context c){ super(c); setEGLContextClientVersion(2); setPreserveEGLContextOnPause(true); renderer=new GameRenderer(c); setRenderer(renderer); setRenderMode(RENDERMODE_CONTINUOUSLY); }
+    }
+
+    static class GameRenderer implements GLSurfaceView.Renderer {
+        static final int PAGE_COUNT=8;
+        static final String[] IDS={"green_meadow","snow_crown","glass_desert","rootbound_city","mole_caverns",
+                "coral_archive","ember_peaks","shattered_sky","cloud_garden","clockwork_harbor",
+                "mirror_lake","mushroom_wood","forgotten_docks","crystal_range","astral_temple",
+                "trial_world","echo_engine","honey_hive","star_observatory","kernel_citadel"};
+        static final String[] NAMES={"Зелёная долина","Снежная корона","Стеклянная пустыня","Город под корнями",
+                "Шахты кротов","Коралловый архив","Пепельные вершины","Осколки неба","Небесный сад","Часовая гавань",
+                "Зеркальное озеро","Грибной лес","Забытые доки","Хрустальный хребет","Астральный храм",
+                "Мир испытаний","Эхо-двигатель","Старый улей","Обсерватория звёзд","Цитадель ядра"};
+        static final String[] INTRO={
+                "После тихого праздника в долине гаснут маяки порталов. Баарен находит на траве светящийся осколок и слышит далёкий зов.",
+                "Снежная корона замерла в бесконечной метели. Нужно вернуть свет семи колоколам и помочь заблудившимся жителям.",
+                "В стеклянных дюнах ветер стирает дороги. Под песком спрятаны старые механизмы, которые помнят первые порталы.",
+                "Город под корнями освещают грибы. Его жители знают легенду о камне, который удерживает воспоминания.",
+                "В шахтах кротов перепутались рельсы и лифты. Следы ведут к закрытой мастерской.",
+                "Под водой затонул архив. Его книги хранят карту всех забытых троп.",
+                "Пепельные вершины просыпаются. Над лавовыми ущельями появились новые воздушные течения.",
+                "Острова в небе разошлись после шторма. Между ними остались только тонкие мосты и старые флаги.",
+                "Небесный сад выращивает светящиеся семена. Они помогут восстановить путь домой.",
+                "В часовой гавани время идёт рывками. Нужно синхронизировать башенные механизмы.",
+                "Зеркальное озеро показывает места, которых нет на карте. Отражения открывают тайные проходы.",
+                "Грибной лес меняет тропы после каждого дождя. Его хранитель оставил подсказки у старых пней.",
+                "В забытых доках лодки всё ещё покачиваются, хотя море давно отступило.",
+                "Хрустальный хребет поёт от ветра. Внутри горы спрятан резонатор.",
+                "Астральный храм соединяет звёздные маршруты. Нужно собрать три сигнала, чтобы открыть испытание.",
+                "Мир испытаний был построен как площадка для проверки новых движений. Теперь его механизмы сами включились и закрыли выход.",
+                "Эхо-двигатель повторяет действия прошлого. Баарен должен пройти путь, не повторяя чужих ошибок.",
+                "Старый улей пуст, но пчелиные фонари продолжают светиться. За троном есть потайной ход.",
+                "Обсерватория показывает маршрут к ядру. Каждая звезда соответствует одному восстановленному миру.",
+                "В цитадели ядра сходятся все порталы. Последний осколок решит судьбу королевства."
+        };
+        final Context context;
+        volatile float moveX, moveY;
+        volatile boolean aDown,bDown;
+        volatile int requestedLevel=-999;
+        volatile int currentLevel=0;
+        volatile int coins=0,rescued=0,skin=0;
+        volatile boolean highQuality=true;
+        volatile float cameraSensitivity=.006f;
+        volatile String hint="Двигайся, исследуй и ищи светящиеся осколки";
+        float px=0,py=0,pz=6,vy=0,yaw=0,camYaw=0.35f,camPitch=.30f;
+        float speed=7.2f, time=0, bTime=0, dashTime=0, glideTime=0, cutscene=7.5f, punchTime=0, stompTime=0;
+        int jumps=0, echoes=0, selectedSkin=0;
+        boolean onGround=true,swimming=false,stomped=false;
+        long lastSave=0;
+        Set<Integer> collected=new HashSet<>();
+        WorldData world;
+        Mesh worldMesh, sphereBrown, sphereCream, sphereBlack, sphereGold, sphereBlue, sphereGreen, ringMesh, cubeMesh;
+        int program, whiteTex, textures[]=new int[PAGE_COUNT], skinTexture;
+        int aPos,aColor,aUv,aMat,uMvp,uPages[],uTime;
+        final float[] projection=new float[16],view=new float[16],vp=new float[16],model=new float[16],mvp=new float[16];
+        long lastNs=0;
+        float lookX=0,lookY=0;
+        final SharedPreferences prefs;
+        final float[][] particles=new float[100][5];
+        int particleCursor=0;
+        GameRenderer(Context c){context=c;prefs=c.getSharedPreferences("adventure_save",MODE_PRIVATE);
+            currentLevel=Math.max(0,Math.min(19,prefs.getInt("level",0))); coins=prefs.getInt("coins",0); rescued=prefs.getInt("rescued",0); skin=prefs.getInt("skin",0);
+        }
+        String getMapName(){return NAMES[currentLevel];}
+        int getCoins(){return coins;}
+        int getRescued(){return rescued;}
+        String getHint(){return hint;}
+        String[] storyText(){return new String[]{"Глава "+(currentLevel+1)+": "+NAMES[currentLevel],INTRO[currentLevel],
+                "Собери монеты и три эхо-осколка, помоги медвежатам и найди портал к следующему миру."};}
+        void setMove(float x,float y){moveX=x;moveY=y;}
+        void look(float dx,float dy){camYaw+=dx*cameraSensitivity;camPitch=Math.max(.12f,Math.min(.62f,camPitch+dy*cameraSensitivity));}
+        void selectLevel(int delta){requestedLevel=(currentLevel+delta+20)%20;}
+        void nextSkin(){skin=(skin+1)%24;prefs.edit().putInt("skin",skin).apply();loadSkinTexture();}
+        void startCutscene(){cutscene=6.5f;}
+        void resetPlayer(){if(world!=null){px=world.spawnX;py=world.spawnY;pz=world.spawnZ;vy=0;}}
+        void button(String key,boolean down){
+            if("A".equals(key)){
+                if(down&&!aDown){
+                    if(bDown){performLongJump();}
+                    else if(onGround){vy=9.4f;jumps=1;onGround=false;hint="Прыжок";}
+                    else if(jumps<2){vy=8.1f;jumps=2;hint="Двойной прыжок";burst(0xFFBDEBFF);}
+                }
+                aDown=down;
+            }else{
+                if(down&&!bDown){
+                    if(aDown){if(onGround)performLongJump();else performAirDash();}
+                    else if(onGround){punchTime=.32f;hint="Удар";}
+                    else {dashTime=.45f;vy=Math.min(vy,-1.7f);hint="Нырок";}
+                }
+                bDown=down;
+                if(!down)bTime=0;
+            }
+        }
+        void performLongJump(){vy=7.1f;dashTime=.65f;onGround=false;jumps=Math.max(1,jumps);hint="Длинный прыжок";}
+        void performAirDash(){dashTime=.58f;vy=Math.max(vy,1.8f);hint="Воздушный рывок";burst(0xFF9CEBFF);}
+        void burst(int color){for(int i=0;i<18;i++){float a=(float)(Math.random()*Math.PI*2);particles[particleCursor++%particles.length]=new float[]{px,py+1,pz,(float)Math.cos(a)*2,(float)Math.sin(a)*2};}}
+        void save(){prefs.edit().putInt("level",currentLevel).putInt("coins",coins).putInt("rescued",rescued).putInt("skin",skin).apply();}
+        @Override public void onSurfaceCreated(GL10 gl,EGLConfig config){
+            GLES20.glClearColor(.50f,.76f,.91f,1);GLES20.glEnable(GLES20.GL_DEPTH_TEST);GLES20.glEnable(GLES20.GL_CULL_FACE);GLES20.glCullFace(GLES20.GL_BACK);
+            program=makeProgram();
+            aPos=GLES20.glGetAttribLocation(program,"aPos");aColor=GLES20.glGetAttribLocation(program,"aColor");aUv=GLES20.glGetAttribLocation(program,"aUv");aMat=GLES20.glGetAttribLocation(program,"aMat");
+            uMvp=GLES20.glGetUniformLocation(program,"uMvp");uTime=GLES20.glGetUniformLocation(program,"uTime");
+            uPages=new int[PAGE_COUNT];for(int i=0;i<PAGE_COUNT;i++)uPages[i]=GLES20.glGetUniformLocation(program,"uTex"+i);
+            whiteTex=createWhiteTexture();
+            sphereBrown=makeSphere(.43f,.25f,.12f);sphereCream=makeSphere(.88f,.72f,.48f);sphereBlack=makeSphere(.04f,.035f,.03f);
+            sphereGold=makeSphere(1f,.72f,.12f);sphereBlue=makeSphere(.22f,.7f,.95f);sphereGreen=makeSphere(.28f,.72f,.27f);
+            ringMesh=makeTorus();cubeMesh=makeCube();
+            loadWorld(currentLevel);loadSkinTexture();
+        }
+        @Override public void onSurfaceChanged(GL10 gl,int width,int height){GLES20.glViewport(0,0,width,height);Matrix.perspectiveM(projection,0,52f,(float)width/Math.max(1,height),.1f,260f);}
+        @Override public void onDrawFrame(GL10 gl){
+            long now=System.nanoTime();float dt=lastNs==0?.016f:Math.min(.04f,(now-lastNs)/1e9f);lastNs=now;time+=dt;
+            if(requestedLevel!=-999){int n=requestedLevel;requestedLevel=-999;loadWorld(n);}
+            update(dt);
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT|GLES20.GL_DEPTH_BUFFER_BIT);
+            drawScene();
+        }
+        void loadWorld(int index){
+            currentLevel=(index+20)%20;collected.clear();echoes=0;stomped=false;cutscene=7.5f;
+            try{
+                DataInputStream in=new DataInputStream(new BufferedInputStream(context.getAssets().open("worlds/"+IDS[currentLevel]+"/world.wld")));
+                int magic=in.readInt();if(magic!=0x53425732)throw new IOException("bad world");
+                int vc=in.readInt();float[] data=new float[vc*9];for(int i=0;i<data.length;i++)data[i]=in.readFloat();
+                worldMesh=new Mesh(data);
+                int pc=in.readInt();world=new WorldData();world.platforms=new float[pc][5];
+                for(int i=0;i<pc;i++)for(int j=0;j<5;j++)world.platforms[i][j]=in.readFloat();
+                int cc=in.readInt();world.coins=new float[cc][3];for(int i=0;i<cc;i++)for(int j=0;j<3;j++)world.coins[i][j]=in.readFloat();
+                world.spawnX=in.readFloat();world.spawnY=in.readFloat();world.spawnZ=in.readFloat();
+                world.portalX=in.readFloat();world.portalY=in.readFloat();world.portalZ=in.readFloat();
+                int wc=in.readInt();world.water=new float[wc][5];for(int i=0;i<wc;i++)for(int j=0;j<5;j++)world.water[i][j]=in.readFloat();
+                in.close();
+            }catch(Exception e){world=fallbackWorld();worldMesh=makeFallbackWorld();}
+            loadPages();resetPlayer();hint="Исследуй "+NAMES[currentLevel]+": найди осколки и портал";
+            save();
+            if(context instanceof MainActivity)((MainActivity)context).playTrack(currentLevel);
+            rescued=Math.max(rescued,Math.min(20,currentLevel));
+        }
+        WorldData fallbackWorld(){
+            WorldData w=new WorldData();w.platforms=new float[][]{{0,0,100,100,0}};w.coins=new float[20][3];
+            for(int i=0;i<20;i++)w.coins[i]=new float[]{(i%5-2)*4,1.1f,-i*2};
+            w.spawnX=0;w.spawnY=0;w.spawnZ=5;w.portalX=0;w.portalY=1;w.portalZ=-30;w.water=new float[0][5];return w;
+        }
+        Mesh makeFallbackWorld(){MeshBuilder b=new MeshBuilder();b.box(0,-.3f,0,100,.5f,100,0,0);return new Mesh(b.array());}
+        void loadPages(){
+            if(textures==null)textures=new int[PAGE_COUNT];
+            if(textures[0]!=0)GLES20.glDeleteTextures(PAGE_COUNT,textures,0);
+            GLES20.glGenTextures(PAGE_COUNT,textures,0);
+            for(int i=0;i<PAGE_COUNT;i++){
+                try{android.graphics.Bitmap bmp=android.graphics.BitmapFactory.decodeStream(context.getAssets().open("worlds/"+IDS[currentLevel]+"/page_"+i+".jpg"));
+                    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,textures[i]);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR);
+                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR);
+                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE);
+                    GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);
+                    GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bmp,0);bmp.recycle();
+                }catch(Exception ex){GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,textures[i]);GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_RGBA,1,1,0,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,ByteBuffer.allocateDirect(4).put(new byte[]{80,120,90,(byte)255}).position(0));}
+            }
+        }
+        void loadSkinTexture(){
+            // Skin pages are switched on demand. The selected page is sampled by the bear's material.
+            try{
+                int[] id=new int[1];GLES20.glGenTextures(1,id,0);skinTexture=id[0];
+                android.graphics.Bitmap bmp=android.graphics.BitmapFactory.decodeStream(context.getAssets().open(String.format(Locale.US,"core/skins/skin_%02d.jpg",skin%24)));
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,skinTexture);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR);GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bmp,0);bmp.recycle();
+            }catch(Exception ignored){skinTexture=whiteTex;}
+        }
+        void update(float dt){
+            if(world==null)return;
+            if(cutscene>0)cutscene=Math.max(0,cutscene-dt);
+            float ix=moveX,iz=moveY;float len=(float)Math.sqrt(ix*ix+iz*iz);if(len>1){ix/=len;iz/=len;}
+            float forwardX=(float)Math.sin(camYaw),forwardZ=-(float)Math.cos(camYaw);
+            float rightX=(float)Math.cos(camYaw),rightZ=(float)Math.sin(camYaw);
+            float dx=(rightX*ix+forwardX*iz),dz=(rightZ*ix+forwardZ*iz);
+            float multiplier=dashTime>0?1.85f:1f;
+            if(cutscene<=0){px+=dx*speed*multiplier*dt;pz+=dz*speed*multiplier*dt;}
+            if(len>.12f)yaw=(float)Math.atan2(dx,dz);
+            swimming=isWater(px,pz);
+            if(swimming){vy=Math.max(vy,-1.4f);if(py<.35f)vy+=5f*dt;if(aDown)vy+=4f*dt;}
+            else if(aDown&&!onGround&&vy<1.6f){vy+=5.2f*dt;glideTime+=dt;}
+            else vy-=23f*dt;
+            if(bDown&&!onGround){bTime+=dt;if(bTime>.27f&&!stomped){stomped=true;vy=-17f;stompTime=.4f;hint="Удар о землю";burst(0xFFFFD18B);}}
+            py+=vy*dt;
+            float floor=groundAt(px,pz,py);
+            if(py<=floor&&vy<=0){py=floor;vy=0;if(!onGround&&stomped){hint="Усиленный отскок";vy=7.8f;stomped=false;stompTime=0;}else{onGround=true;jumps=0;}}
+            else onGround=false;
+            if(dashTime>0)dashTime=Math.max(0,dashTime-dt);
+            if(punchTime>0)punchTime=Math.max(0,punchTime-dt);
+            if(stompTime>0)stompTime=Math.max(0,stompTime-dt);
+            if(py<-16){resetPlayer();hint="Возвращение к последней площадке";}
+            if(world!=null){
+                for(int i=0;i<world.coins.length;i++)if(!collected.contains(i)){
+                    float[] c=world.coins[i];float ax=px-c[0],ay=py+1-c[1],az=pz-c[2];
+                    if(ax*ax+ay*ay+az*az<2.8f){collected.add(i);coins++;hint="Монета найдена";if(coins%8==0)rescued=Math.min(20,rescued+1);save();}
+                }
+                float ax=px-world.portalX,az=pz-world.portalZ;
+                if(ax*ax+az*az<16&&Math.abs(py-world.portalY)<3){hint="Портал рядом · нажми B";if(bDown){selectLevel(1);return;}}
+                else if(cutscene<=0&&len<.1f)hint=swimming?"Плавание · A — всплыть":"Ищи монеты, осколки и портал";
+            }
+            if(aDown&&bDown&&!onGround){glideTime+=dt;vy=Math.max(vy,-.7f);hint="Планирование";}
+            for(float[] p:particles){p[0]+=p[3]*dt;p[1]-=dt*1.6f;p[2]+=p[4]*dt;}
+            if(nowMs()-lastSave>8000){save();lastSave=nowMs();}
+        }
+        long nowMs(){return System.currentTimeMillis();}
+        boolean isWater(float x,float z){if(world==null||world.water==null)return false;for(float[] w:world.water)if(Math.abs(x-w[0])<w[2]*.5f&&Math.abs(z-w[1])<w[3]*.5f)return true;return false;}
+        float groundAt(float x,float z,float currentY){
+            float h=-100;for(float[] p:world.platforms)if(Math.abs(x-p[0])<p[2]*.5f&&Math.abs(z-p[1])<p[3]*.5f&&p[4]<=currentY+.65f)h=Math.max(h,p[4]);
+            return h;
+        }
+        void drawScene(){
+            GLES20.glUseProgram(program);
+            float cx=px-(float)Math.sin(camYaw)*9,cz=pz+(float)Math.cos(camYaw)*9,cy=py+3.0f+camPitch*6;
+            if(cutscene>0){cx=px+Math.sin(time*.25f)*11;cz=pz+Math.cos(time*.25f)*11;cy=py+5.5f;}
+            Matrix.setLookAtM(view,0,cx,cy,cz,px,py+1.0f,pz,0,1,0);Matrix.multiplyMM(vp,0,projection,0,view,0);
+            GLES20.glUniform1f(uTime,time);
+            if(worldMesh!=null)draw(worldMesh,identity(),textures);
+            drawCollectibles();
+            drawPortal();
+            drawEnemies();
+            drawBear();
+            drawParticles();
+        }
+        float[] identity(){Matrix.setIdentityM(model,0);return model;}
+        void draw(Mesh mesh,float[] transform,int[] pages){
+            if(mesh==null||mesh.buffer==null)return;
+            Matrix.multiplyMM(mvp,0,vp,0,transform);GLES20.glUniformMatrix4fv(uMvp,1,false,mvp,0);
+            mesh.buffer.position(0);GLES20.glEnableVertexAttribArray(aPos);GLES20.glVertexAttribPointer(aPos,3,GLES20.GL_FLOAT,false,36,mesh.buffer);
+            mesh.buffer.position(3);GLES20.glEnableVertexAttribArray(aColor);GLES20.glVertexAttribPointer(aColor,3,GLES20.GL_FLOAT,false,36,mesh.buffer);
+            mesh.buffer.position(6);GLES20.glEnableVertexAttribArray(aUv);GLES20.glVertexAttribPointer(aUv,2,GLES20.GL_FLOAT,false,36,mesh.buffer);
+            mesh.buffer.position(8);GLES20.glEnableVertexAttribArray(aMat);GLES20.glVertexAttribPointer(aMat,1,GLES20.GL_FLOAT,false,36,mesh.buffer);
+            for(int i=0;i<PAGE_COUNT;i++){GLES20.glActiveTexture(GLES20.GL_TEXTURE0+i);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,pages!=null&&pages.length>i&&pages[i]!=0?pages[i]:whiteTex);GLES20.glUniform1i(uPages[i],i);}
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES,0,mesh.count);
+        }
+        void part(Mesh m,float x,float y,float z,float sx,float sy,float sz,float rx,float ry,float rz,int tex){
+            Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,y,z);Matrix.rotateM(model,0,ry,0,1,0);Matrix.rotateM(model,0,rx,1,0,0);Matrix.rotateM(model,0,rz,0,0,1);Matrix.scaleM(model,0,sx,sy,sz);
+            int[] p=new int[PAGE_COUNT];for(int i=0;i<PAGE_COUNT;i++)p[i]=tex;draw(m,model,p);
+        }
+        void drawBear(){
+            float run=(float)Math.sin(time*11)*Math.min(1,Math.sqrt(moveX*moveX+moveY*moveY));
+            float bob=onGround?Math.abs(run)*.08f:(float)Math.sin(time*5)*.05f;
+            float lean=dashTime>0?-.45f:0;
+            int skinId=skinTexture==0?whiteTex:skinTexture;
+            part(sphereBrown,px,py+1.0f+bob,pz,.52f,.68f,.42f,lean,yaw,0,skinId);
+            part(sphereBrown,px,py+1.83f+bob,pz-.03f,.52f,.48f,.47f,0,yaw,0,skinId);
+            part(sphereCream,px,py+1.67f+bob,pz-.43f,.31f,.22f,.10f,0,yaw,0,whiteTex);
+            part(sphereBlack,px,py+1.72f+bob,pz-.53f,.07f,.06f,.045f,0,yaw,0,whiteTex);
+            part(sphereBlack,px-.19f,py+1.9f+bob,pz-.43f,.055f,.065f,.04f,0,yaw,0,whiteTex);
+            part(sphereBlack,px+.19f,py+1.9f+bob,pz-.43f,.055f,.065f,.04f,0,yaw,0,whiteTex);
+            part(sphereBrown,px-.39f,py+2.17f+bob,pz-.02f,.16f,.18f,.12f,0,yaw,0,skinId);
+            part(sphereBrown,px+.39f,py+2.17f+bob,pz-.02f,.16f,.18f,.12f,0,yaw,0,skinId);
+            part(sphereBrown,px-.38f,py+.48f+bob,pz,.20f,.38f,.22f,run*.5f,yaw,0,skinId);
+            part(sphereBrown,px+.38f,py+.48f+bob,pz,.20f,.38f,.22f,-run*.5f,yaw,0,skinId);
+            part(sphereBrown,px-.25f,py+.12f+bob,pz+.03f,.23f,.16f,.30f,run,yaw,0,skinId);
+            part(sphereBrown,px+.25f,py+.12f+bob,pz+.03f,.23f,.16f,.30f,-run,yaw,0,skinId);
+            if(!onGround&&aDown&&bDown){part(sphereBlue,px-.7f,py+1.3f,pz+.3f,.50f,.07f,.25f,0,yaw,25,whiteTex);part(sphereBlue,px+.7f,py+1.3f,pz+.3f,.50f,.07f,.25f,0,yaw,-25,whiteTex);}
+        }
+        void drawCollectibles(){
+            if(world==null)return;
+            for(int i=0;i<world.coins.length;i++)if(!collected.contains(i)){
+                float[] c=world.coins[i];float bob=(float)Math.sin(time*2.7f+i)*.16f;
+                part(ringMesh,c[0],c[1]+bob,c[2],.42f,.42f,.12f,90,time*70+i*11,0,whiteTex);
+            }
+            for(int i=0;i<3;i++){float a=(float)(i*Math.PI*2/3);float x=world.portalX+(float)Math.cos(a)*4;float z=world.portalZ+(float)Math.sin(a)*4;
+                if(i>=echoes){float bob=(float)Math.sin(time*2+i)*.12f;part(sphereBlue,x,1.3f+bob,z,.24f,.38f,.24f,0,time*55,0,whiteTex);}}
+        }
+        void drawPortal(){
+            if(world==null)return;
+            part(ringMesh,world.portalX,world.portalY+1.6f,world.portalZ,2.0f,2.6f,.35f,0,time*18,0,whiteTex);
+            part(sphereBlue,world.portalX,world.portalY+1.6f,world.portalZ,.12f,1.55f,.08f,0,0,0,whiteTex);
+            part(sphereGold,world.portalX,world.portalY+.18f,world.portalZ,.9f,.15f,.7f,0,0,0,whiteTex);
+        }
+        void drawEnemies(){
+            for(int i=0;i<5;i++){float ex=(float)Math.sin(time*.6+i*1.3)*5+(i%2==0?8:-8);float ez=pz-10-i*7;float ey=3+(float)Math.sin(time*2+i)*.5f;
+                part(sphereGold,ex,ey,ez,.42f,.28f,.30f,0,time*75+i*40,0,whiteTex);
+                part(sphereBlack,ex,ey-.05f,ez-.32f,.11f,.10f,.07f,0,0,0,whiteTex);
+                part(sphereBlue,ex-.35f,ey+.22f,ez,.35f,.06f,.23f,0,time*90,25,whiteTex);
+                part(sphereBlue,ex+.35f,ey+.22f,ez,.35f,.06f,.23f,0,-time*90,-25,whiteTex);
+            }
+        }
+        void drawParticles(){
+            for(float[] p:particles)if(p[1]>-10)part(sphereGold,p[0],p[1],p[2],.04f,.04f,.04f,0,0,0,whiteTex);
+        }
+        Mesh makeSphere(float r,float g,float b){
+            MeshBuilder mb=new MeshBuilder();int lat=10,lon=14;
+            for(int i=0;i<lat;i++)for(int j=0;j<lon;j++){
+                float a0=(float)Math.PI*i/lat,a1=(float)Math.PI*(i+1)/lat;
+                float b0=(float)(Math.PI*2*j/lon),b1=(float)(Math.PI*2*(j+1)/lon);
+                float[] p00=sph(a0,b0),p01=sph(a0,b1),p10=sph(a1,b0),p11=sph(a1,b1);
+                mb.tri(p00,p10,p11,r,g,b,0,0);mb.tri(p00,p11,p01,r,g,b,0,0);
+            }
+            return new Mesh(mb.array());
+        }
+        float[] sph(float a,float b){return new float[]{(float)Math.sin(a)*(float)Math.cos(b),(float)Math.cos(a),(float)Math.sin(a)*(float)Math.sin(b)};}
+        Mesh makeCube(){MeshBuilder mb=new MeshBuilder();mb.box(0,0,0,1,1,1,1,1);return new Mesh(mb.array());}
+        Mesh makeTorus(){
+            MeshBuilder mb=new MeshBuilder();int n=24,m=8;
+            for(int i=0;i<n;i++)for(int j=0;j<m;j++){
+                float a0=(float)(i*Math.PI*2/n),a1=(float)((i+1)*Math.PI*2/n);
+                float b0=(float)(j*Math.PI*2/m),b1=(float)((j+1)*Math.PI*2/m);
+                float[] p00=tor(a0,b0),p01=tor(a0,b1),p10=tor(a1,b0),p11=tor(a1,b1);
+                mb.tri(p00,p10,p11,1,.75f,.2f,0,0);mb.tri(p00,p11,p01,1,.75f,.2f,0,0);
+            }return new Mesh(mb.array());
+        }
+        float[] tor(float a,float b){float rr=1f+.12f*(float)Math.cos(b);return new float[]{rr*(float)Math.cos(a),.12f*(float)Math.sin(b),rr*(float)Math.sin(a)};}
+        int makeProgram(){
+            String vs="attribute vec3 aPos;attribute vec3 aColor;attribute vec2 aUv;attribute float aMat;uniform mat4 uMvp;varying vec3 vColor;varying vec2 vUv;varying float vMat;void main(){vColor=aColor;vUv=aUv;vMat=aMat;gl_Position=uMvp*vec4(aPos,1.0);}";
+            String fs="precision mediump float;varying vec3 vColor;varying vec2 vUv;varying float vMat;uniform sampler2D uTex0;uniform sampler2D uTex1;uniform sampler2D uTex2;uniform sampler2D uTex3;uniform sampler2D uTex4;uniform sampler2D uTex5;uniform sampler2D uTex6;uniform sampler2D uTex7;uniform float uTime;void main(){vec4 t;if(vMat<0.5)t=texture2D(uTex0,vUv);else if(vMat<1.5)t=texture2D(uTex1,vUv);else if(vMat<2.5)t=texture2D(uTex2,vUv);else if(vMat<3.5)t=texture2D(uTex3,vUv);else if(vMat<4.5)t=texture2D(uTex4,vUv);else if(vMat<5.5)t=texture2D(uTex5,vUv);else if(vMat<6.5)t=texture2D(uTex6,vUv);else t=texture2D(uTex7,vUv);float light=0.82+0.18*max(0.0,normalize(vec3(0.3,1.0,0.2)).y);gl_FragColor=vec4(t.rgb*vColor*light,t.a);}";
+            int v=shader(GLES20.GL_VERTEX_SHADER,vs),f=shader(GLES20.GL_FRAGMENT_SHADER,fs);int p=GLES20.glCreateProgram();GLES20.glAttachShader(p,v);GLES20.glAttachShader(p,f);GLES20.glLinkProgram(p);return p;
+        }
+        int shader(int type,String src){int s=GLES20.glCreateShader(type);GLES20.glShaderSource(s,src);GLES20.glCompileShader(s);return s;}
+        int createWhiteTexture(){
+            int[] id=new int[1];GLES20.glGenTextures(1,id,0);GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,id[0]);
+            ByteBuffer b=ByteBuffer.allocateDirect(4);b.put(new byte[]{(byte)255,(byte)255,(byte)255,(byte)255}).position(0);
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_RGBA,1,1,0,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,b);
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_NEAREST);GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_NEAREST);return id[0];
+        }
+    }
+
+    static class WorldData {float[][] platforms,coins,water;float spawnX,spawnY,spawnZ,portalX,portalY,portalZ;}
+    static class Mesh {
+        final FloatBuffer buffer;final int count;
+        Mesh(float[] a){count=a.length/9;ByteBuffer b=ByteBuffer.allocateDirect(a.length*4).order(ByteOrder.nativeOrder());buffer=b.asFloatBuffer();buffer.put(a);buffer.position(0);}
+    }
+    static class MeshBuilder {
+        final ArrayList<Float> v=new ArrayList<>();
+        void vertex(float x,float y,float z,float r,float g,float b,float u,float vv,float mat){v.add(x);v.add(y);v.add(z);v.add(r);v.add(g);v.add(b);v.add(u);v.add(vv);v.add(mat);}
+        void tri(float[] a,float[] b,float[] c,float r,float g,float bl,float mat,float tile){float u=(tile%4)*.25f,vv=(tile/4)*.25f;vertex(a[0],a[1],a[2],r,g,bl,u,vv,mat);vertex(b[0],b[1],b[2],r,g,bl,u+.25f,vv,mat);vertex(c[0],c[1],c[2],r,g,bl,u+.25f,vv+.25f,mat);}
+        void box(float x,float y,float z,float w,float h,float d,float mat,float tile){
+            float x0=x-w/2,x1=x+w/2,y0=y-h/2,y1=y+h/2,z0=z-d/2,z1=z+d/2;
+            float[][] p={{x0,y0,z0},{x1,y0,z0},{x1,y1,z0},{x0,y1,z0},{x0,y0,z1},{x1,y0,z1},{x1,y1,z1},{x0,y1,z1}};
+            face(p[0],p[1],p[2],p[3],mat,tile);face(p[5],p[4],p[7],p[6],mat,tile);
+            face(p[4],p[0],p[3],p[7],mat,tile);face(p[1],p[5],p[6],p[2],mat,tile);
+            face(p[3],p[2],p[6],p[7],mat,tile);face(p[4],p[5],p[1],p[0],mat,tile);
+        }
+        void face(float[] a,float[] b,float[] c,float[] d,float mat,float tile){
+            float u=(tile%4)*.25f,vv=(tile/4)*.25f;
+            vertex(a[0],a[1],a[2],1,1,1,u,vv,mat);vertex(b[0],b[1],b[2],1,1,1,u+.25f,vv,mat);vertex(c[0],c[1],c[2],1,1,1,u+.25f,vv+.25f,mat);
+            vertex(a[0],a[1],a[2],1,1,1,u,vv,mat);vertex(c[0],c[1],c[2],1,1,1,u+.25f,vv+.25f,mat);vertex(d[0],d[1],d[2],1,1,1,u,vv+.25f,mat);
+        }
+        float[] array(){float[] a=new float[v.size()];for(int i=0;i<a.length;i++)a[i]=v.get(i);return a;}
+    }
+}
