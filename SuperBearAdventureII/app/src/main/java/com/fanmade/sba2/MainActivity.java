@@ -349,6 +349,12 @@ public class MainActivity extends Activity {
         static final String[] TOY_HINT={"Прыгни на полотно — оно подбросит тебя высоко.","Встань в центр потока — вентилятор зарядит планирование.","Прокатись по кругу и собери бонусные монеты.","Запусти игрушечный экспресс и получи ускорение.","Фонтан пузырей поднимет тебя и восстановит энергию полёта.","Наступи на край балансира — он отправит тебя в прыжок.","Используй трос, чтобы быстро пересечь площадку.","Отбей шар на столе и получи монетный бонус.","Воздушный шар мягко поднимет тебя над площадкой.","Скользни по горке и набери скорость.","Забей воображаемый лунный шар и получи три монеты.","Пружинные столбики устроят серию высоких подскоков.","Ударь по музыкальным барабанам и запусти световой всплеск.","Закрути волчок и получи короткое ускорение.","Поймай поток воздушного змея и восполни энергию.","Сделай памятный снимок — откроется дополнительная наклейка.","Пролетай через кольца и получи воздушный рывок.","Сбей кегли и получи монетный бонус.","Проектор устроит звёздный салют и восстановит энергию.","Пройди баланс-маршрут — он даст прыжковый импульс."};
         static final float[] QUEST_X={22,-22,24,-24,18,-18,25,-25,19,-19,23,-23,27,-27,20,-20,22,-22,18,-18};
         static final float[] QUEST_Z={-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35,-35};
+        static final int[][] QUEST_SEQUENCE={
+            {0,1,2},{1,2,0},{2,0,1},{0,2,1},{2,1,0},
+            {1,0,2},{0,1,2},{1,2,0},{2,0,1},{0,2,1},
+            {2,1,0},{1,0,2},{0,1,2},{1,2,0},{2,0,1},
+            {0,2,1},{2,1,0},{1,0,2},{0,1,2},{1,2,0}
+        };
         static final float[] TOY_X={38,-38,38,-38,38,-38,38,-38,38,-38,38,-38,38,-38,38,-38,38,-38,38,-38};
         static final float[] TOY_Z={20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20,20};
         static final float[] ECHO_X={-13,13,0};
@@ -438,14 +444,30 @@ public class MainActivity extends Activity {
         void performLongJump(){vy=7.1f;dashTime=.65f;onGround=false;jumps=Math.max(1,jumps);hint="Длинный прыжок";}
         void performAirDash(){dashTime=.58f;vy=Math.max(vy,1.8f);hint="Воздушный рывок";burst(0xFF9CEBFF);}
         void burst(int color){for(int i=0;i<18;i++){float a=(float)(Math.random()*Math.PI*2);particles[particleCursor++%particles.length]=new float[]{px,py+1,pz,(float)Math.cos(a)*2,(float)Math.sin(a)*2};}}
-        void save(){prefs.edit().putInt("level",currentLevel).putInt("coins",coins).putInt("rescued",rescued).putInt("stickers",stickers).putInt("easterEggs",easterEggs).putInt("skin",skin).putInt("questMask",questMask).apply();}
+        void save(){prefs.edit().putInt("level",currentLevel).putInt("coins",coins).putInt("rescued",rescued).putInt("stickers",stickers).putInt("easterEggs",easterEggs).putInt("skin",skin).putInt("questMask",questMask).putInt("questStage_"+currentLevel,questStage).apply();}
         boolean nearPoint(float x,float z,float radius){float dx=px-x,dz=pz-z;return dx*dx+dz*dz<=radius*radius;}
+        float questNodeX(int node){return QUEST_X[currentLevel]+(node==1?6f:-6f);}
+        float questNodeZ(int node){return QUEST_Z[currentLevel]+(node==0?-3f:node==1?0f:3f);}
         boolean activateQuestConsole(){
-            if(!nearPoint(QUEST_X[currentLevel],QUEST_Z[currentLevel],4.6f))return false;
-            if(questDone){hint="Механизм главы уже восстановлен. Ищи три эхо-фрагмента.";return true;}
-            questDone=true;questMask|=(1<<currentLevel);
-            coins+=2;hint="Задача выполнена: "+QUEST_TITLE[currentLevel]+" · +2 монеты";
-            burst(0xFF9DEBFF);save();return true;
+            int nearest=-1;float best=Float.MAX_VALUE;
+            for(int i=0;i<3;i++){float dx=px-questNodeX(i),dz=pz-questNodeZ(i),d=dx*dx+dz*dz;if(d<best){best=d;nearest=i;}}
+            if(best>18.0f)return false;
+            if(questDone){hint="Механизм главы восстановлен. Ищи три эхо-фрагмента.";return true;}
+            int expected=QUEST_SEQUENCE[currentLevel][Math.min(questStage,2)];
+            if(nearest!=expected){
+                questStage=0;prefs.edit().putInt("questStage_"+currentLevel,0).apply();
+                hint="Печать не совпала. Последовательность сброшена — начни с первой.";burst(0xFFFFB46B);return true;
+            }
+            questStage++;
+            if(questStage>=3){
+                questDone=true;questMask|=(1<<currentLevel);coins+=2;
+                hint="Глава восстановлена: "+QUEST_TITLE[currentLevel]+" · +2 монеты";
+                burst(0xFF9DEBFF);
+            }else{
+                hint="Печать активирована: "+questStage+"/3. Ищи следующий светящийся знак.";
+                burst(0xFF9DEBFF);
+            }
+            save();return true;
         }
         boolean activateToy(){
             if(!nearPoint(TOY_X[currentLevel],TOY_Z[currentLevel],5.0f))return false;
@@ -499,6 +521,8 @@ public class MainActivity extends Activity {
         }
         void loadWorld(int index){
             currentLevel=(index+20)%20;collected.clear();stickerCollected.clear();easterEggFound=false;echoes=0;flightEnergy=3.0f;stomped=false;friendsSaved=new boolean[3];cutscene=7.5f;
+            questDone=(questMask&(1<<currentLevel))!=0;
+            questStage=questDone?3:Math.max(0,Math.min(2,prefs.getInt("questStage_"+currentLevel,0)));
             try{
                 DataInputStream in=new DataInputStream(new BufferedInputStream(context.getAssets().open("worlds/"+IDS[currentLevel]+"/world.wld")));
                 int magic=in.readInt();if(magic!=0x53425732)throw new IOException("bad world");
