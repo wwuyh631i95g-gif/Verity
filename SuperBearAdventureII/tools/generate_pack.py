@@ -511,6 +511,19 @@ def make_world(index, item, out):
         x=wx-ww*.38+k*ww*.25
         g.cone(x,1.7,wz-wd*.43,.5,3.4,4,(k+index)%16,7)
 
+    # Serialize every map in the exact big-endian layout consumed by DataInputStream.
+    p=out/"world.wld"; p.parent.mkdir(parents=True,exist_ok=True)
+    with p.open("wb") as f:
+        f.write(struct.pack(">II",0x53425732,len(g.v)//9))
+        f.write(struct.pack(">"+ "f"*len(g.v),*g.v))
+        f.write(struct.pack(">I",len(platforms)))
+        for row in platforms:f.write(struct.pack(">5f",*row))
+        f.write(struct.pack(">I",len(coins)))
+        for row in coins:f.write(struct.pack(">3f",*row))
+        f.write(struct.pack(">6f",0.0,0.0,6.0,*portal))
+        f.write(struct.pack(">I",len(water)))
+        for row in water:f.write(struct.pack(">5f",*row))
+
     # Per-map material pages and separate 4K toy atlas are real, referenced game assets.
     pages=[]
     for mat in range(8):
