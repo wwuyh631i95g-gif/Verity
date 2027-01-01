@@ -48,7 +48,7 @@ jobs:
           for w in m["worlds"]:
               p=root/"worlds"/w["id"]/"world.wld"
               with p.open("rb") as f:
-                  magic,vertices=struct.unpack("<II",f.read(8))
+                  magic,vertices=struct.unpack(">II",f.read(8))
               assert magic==0x53425732 and vertices>60000
               for page in w["pages"]: assert (p.parent/page).is_file()
           print("20 worlds, meshes and material atlases verified")
