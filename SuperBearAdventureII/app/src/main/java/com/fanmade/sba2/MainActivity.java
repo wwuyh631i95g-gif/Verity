@@ -456,6 +456,7 @@ public class MainActivity extends Activity {
             }else{
                 if(down&&!bDown){
                     if(activateQuestConsole()){bDown=true;return;}
+                    if(talkToGuide()){bDown=true;return;}
                     if(activateToy()){bDown=true;return;}
                     if(aDown){if(onGround)performLongJump();else performAirDash();}
                     else if(onGround){punchTime=.32f;hint="Удар";rescueNearbyFriend();}
@@ -715,6 +716,7 @@ public class MainActivity extends Activity {
             drawPortal();
             drawEnemies();
             drawBear();
+            drawGuide();
             drawParticles();
         }
         float[] identity(){Matrix.setIdentityM(model,0);return model;}
@@ -938,6 +940,28 @@ public class MainActivity extends Activity {
             }
         }
 
+        float guideX(){return currentLevel%2==0?8f:-8f;}
+        float guideZ(){return -3.0f;}
+        void drawGuide(){
+            float x=guideX(),z=guideZ(),bob=(float)Math.sin(time*2.1f)*.07f;
+            Mesh body=currentLevel%4==0?sphereGreen:currentLevel%4==1?sphereBlue:currentLevel%4==2?sphereGold:sphereBrown;
+            part(body,x,.85f+bob,z,.38f,.50f,.32f,0,0,0,whiteTex);
+            part(body,x,1.48f+bob,z-.04f,.39f,.39f,.36f,0,0,0,whiteTex);
+            part(sphereCream,x,1.36f+bob,z-.34f,.23f,.16f,.08f,0,0,0,whiteTex);
+            part(sphereBlack,x-.14f,1.53f+bob,z-.36f,.045f,.055f,.035f,0,0,0,whiteTex);
+            part(sphereBlack,x+.14f,1.53f+bob,z-.36f,.045f,.055f,.035f,0,0,0,whiteTex);
+            part(body,x-.28f,1.80f+bob,z-.02f,.14f,.18f,.12f,0,0,0,whiteTex);
+            part(body,x+.28f,1.80f+bob,z-.02f,.14f,.18f,.12f,0,0,0,whiteTex);
+            part(sphereGold,x,1.02f+bob,z-.34f,.25f,.10f,.06f,0,0,0,whiteTex);
+            part(body,x+.48f,1.12f+bob,z,.13f,.34f,.13f,(float)Math.sin(time*4)*24f,0,0,whiteTex);
+        }
+        boolean talkToGuide(){
+            float dx=px-guideX(),dz=pz-guideZ();
+            if(dx*dx+dz*dz>18.0f)return false;
+            hint=NPC[currentLevel]+": "+QUEST_TEXT[currentLevel];
+            if(context instanceof MainActivity)((MainActivity)context).showStory();
+            return true;
+        }
         void drawPortal(){
             if(world==null)return;
             part(ringMesh,world.portalX,world.portalY+1.6f,world.portalZ,2.0f,2.6f,.35f,90,time*18,0,vfxTexture==0?whiteTex:vfxTexture);
