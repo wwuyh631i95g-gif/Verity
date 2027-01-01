@@ -730,7 +730,7 @@ def build():
         raise SystemExit(f"Free-play object pack below 100 MiB: {toy_total/1024/1024:.1f} MiB")
     minimum=520*1024*1024
     if total < minimum:
-        raise SystemExit(f"Asset budget not met: {total/1024/1024:.1f} MiB < 420 MiB. Add actual map/material/animation/audio content; do not pad.")
+        raise SystemExit(f"Asset budget not met: {total/1024/1024:.1f} MiB < 520 MiB. Add actual map/material/animation/audio content; do not pad.")
 
 if __name__=="__main__":
     build()
