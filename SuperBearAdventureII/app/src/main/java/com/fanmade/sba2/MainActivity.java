@@ -319,7 +319,8 @@ public class MainActivity extends Activity {
         Set<Integer> collected=new HashSet<>();
         WorldData world;
         Mesh worldMesh, sphereBrown, sphereCream, sphereBlack, sphereGold, sphereBlue, sphereGreen, ringMesh, cubeMesh;
-        int program, whiteTex, textures[]=new int[PAGE_COUNT], skinTexture;
+        int program, whiteTex, textures[]=new int[PAGE_COUNT], skinTexture, vfxTexture;
+        final int[] solidPages=new int[PAGE_COUNT];
         int aPos,aColor,aUv,aMat,uMvp,uPages[],uTime;
         final float[] projection=new float[16],view=new float[16],vp=new float[16],model=new float[16],mvp=new float[16];
         long lastNs=0;
@@ -373,12 +374,13 @@ public class MainActivity extends Activity {
         void burst(int color){for(int i=0;i<18;i++){float a=(float)(Math.random()*Math.PI*2);particles[particleCursor++%particles.length]=new float[]{px,py+1,pz,(float)Math.cos(a)*2,(float)Math.sin(a)*2};}}
         void save(){prefs.edit().putInt("level",currentLevel).putInt("coins",coins).putInt("rescued",rescued).putInt("skin",skin).apply();}
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config){
-            GLES20.glClearColor(.50f,.76f,.91f,1);GLES20.glEnable(GLES20.GL_DEPTH_TEST);GLES20.glEnable(GLES20.GL_CULL_FACE);GLES20.glCullFace(GLES20.GL_BACK);
+            GLES20.glClearColor(.50f,.76f,.91f,1);GLES20.glEnable(GLES20.GL_DEPTH_TEST);GLES20.glDisable(GLES20.GL_CULL_FACE);
             program=makeProgram();
             aPos=GLES20.glGetAttribLocation(program,"aPos");aColor=GLES20.glGetAttribLocation(program,"aColor");aUv=GLES20.glGetAttribLocation(program,"aUv");aMat=GLES20.glGetAttribLocation(program,"aMat");
             uMvp=GLES20.glGetUniformLocation(program,"uMvp");uTime=GLES20.glGetUniformLocation(program,"uTime");
             uPages=new int[PAGE_COUNT];for(int i=0;i<PAGE_COUNT;i++)uPages[i]=GLES20.glGetUniformLocation(program,"uTex"+i);
-            whiteTex=createWhiteTexture();
+            whiteTex=createWhiteTexture();for(int i=0;i<PAGE_COUNT;i++)solidPages[i]=whiteTex;
+            for(float[] p:particles)p[1]=-999f;
             sphereBrown=makeSphere(.43f,.25f,.12f);sphereCream=makeSphere(.88f,.72f,.48f);sphereBlack=makeSphere(.04f,.035f,.03f);
             sphereGold=makeSphere(1f,.72f,.12f);sphereBlue=makeSphere(.22f,.7f,.95f);sphereGreen=makeSphere(.28f,.72f,.27f);
             ringMesh=makeTorus();cubeMesh=makeCube();
@@ -408,7 +410,7 @@ public class MainActivity extends Activity {
                 int wc=in.readInt();world.water=new float[wc][5];for(int i=0;i<wc;i++)for(int j=0;j<5;j++)world.water[i][j]=in.readFloat();
                 in.close();
             }catch(Exception e){world=fallbackWorld();worldMesh=makeFallbackWorld();}
-            loadPages();resetPlayer();hint="Исследуй "+NAMES[currentLevel]+": найди осколки и портал";
+            loadPages();loadVfxTexture();resetPlayer();hint="Исследуй "+NAMES[currentLevel]+": найди осколки и портал";
             save();
             if(context instanceof MainActivity)((MainActivity)context).playTrack(currentLevel);
             
@@ -432,6 +434,19 @@ public class MainActivity extends Activity {
                     GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bmp,0);bmp.recycle();
                 }catch(Exception ex){GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,textures[i]);GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D,0,GLES20.GL_RGBA,1,1,0,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,ByteBuffer.allocateDirect(4).put(new byte[]{80,120,90,(byte)255}).position(0));}
             }
+        }
+        void loadVfxTexture(){
+            try{
+                if(vfxTexture!=0){int[] old={vfxTexture};GLES20.glDeleteTextures(1,old,0);}
+                int[] id=new int[1];GLES20.glGenTextures(1,id,0);vfxTexture=id[0];
+                android.graphics.Bitmap bmp=android.graphics.BitmapFactory.decodeStream(context.getAssets().open(String.format(Locale.US,"expansion/vfx_%02d.png",currentLevel%12)));
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,vfxTexture);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);
+                GLUtils.texImage2D(GLES20.GL_TEXTURE_2D,0,bmp,0);bmp.recycle();
+            }catch(Exception ignored){vfxTexture=whiteTex;}
         }
         void loadSkinTexture(){loadSkinTexture(skin);}
         void loadSkinTexture(int skinNumber){
@@ -521,7 +536,7 @@ public class MainActivity extends Activity {
         }
         void part(Mesh m,float x,float y,float z,float sx,float sy,float sz,float rx,float ry,float rz,int tex){
             Matrix.setIdentityM(model,0);Matrix.translateM(model,0,x,y,z);Matrix.rotateM(model,0,ry,0,1,0);Matrix.rotateM(model,0,rx,1,0,0);Matrix.rotateM(model,0,rz,0,0,1);Matrix.scaleM(model,0,sx,sy,sz);
-            int[] p=new int[PAGE_COUNT];for(int i=0;i<PAGE_COUNT;i++)p[i]=tex;draw(m,model,p);
+            int[] p=solidPages;for(int i=0;i<PAGE_COUNT;i++)p[i]=tex;draw(m,model,p);
         }
         void drawBear(){
             float run=(float)Math.sin(time*11)*Math.min(1,Math.sqrt(moveX*moveX+moveY*moveY));
@@ -555,7 +570,12 @@ public class MainActivity extends Activity {
             for(int i=0;i<3;i++)if(!friendsSaved[i]){
                 float fx=(float)Math.sin(i*1.7f+currentLevel)*9.0f;
                 float fz=-12.0f-i*14.0f;
-                part(cubeMesh,fx,.62f,fz,.95f,1.25f,.95f,0,0,0,whiteTex);
+                part(cubeMesh,fx-.48f,.64f,fz-.43f,.09f,1.3f,.09f,0,0,0,whiteTex);
+                part(cubeMesh,fx+.48f,.64f,fz-.43f,.09f,1.3f,.09f,0,0,0,whiteTex);
+                part(cubeMesh,fx-.48f,.64f,fz+.43f,.09f,1.3f,.09f,0,0,0,whiteTex);
+                part(cubeMesh,fx+.48f,.64f,fz+.43f,.09f,1.3f,.09f,0,0,0,whiteTex);
+                part(cubeMesh,fx,.20f,fz,.99f,.08f,.99f,0,0,0,whiteTex);
+                part(cubeMesh,fx,1.25f,fz,.99f,.08f,.99f,0,0,0,whiteTex);
                 part(sphereBrown,fx,.90f,fz,.31f,.42f,.29f,0,0,0,whiteTex);
                 part(sphereCream,fx,.82f,fz-.25f,.19f,.14f,.06f,0,0,0,whiteTex);
                 part(sphereBrown,fx-.24f,1.30f,fz,.11f,.13f,.10f,0,0,0,whiteTex);
@@ -564,7 +584,7 @@ public class MainActivity extends Activity {
         }
         void drawPortal(){
             if(world==null)return;
-            part(ringMesh,world.portalX,world.portalY+1.6f,world.portalZ,2.0f,2.6f,.35f,90,time*18,0,whiteTex);
+            part(ringMesh,world.portalX,world.portalY+1.6f,world.portalZ,2.0f,2.6f,.35f,90,time*18,0,vfxTexture==0?whiteTex:vfxTexture);
             part(sphereBlue,world.portalX,world.portalY+1.6f,world.portalZ,.12f,1.55f,.08f,0,0,0,whiteTex);
             part(sphereGold,world.portalX,world.portalY+.18f,world.portalZ,.9f,.15f,.7f,0,0,0,whiteTex);
         }
@@ -577,7 +597,7 @@ public class MainActivity extends Activity {
             }
         }
         void drawParticles(){
-            for(float[] p:particles)if(p[1]>-10)part(sphereGold,p[0],p[1],p[2],.04f,.04f,.04f,0,0,0,whiteTex);
+            for(float[] p:particles)if(p[1]>-10)part(sphereGold,p[0],p[1],p[2],.12f,.12f,.12f,0,time*90,0,vfxTexture==0?whiteTex:vfxTexture);
         }
         Mesh makeSphere(float r,float g,float b){
             MeshBuilder mb=new MeshBuilder();int lat=10,lon=14;
