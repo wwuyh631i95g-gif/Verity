@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
         @Override public void run() {
             if (game != null) {
                 mapLabel.setText(game.getMapName());
-                coinLabel.setText("✦ " + game.getCoins() + "   ◈ " + game.getRescued() + "/20");
+                coinLabel.setText("✦ " + game.getCoins() + "  ★ " + game.getStickers() + "  ◈ " + game.getRescued() + "/20");
                 hintLabel.setText(game.getHint());
             }
             handler.postDelayed(this, 250);
@@ -94,13 +94,13 @@ public class MainActivity extends Activity {
         Button back = makeButton("‹", 44);
         Button next = makeButton("›", 44);
         mapLabel = makeLabel("Зелёная долина");
-        coinLabel = makeLabel("✦ 0   ◈ 0/20");
+        coinLabel = makeLabel("✦ 0  ★ 0  ◈ 0/20");
         Button story = makeButton("ИСТОРИЯ", 94);
         Button skin = makeButton("СКИН", 64);
         Button settings = makeButton("НАСТРОЙКИ", 106);
         top.addView(back); top.addView(next);
         top.addView(mapLabel, new LinearLayout.LayoutParams(dp(160), -2));
-        top.addView(coinLabel, new LinearLayout.LayoutParams(dp(118), -2));
+        top.addView(coinLabel, new LinearLayout.LayoutParams(dp(150), -2));
         top.addView(story); top.addView(skin); top.addView(settings);
 
         back.setOnClickListener(v -> game.selectLevel(-1));
@@ -305,18 +305,21 @@ public class MainActivity extends Activity {
         volatile boolean aDown,bDown;
         volatile int requestedLevel=-999;
         volatile int currentLevel=0;
-        volatile int coins=0,rescued=0,skin=0;
+        volatile int coins=0,rescued=0,skin=0,stickers=0,easterEggs=0;
         volatile boolean highQuality=true;
         volatile float cameraSensitivity=.006f;
         volatile String hint="Двигайся, исследуй и ищи светящиеся осколки";
         float px=0,py=0,pz=6,vy=0,yaw=0,camYaw=0.35f,camPitch=.30f;
         float speed=7.2f, time=0, bTime=0, dashTime=0, glideTime=0, cutscene=7.5f, punchTime=0, stompTime=0;
         int jumps=0, echoes=0, selectedSkin=0;
+        float flightEnergy=3.0f;
         volatile int requestedSkin=-1;
         boolean[] friendsSaved=new boolean[3];
         boolean onGround=true,swimming=false,stomped=false;
         long lastSave=0;
         Set<Integer> collected=new HashSet<>();
+        Set<Integer> stickerCollected=new HashSet<>();
+        boolean easterEggFound=false;
         WorldData world;
         Mesh worldMesh, sphereBrown, sphereCream, sphereBlack, sphereGold, sphereBlue, sphereGreen, ringMesh, cubeMesh;
         int program, whiteTex, textures[]=new int[PAGE_COUNT], skinTexture, vfxTexture;
@@ -329,11 +332,12 @@ public class MainActivity extends Activity {
         final float[][] particles=new float[100][5];
         int particleCursor=0;
         GameRenderer(Context c){context=c;prefs=c.getSharedPreferences("adventure_save",MODE_PRIVATE);
-            currentLevel=Math.max(0,Math.min(19,prefs.getInt("level",0))); coins=prefs.getInt("coins",0); rescued=prefs.getInt("rescued",0); skin=prefs.getInt("skin",0);
+            currentLevel=Math.max(0,Math.min(19,prefs.getInt("level",0))); coins=prefs.getInt("coins",0); rescued=prefs.getInt("rescued",0); stickers=prefs.getInt("stickers",0); easterEggs=prefs.getInt("easterEggs",0); skin=prefs.getInt("skin",0);
         }
         String getMapName(){return NAMES[currentLevel];}
         int getCoins(){return coins;}
         int getRescued(){return rescued;}
+        int getStickers(){return stickers;}
         String getHint(){return hint;}
         String[] storyText(){return new String[]{"Глава "+(currentLevel+1)+": "+NAMES[currentLevel],INTRO[currentLevel],
                 "Собери монеты и три эхо-осколка, помоги медвежатам и найди портал к следующему миру."};}
@@ -372,7 +376,7 @@ public class MainActivity extends Activity {
         void performLongJump(){vy=7.1f;dashTime=.65f;onGround=false;jumps=Math.max(1,jumps);hint="Длинный прыжок";}
         void performAirDash(){dashTime=.58f;vy=Math.max(vy,1.8f);hint="Воздушный рывок";burst(0xFF9CEBFF);}
         void burst(int color){for(int i=0;i<18;i++){float a=(float)(Math.random()*Math.PI*2);particles[particleCursor++%particles.length]=new float[]{px,py+1,pz,(float)Math.cos(a)*2,(float)Math.sin(a)*2};}}
-        void save(){prefs.edit().putInt("level",currentLevel).putInt("coins",coins).putInt("rescued",rescued).putInt("skin",skin).apply();}
+        void save(){prefs.edit().putInt("level",currentLevel).putInt("coins",coins).putInt("rescued",rescued).putInt("stickers",stickers).putInt("easterEggs",easterEggs).putInt("skin",skin).apply();}
         @Override public void onSurfaceCreated(GL10 gl,EGLConfig config){
             GLES20.glClearColor(.50f,.76f,.91f,1);GLES20.glEnable(GLES20.GL_DEPTH_TEST);GLES20.glDisable(GLES20.GL_CULL_FACE);
             program=makeProgram();
@@ -396,7 +400,7 @@ public class MainActivity extends Activity {
             drawScene();
         }
         void loadWorld(int index){
-            currentLevel=(index+20)%20;collected.clear();echoes=0;stomped=false;friendsSaved=new boolean[3];cutscene=7.5f;
+            currentLevel=(index+20)%20;collected.clear();stickerCollected.clear();easterEggFound=false;echoes=0;flightEnergy=3.0f;stomped=false;friendsSaved=new boolean[3];cutscene=7.5f;
             try{
                 DataInputStream in=new DataInputStream(new BufferedInputStream(context.getAssets().open("worlds/"+IDS[currentLevel]+"/world.wld")));
                 int magic=in.readInt();if(magic!=0x53425732)throw new IOException("bad world");
@@ -473,7 +477,7 @@ public class MainActivity extends Activity {
             if(swimming){vy=Math.max(vy,-1.4f);if(py<.35f)vy+=5f*dt;if(aDown)vy+=4f*dt;}
             else if(aDown&&!onGround&&vy<1.6f){vy+=5.2f*dt;glideTime+=dt;}
             else vy-=23f*dt;
-            if(bDown&&!onGround){bTime+=dt;if(bTime>.27f&&!stomped){stomped=true;vy=-17f;stompTime=.4f;hint="Удар о землю";burst(0xFFFFD18B);}}
+            if(bDown&&!aDown&&!onGround){bTime+=dt;if(bTime>.27f&&!stomped){stomped=true;vy=-17f;stompTime=.4f;hint="Удар о землю";burst(0xFFFFD18B);}}
             py+=vy*dt;
             float floor=groundAt(px,pz,py);
             if(py<=floor&&vy<=0){py=floor;vy=0;if(!onGround&&stomped){hint="Усиленный отскок";vy=7.8f;stomped=false;stompTime=0;}else{onGround=true;jumps=0;}}
@@ -487,6 +491,16 @@ public class MainActivity extends Activity {
                     float[] c=world.coins[i];float ax=px-c[0],ay=py+1-c[1],az=pz-c[2];
                     if(ax*ax+ay*ay+az*az<2.8f){collected.add(i);coins++;hint="Монета найдена";if(coins%8==0)rescued=Math.min(20,rescued+1);save();}
                 }
+                float[] sx={-22,22,-25,25};float[] sz={-22,-34,24,44};
+                for(int i=0;i<4;i++)if(!stickerCollected.contains(i)){
+                    float dx=px-sx[i],dz=pz-sz[i];
+                    if(dx*dx+dz*dz<3.0f){stickerCollected.add(i);stickers++;hint="Найден секретный стикер!";save();}
+                }
+                float secretX=(currentLevel%2==0)?55f:-55f,secretZ=50f;
+                float secretDx=px-secretX,secretDz=pz-secretZ;
+                if(!easterEggFound&&secretDx*secretDx+secretDz*secretDz<5.5f){
+                    easterEggFound=true;easterEggs++;hint="Пасхалка найдена! Скрытая статуя медвежонка.";save();
+                }
                 for(int i=0;i<3;i++)if(i>=echoes){
                     float sx=world.portalX+(float)Math.cos(i*Math.PI*2/3)*4.0f;
                     float sz=world.portalZ+(float)Math.sin(i*Math.PI*2/3)*4.0f;
@@ -499,7 +513,7 @@ public class MainActivity extends Activity {
                     if(bDown&&echoes>=3){selectLevel(1);return;}
                 }else if(cutscene<=0&&len<.1f)hint=swimming?"Плавание · A — всплыть":"Ищи монеты, осколки и друзей";
             }
-            if(aDown&&bDown&&!onGround){glideTime+=dt;vy=Math.max(vy,-.7f);hint="Планирование";}
+            if(aDown&&bDown&&!onGround&&flightEnergy>0){flightEnergy=Math.max(0,flightEnergy-dt);vy=Math.max(vy,3.0f);hint="Полёт · запас энергии "+(int)(flightEnergy*10)+"%";}else if(!aDown||onGround){flightEnergy=Math.min(3.0f,flightEnergy+dt*.42f);}
             for(float[] p:particles){p[0]+=p[3]*dt;p[1]-=dt*1.6f;p[2]+=p[4]*dt;}
             if(nowMs()-lastSave>8000){save();lastSave=nowMs();}
         }
@@ -562,6 +576,17 @@ public class MainActivity extends Activity {
             for(int i=0;i<world.coins.length;i++)if(!collected.contains(i)){
                 float[] c=world.coins[i];float bob=(float)Math.sin(time*2.7f+i)*.16f;
                 part(ringMesh,c[0],c[1]+bob,c[2],.42f,.42f,.12f,90,time*70+i*11,0,whiteTex);
+            }
+            float[] sx={-22,22,-25,25};float[] sz={-22,-34,24,44};
+            for(int i=0;i<4;i++)if(!stickerCollected.contains(i)){
+                float bob=(float)Math.sin(time*2+i)*.12f;
+                part(sphereGreen,sx[i],1.2f+bob,sz[i],.32f,.32f,.10f,0,time*45,0,whiteTex);
+                part(sphereGold,sx[i],1.2f+bob,sz[i]-.16f,.12f,.12f,.06f,0,0,0,whiteTex);
+            }
+            float secretX=(currentLevel%2==0)?55f:-55f;
+            if(!easterEggFound){
+                part(sphereGold,secretX,.85f,50f,.35f,.48f,.35f,0,time*35,0,whiteTex);
+                part(sphereBrown,secretX,.42f,50f,.48f,.25f,.48f,0,0,0,whiteTex);
             }
             for(int i=0;i<3;i++){float a=(float)(i*Math.PI*2/3);float x=world.portalX+(float)Math.cos(a)*4;float z=world.portalZ+(float)Math.sin(a)*4;
                 if(i>=echoes){float bob=(float)Math.sin(time*2+i)*.12f;part(sphereBlue,x,1.3f+bob,z,.24f,.38f,.24f,0,time*55,0,whiteTex);}}
