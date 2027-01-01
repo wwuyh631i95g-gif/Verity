@@ -893,12 +893,12 @@ public class MainActivity extends Activity {
             }else if(currentLevel==2){ // carousel
                 part(ring,x,.45f,z,3.8f,3.8f,.35f,90,time*20,0,tex);
                 part(body,x,2.0f,z,.4f,3.5f,.4f,0,0,0,tex);
-                for(int i=0;i<6;i++){float a=i*Math.PI/3;part(trim,x+(float)Math.cos(a)*2.5f,1.35f,z+(float)Math.sin(a)*2.5f,1.0f,.9f,1.0f,0,time*18+i*60,0,tex);}
+                for(int i=0;i<6;i++){float a=(float)(i*Math.PI/3);part(trim,x+(float)Math.cos(a)*2.5f,1.35f,z+(float)Math.sin(a)*2.5f,1.0f,.9f,1.0f,0,time*18+i*60,0,tex);}
             }else if(currentLevel==3){ // toy train
                 for(int i=0;i<3;i++){float zz=z-3+i*3;part(body,x,.55f,zz,3.8f,1.0f,2.1f,0,0,0,tex);part(trim,x,1.35f,zz,2.8f,.8f,1.7f,0,0,0,tex);for(float dx:new float[]{-1.1f,1.1f})part(sphereBlack,x+dx,.15f,zz-.9f,.35f,.35f,.35f,0,0,0,whiteTex);}
             }else if(currentLevel==4){ // bubble fountain
                 part(body,x,.45f,z,4.0f,.9f,4.0f,0,0,0,tex);part(trim,x,1.8f,z,1.0f,2.6f,1.0f,0,0,0,tex);
-                for(int i=0;i<8;i++){float a=i*Math.PI/4;part(sphereBlue,x+(float)Math.cos(a)*2,2.0f+(float)Math.sin(time*2+i)*.5f,z+(float)Math.sin(a)*2,.34f,.34f,.34f,0,time*30,0,whiteTex);}
+                for(int i=0;i<8;i++){float a=(float)(i*Math.PI/4);part(sphereBlue,x+(float)Math.cos(a)*2,2.0f+(float)Math.sin(time*2+i)*.5f,z+(float)Math.sin(a)*2,.34f,.34f,.34f,0,time*30,0,whiteTex);}
             }else if(currentLevel==5){ // seesaw
                 part(sphereGold,x,.8f,z,.85f,.85f,.85f,0,0,0,whiteTex);part(body,x,1.35f,z,8,.38f,1.0f,0,0,(float)Math.sin(time*2)*8,tex);
                 part(trim,x-3.1f,1.7f,z,1.1f,.6f,1.2f,0,0,0,tex);part(trim,x+3.1f,1.7f,z,1.1f,.6f,1.2f,0,0,0,tex);
@@ -936,7 +936,7 @@ public class MainActivity extends Activity {
                 for(int row=0;row<3;row++)for(int col=0;col<3-row;col++)part(sphereCream,x+(col-(2-row)/2f)*1.5f,1.0f,z-4-row*1.4f,.4f,.9f,.4f,0,0,0,tex);
             }else if(currentLevel==18){ // star projector
                 part(body,x,.6f,z,5,1.2f,5,0,0,0,tex);part(trim,x,3,z,.45f,5,.45f,0,0,0,tex);
-                for(int i=0;i<8;i++){float a=i*Math.PI/4;part(sphereGold,x+(float)Math.cos(a)*2.6f,3+(float)Math.sin(time*1.4f+i)*.3f,z+(float)Math.sin(a)*2.6f,.3f,.3f,.3f,0,time*30,0,tex);}
+                for(int i=0;i<8;i++){float a=(float)(i*Math.PI/4);part(sphereGold,x+(float)Math.cos(a)*2.6f,3+(float)Math.sin(time*1.4f+i)*.3f,z+(float)Math.sin(a)*2.6f,.3f,.3f,.3f,0,time*30,0,tex);}
             }else{ // balance beams
                 for(int i=0;i<6;i++)part(body,x-5+i*2,.65f+(i%2)*.45f,z,1.8f,1.1f+(i%2)*.9f,1.8f,0,0,0,tex);
             }
