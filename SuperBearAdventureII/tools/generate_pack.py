@@ -214,10 +214,10 @@ def make_world(index, item, out):
         f.write(struct.pack(">"+"f"*len(g.v),*g.v))
         f.write(struct.pack(">I",len(platforms)))
         for row in platforms:f.write(struct.pack(">5f",*row))
-        f.write(struct.pack("<I",len(coins)))
+        f.write(struct.pack(">I",len(coins)))
         for row in coins:f.write(struct.pack(">3f",*row))
         f.write(struct.pack(">6f",0.0,0.0,6.0,*portal))
-        f.write(struct.pack("<I",len(water)))
+        f.write(struct.pack(">I",len(water)))
         for row in water:f.write(struct.pack("<5f",*row))
     pages=[]
     for mat in range(8):
