@@ -90,11 +90,11 @@ class Geo:
         u0=(tile%4)*.25;v0=(tile//4)*.25
         uv=[(u0,v0),(u0+.25,v0),(u0+.25,v0+.25),(u0,v0+.25)]
         for idx in (0,1,2,0,2,3): self.vert((a,b,c,d)[idx],uv[idx],mat,color)
-    def box(self,x,y,z,w,h,d,mat=0,tile=0):
+    def box(self,x,y,z,w,h,d,mat=0,tile=0,color=(1,1,1)):
         x0,x1=x-w/2,x+w/2;y0,y1=y-h/2,y+h/2;z0,z1=z-d/2,z+d/2
         p=[(x0,y0,z0),(x1,y0,z0),(x1,y1,z0),(x0,y1,z0),(x0,y0,z1),(x1,y0,z1),(x1,y1,z1),(x0,y1,z1)]
         for f in [(0,1,2,3),(5,4,7,6),(4,0,3,7),(1,5,6,2),(3,2,6,7),(4,5,1,0)]:
-            self.quad(*(p[i] for i in f),mat,tile)
+            self.quad(*(p[i] for i in f),mat,tile,color)
     def cone(self,x,y,z,r,h,mat=3,tile=2,segments=8):
         top=(x,y+h/2,z); base=[]
         for i in range(segments):
@@ -210,13 +210,13 @@ def make_world(index, item, out):
     # Write compact triangle stream and gameplay collision metadata.
     p=out/"world.wld";p.parent.mkdir(parents=True,exist_ok=True)
     with p.open("wb") as f:
-        f.write(struct.pack("<II",0x53425732,len(g.v)//9))
-        f.write(struct.pack("<"+"f"*len(g.v),*g.v))
-        f.write(struct.pack("<I",len(platforms)))
-        for row in platforms:f.write(struct.pack("<5f",*row))
+        f.write(struct.pack(">II",0x53425732,len(g.v)//9))
+        f.write(struct.pack(">"+"f"*len(g.v),*g.v))
+        f.write(struct.pack(">I",len(platforms)))
+        for row in platforms:f.write(struct.pack(">5f",*row))
         f.write(struct.pack("<I",len(coins)))
-        for row in coins:f.write(struct.pack("<3f",*row))
-        f.write(struct.pack("<6f",0.0,0.0,6.0,*portal))
+        for row in coins:f.write(struct.pack(">3f",*row))
+        f.write(struct.pack(">6f",0.0,0.0,6.0,*portal))
         f.write(struct.pack("<I",len(water)))
         for row in water:f.write(struct.pack("<5f",*row))
     pages=[]
