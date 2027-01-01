@@ -526,7 +526,7 @@ public class MainActivity extends Activity {
         void drawScene(){
             GLES20.glUseProgram(program);
             float cx=px-(float)Math.sin(camYaw)*9,cz=pz+(float)Math.cos(camYaw)*9,cy=py+3.0f+camPitch*6;
-            if(cutscene>0){cx=px+Math.sin(time*.25f)*11;cz=pz+Math.cos(time*.25f)*11;cy=py+5.5f;}
+            if(cutscene>0){cx=px+(float)Math.sin(time*.25f)*11f;cz=pz+(float)Math.cos(time*.25f)*11f;cy=py+5.5f;}
             Matrix.setLookAtM(view,0,cx,cy,cz,px,py+1.0f,pz,0,1,0);Matrix.multiplyMM(vp,0,projection,0,view,0);
             GLES20.glUniform1f(uTime,time);
             if(worldMesh!=null)draw(worldMesh,identity(),textures);
@@ -540,7 +540,7 @@ public class MainActivity extends Activity {
         float[] identity(){Matrix.setIdentityM(model,0);return model;}
         void draw(Mesh mesh,float[] transform,int[] pages){
             if(mesh==null||mesh.buffer==null)return;
-            Matrix.multiplyMM(mvp,0,vp,0,transform);GLES20.glUniformMatrix4fv(uMvp,1,false,mvp,0);
+            Matrix.multiplyMM(mvp,0,vp,0,transform,0);GLES20.glUniformMatrix4fv(uMvp,1,false,mvp,0);
             mesh.buffer.position(0);GLES20.glEnableVertexAttribArray(aPos);GLES20.glVertexAttribPointer(aPos,3,GLES20.GL_FLOAT,false,36,mesh.buffer);
             mesh.buffer.position(3);GLES20.glEnableVertexAttribArray(aColor);GLES20.glVertexAttribPointer(aColor,3,GLES20.GL_FLOAT,false,36,mesh.buffer);
             mesh.buffer.position(6);GLES20.glEnableVertexAttribArray(aUv);GLES20.glVertexAttribPointer(aUv,2,GLES20.GL_FLOAT,false,36,mesh.buffer);
@@ -553,7 +553,7 @@ public class MainActivity extends Activity {
             int[] p=solidPages;for(int i=0;i<PAGE_COUNT;i++)p[i]=tex;draw(m,model,p);
         }
         void drawBear(){
-            float run=(float)Math.sin(time*11)*Math.min(1,Math.sqrt(moveX*moveX+moveY*moveY));
+            float run=(float)(Math.sin(time*11.0)*Math.min(1.0,Math.sqrt(moveX*moveX+moveY*moveY)));
             float bob=onGround?Math.abs(run)*.08f:(float)Math.sin(time*5)*.05f;
             float lean=dashTime>0?-.45f:0;
             int skinId=skinTexture==0?whiteTex:skinTexture;
