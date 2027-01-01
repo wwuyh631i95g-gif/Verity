@@ -550,7 +550,7 @@ public class MainActivity extends Activity {
         }
         void loadToyTexture(){
             try{
-                if(toyTexture!=0){int[] old={toyTexture};GLES20.glDeleteTextures(1,old,0);}
+                if(toyTexture!=0&&toyTexture!=whiteTex){int[] old={toyTexture};GLES20.glDeleteTextures(1,old,0);}
                 int[] id=new int[1];GLES20.glGenTextures(1,id,0);toyTexture=id[0];
                 android.graphics.BitmapFactory.Options options=new android.graphics.BitmapFactory.Options();
                 options.inSampleSize=2; // The shipped 4K material sheet is rendered at 2K on mobile.
