@@ -396,7 +396,7 @@ public class MainActivity extends Activity {
         volatile boolean aDown,bDown;
         volatile int requestedLevel=-999;
         volatile int currentLevel=0;
-        volatile int coins=0,rescued=0,skin=0,stickers=0,easterEggs=0;
+        volatile int coins=0,rescued=0,skin=0,stickers=0,easterEggs=0,easterEggMask=0;
         volatile boolean highQuality=true;
         volatile float cameraSensitivity=.006f;
         volatile String hint="Двигайся, исследуй и ищи светящиеся осколки";
@@ -427,7 +427,7 @@ public class MainActivity extends Activity {
         final float[][] particles=new float[100][5];
         int particleCursor=0;
         GameRenderer(Context c){context=c;prefs=c.getSharedPreferences("adventure_save",MODE_PRIVATE);
-            currentLevel=Math.max(0,Math.min(19,prefs.getInt("level",0))); coins=prefs.getInt("coins",0); rescued=prefs.getInt("rescued",0); stickers=prefs.getInt("stickers",0); easterEggs=prefs.getInt("easterEggs",0); skin=prefs.getInt("skin",0); questMask=prefs.getInt("questMask",0);
+            currentLevel=Math.max(0,Math.min(19,prefs.getInt("level",0))); coins=prefs.getInt("coins",0); rescued=prefs.getInt("rescued",0); stickers=prefs.getInt("stickers",0); easterEggs=prefs.getInt("easterEggs",0); skin=prefs.getInt("skin",0); questMask=prefs.getInt("questMask",0); easterEggMask=prefs.getInt("easterEggMask",0);
         }
         String getMapName(){return NAMES[currentLevel];}
         int getCoins(){return coins;}
@@ -476,7 +476,7 @@ public class MainActivity extends Activity {
         void performLongJump(){vy=7.1f;dashTime=.65f;onGround=false;jumps=Math.max(1,jumps);hint="Длинный прыжок";}
         void performAirDash(){dashTime=.58f;vy=Math.max(vy,1.8f);hint="Воздушный рывок";burst(0xFF9CEBFF);}
         void burst(int color){for(int i=0;i<18;i++){float a=(float)(Math.random()*Math.PI*2);particles[particleCursor++%particles.length]=new float[]{px,py+1,pz,(float)Math.cos(a)*2,(float)Math.sin(a)*2};}}
-        void save(){prefs.edit().putInt("level",currentLevel).putInt("coins",coins).putInt("rescued",rescued).putInt("stickers",stickers).putInt("easterEggs",easterEggs).putInt("skin",skin).putInt("questMask",questMask).putInt("questStage_"+currentLevel,questStage).apply();}
+        void save(){prefs.edit().putInt("level",currentLevel).putInt("coins",coins).putInt("rescued",rescued).putInt("stickers",stickers).putInt("easterEggs",easterEggs).putInt("skin",skin).putInt("questMask",questMask).putInt("questStage_"+currentLevel,questStage).putInt("easterEggMask",easterEggMask).apply();}
         boolean nearPoint(float x,float z,float radius){float dx=px-x,dz=pz-z;return dx*dx+dz*dz<=radius*radius;}
         float questNodeX(int node){return QUEST_X[currentLevel]+(node==1?6f:-6f);}
         float questNodeZ(int node){return QUEST_Z[currentLevel]+(node==0?-3f:node==1?0f:3f);}
@@ -553,6 +553,7 @@ public class MainActivity extends Activity {
         }
         void loadWorld(int index){
             currentLevel=(index+20)%20;collected.clear();stickerCollected.clear();easterEggFound=false;echoes=0;flightEnergy=3.0f;stomped=false;friendsSaved=new boolean[3];cutscene=7.5f;
+            easterEggFound=(easterEggMask&(1<<currentLevel))!=0;
             questDone=(questMask&(1<<currentLevel))!=0;
             questStage=questDone?3:Math.max(0,Math.min(2,prefs.getInt("questStage_"+currentLevel,0)));
             try{
@@ -671,7 +672,8 @@ public class MainActivity extends Activity {
                 float secretX=(currentLevel%2==0)?55f:-55f,secretZ=50f;
                 float secretDx=px-secretX,secretDz=pz-secretZ;
                 if(!easterEggFound&&secretDx*secretDx+secretDz*secretDz<5.5f){
-                    easterEggFound=true;easterEggs++;hint="Пасхалка найдена! Скрытая статуя медвежонка.";save();
+                    easterEggFound=true;easterEggMask|=(1<<currentLevel);easterEggs++;
+                    hint="Найдено воспоминание: "+MEMORY_NAMES[currentLevel]+". "+MEMORY_NOTES[currentLevel];save();
                 }
                 for(int i=0;i<3;i++)if(i==echoes){
                     float echoX=ECHO_X[i];
