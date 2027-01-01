@@ -384,17 +384,20 @@ def make_world(index, item, out):
     # Main story mechanism: an individual monument on every map.
     qxs=[22,-22,24,-24,18,-18,25,-25,19,-19,23,-23,27,-27,20,-20,22,-22,18,-18]
     qx=qxs[index]; qz=-35
-    g.box(qx,.28,qz,7,.56,7,6,(index+7)%16)
-    if index%5==0:
-        gear(qx,qz,2.2,6);g.cone(qx,2.0,qz,.65,2.2,5,index%16,8)
-    elif index%5==1:
-        arch(qx,qz,5,3.2,6,4);g.cone(qx,3.9,qz,.7,1.4,5,9,8)
-    elif index%5==2:
-        crystal(qx,qz,3.8,5);g.box(qx,1.2,qz,3.8,.35,3.8,2,7)
-    elif index%5==3:
-        for t in range(3):g.box(qx-1.6+t*1.6,1.0+t*.6,qz, .9,2.0+t*1.2,1.0,2,t+3)
-    else:
-        mushroom(qx,qz,3.8,2.4);g.box(qx,2.8,qz,4,.28,4,6,12)
+    quest_nodes=[(qx-6,qz-3),(qx+6,qz),(qx-6,qz+3)]
+    for node,(nx,nz) in enumerate(quest_nodes):
+        g.box(nx,.28,nz,3.8,.56,3.8,6,(index+node+7)%16)
+        kind=(index+node)%5
+        if kind==0:
+            gear(nx,nz,1.45,6);g.cone(nx,1.65,nz,.40,1.5,5,(index+node)%16,8)
+        elif kind==1:
+            arch(nx,nz,3.2,2.4,6,(node+4)%16);g.cone(nx,3.0,nz,.48,1.0,5,9,8)
+        elif kind==2:
+            crystal(nx,nz,2.7,5);g.box(nx,.95,nz,2.8,.25,2.8,2,7)
+        elif kind==3:
+            for t in range(3):g.box(nx-1+t,0.9+t*.48,nz,.55,1.8+t*.96,.7,2,(t+index)%16)
+        else:
+            mushroom(nx,nz,2.8,1.7);g.box(nx,2.0,nz,2.8,.22,2.8,6,12)
 
     # Free-play island: one of twenty unrelated amusement objects on every map.
     toy_x=38 if index%2==0 else -38; toy_z=20
