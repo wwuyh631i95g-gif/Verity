@@ -1,0 +1,2 @@
+Renderer update checkpoint.
+Region VFX sheets are loaded for portal effects; particle seed state initialized; world mesh rendering is double-sided.
