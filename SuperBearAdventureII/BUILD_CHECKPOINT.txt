@@ -1,0 +1,3 @@
+Standalone build checkpoint.
+Generator format: big-endian SBW2.
+The resource generator and Android renderer are updated together.
