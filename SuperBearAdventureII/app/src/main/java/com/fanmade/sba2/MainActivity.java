@@ -688,6 +688,8 @@ public class MainActivity extends Activity {
                     if(bDown&&echoes>=3&&questDone){selectLevel(1);return;}
                 }else if(cutscene<=0&&len<.1f){
                     if(swimming)hint="Плавание · A — всплыть";
+                    else if(nearPoint(guideX(),guideZ(),4.3f))hint="Нажми B, чтобы поговорить с "+NPC[currentLevel];
+                    else if(nearPoint(TOY_X[currentLevel],TOY_Z[currentLevel],5.0f))hint="Нажми B: "+TOY_NAMES[currentLevel];
                     else if(!questDone)hint="Активируй печати в порядке: "+(questStage+1)+"/3 · B";
                     else hint="Ищи три эхо-фрагмента, секреты и друзей";
                 }
