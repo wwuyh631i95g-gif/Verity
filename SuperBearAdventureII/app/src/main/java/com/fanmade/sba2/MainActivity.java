@@ -405,8 +405,8 @@ public class MainActivity extends Activity {
         String getHint(){return hint;}
         String[] storyText(){
             return new String[]{"Глава "+(currentLevel+1)+": "+NAMES[currentLevel],
-                INTRO[currentLevel]+"\\n\\nВстреча: "+NPC[currentLevel]+".\\n\\n"+QUEST_TITLE[currentLevel]+": "+QUEST_TEXT[currentLevel],
-                "Связь с общей историей: "+STORY_LINK[currentLevel]+"\\n\\nСвободная активность (не относится к сюжету): "+TOY_NAMES[currentLevel]+". "+TOY_HINT[currentLevel]+"\\n\\nНайди три эхо-фрагмента и активируй механизм главы, затем портал откроется."};
+                INTRO[currentLevel]+"\n\nВстреча: "+NPC[currentLevel]+".\n\n"+QUEST_TITLE[currentLevel]+": "+QUEST_TEXT[currentLevel],
+                "Связь с общей историей: "+STORY_LINK[currentLevel]+"\n\nСвободная активность (не относится к сюжету): "+TOY_NAMES[currentLevel]+". "+TOY_HINT[currentLevel]+"\n\nНайди три эхо-фрагмента и активируй механизм главы, затем портал откроется."};
         }
         void setMove(float x,float y){moveX=x;moveY=y;}
         void look(float dx,float dy){camYaw+=dx*cameraSensitivity;camPitch=Math.max(.12f,Math.min(.62f,camPitch+dy*cameraSensitivity));}
